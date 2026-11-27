@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BAM FB Cold Home Joints</title>
+<style>
+:root{color-scheme:light;background:#ecf2ee;color:#142720;font:1rem/1.55 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:62rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+section{background:#fcfdfb;border:1px solid #cedbd2;border-radius:.8rem;padding:clamp(1rem,3vw,1.6rem);margin:1rem 0}
+h1,h2{line-height:1.2}h1{font-size:clamp(2rem,6vw,3.8rem);margin:.2em 0}h2{margin:0 0 .5rem}
+.bad{color:#783b0c;font-weight:650}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(20rem,100%),1fr));gap:1.25rem}
+figure{margin:0}img{display:block;width:100%;border-radius:.6rem}figcaption{color:#4b6256;margin-top:.5rem}
+a{color:#025d4c;text-underline-offset:.2rem}p{max-width:70ch}
+</style>
+<main>
+<header><p>November 27, 2026</p><h1>BAM FB Cold Home Joints</h1>
+<p class="bad">Hardware held before the first seek. One of three sampled power-cut starts passed.</p></header>
+<section class="grid">
+<figure><img src="media/cold-home-bam-fb-2026-11-27/front.jpg" alt="Low front camera view of the folded five-bar arm with its jaw at belt height">
+<figcaption>The view shows the folded jaw beside loose objects. The bearing contact remains obscured.</figcaption></figure>
+<div><h2>Current arm</h2>
+<p>Robot Activity checked the deployed cold route directly. The current pose matches the recorded folded pose within 0.006°. Seven drives reported fault-free STOP.</p>
+<p>The unresolved evidence is what supports the jaw and whether the first J2 seek and passive linkage motion can stop clear of the workcell. The operator sent zero motion commands.</p>
+<p><a href="media/cold-home-bam-fb-2026-11-27/cold-home-joints-admission.json">Operator decision and compiled commands</a></p></div>
+</section>
+<section>
+<h2>Cold and warm entry</h2>
+<p>Cold bring-up calls Home directly after a reported power cycle or an explicit cold start. The stock deployed shoulder sequence holds J1 in its local frame, settles J2, and seeks the J2 stop with C1 passive. The operator’s full-arm procedure includes the J1 reference and ends at verified READY.</p>
+<p>The warm path still uses Recover to Ready before Home. Neither a warm fold refusal nor an old joint map is part of the cold entry decision.</p>
+<p><a href="https://github.com/zacharyyamaoka/robot_bt/compare/867caeb...1561de7">Bring-up change and tests</a></p>
+</section>
+<section>
+<h2>Unpowered drop and encoder re-latch</h2>
+<p>The simulation gives J1 and W1 an initial velocity, leaves every drive uncommanded, and waits for a measured dwell under gravity. It then boots encoder readings with hidden turn offsets and runs the stock seven-axis homing sequence without resetting the settled pose.</p>
+<ul>
+<li>Grid cell 0, −0.2 rad/s kick, settled after 5.00 s. C1 tripped at 104°/s against the 86°/s guard on the loaded move toward READY.</li>
+<li>Grid cell 22, +0.2 rad/s kick, settled after 15.55 s. All seven zeros were within 0.009°, but 621 geometry-guard samples and 64 self-contact samples on the L2/stop pair fail acceptance.</li>
+<li>Grid cell 45, −0.2 rad/s kick, settled after 5.00 s and passed. All seven zeros were within 0.008°, with zero geometry breaches, self-contact or belt contact after lift-off.</li>
+</ul>
+<p>These are sampled starts in the stock twin and establish two failure cases. On hardware, the operator must clear the actual supported entry and first sweep before cold homing.</p>
+<p><a href="media/cold-home-bam-fb-2026-11-27/cell-0.json">Cells 0 and 45 receipts</a> · <a href="media/cold-home-bam-fb-2026-11-27/cell-22.json">Cell 22 receipt</a></p>
+</section>
+</main>

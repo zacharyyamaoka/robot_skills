@@ -27,6 +27,21 @@ Both commands print a JSON receipt. Exit `0` means the executor verified the ski
 
 [Manual skill acceptance evidence](reports/manual-bringup-2026-11-27.html) · [BAM FB bring-up, waypoint export and live status](reports/bringup-2026-11-27.html)
 
+For BAM FB after a power loss, bind **Home Joints** to the arm operator’s full-arm cold procedure. The
+[`robot_bt` bring-up API](/home/bam/robot_bt/src/robot_bt/bringup.py) selects Home directly on a power-cycle
+flag or `cold_start=True`. The motion operator verifies supported entry and the first sweep through STOP.
+
+To test the stock seven-axis cold procedure device-free after gravity settling and an encoder re-latch,
+run the [power-cut example](examples/power_cut_home_bam_fb.py) with the sim2real environment.
+
+```bash
+/home/bam/sim2real/.venv/bin/python /home/bam/robot_skills/examples/power_cut_home_bam_fb.py --cell 0 --cell 22 --kick=-0.2 --kick=0.2 --out /tmp/bam-fb-power-cut-home.json
+```
+
+The command returns nonzero when any case fails. The report keeps the stock zero verdict alongside contact and
+guard evidence. [Cold Home Joints evidence](reports/cold-home-bam-fb-2026-11-27.html)
+
+
 ## Stage a test trajectory
 
 `robot_skills.trajectory_staging.run_staged_trajectory` uses the deployment's executor to trace an unverified path once at 0.1× before requesting the target speed. It compares the live session and collision-scene revision throughout the run and advances only after the executor confirms completion, native joint feedback, and return to the trajectory start. The caller binds the same path for every pass. Execution, clearance, and speed admission are owned by the deployment.
