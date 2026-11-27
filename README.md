@@ -27,6 +27,10 @@ Both commands print a JSON receipt. Exit `0` means the executor verified the ski
 
 [Manual skill acceptance evidence](reports/manual-bringup-2026-11-27.html)
 
+## Stage a test trajectory
+
+`robot_skills.trajectory_staging.run_staged_trajectory` uses the deployment's executor to trace an unverified path once at 0.1× before requesting the target speed. It compares the live session and collision-scene revision throughout the run and advances only after the executor confirms completion, native joint feedback, and return to the trajectory start. The caller binds the same path for every pass. Execution, clearance, and speed admission are owned by the deployment.
+
 ## Verify against the BAM FB twin
 
 Run with the existing BAM rack twin environment. The example checks a tray start that lifts and reaches Ready and a near-fold start that refuses.
