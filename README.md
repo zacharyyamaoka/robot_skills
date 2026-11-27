@@ -25,7 +25,7 @@ robot-skills home-joints my_deployment:home
 
 Both commands print a JSON receipt. Exit `0` means the executor verified the skill's endpoint. Exit `1` covers unsuccessful attempts. The two operations are also available through `from robot_skills import home_joints, recover_to_ready`.
 
-[Manual skill acceptance evidence](reports/manual-bringup-2026-11-27.html)
+[Manual skill acceptance evidence](reports/manual-bringup-2026-11-27.html) · [BAM FB bring-up, waypoint export and live status](reports/bringup-2026-11-27.html)
 
 ## Stage a test trajectory
 

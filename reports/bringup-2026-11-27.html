@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAM FB bring-up · November 27, 2026</title>
+<style>
+:root{color-scheme:light;--ink:#182522;--muted:#4a5d56;--line:#cedbd4;--paper:#fcfefa;--accent:#135d4e;--held:#754005}
+*{box-sizing:border-box}body{margin:0;background:#eef4ef;color:var(--ink);font:1rem/1.55 system-ui,sans-serif}
+main{max-width:1020px;margin:auto;padding:clamp(1.1rem,4vw,3rem)}h1,h2,h3{line-height:1.2}
+h1{font-size:clamp(2.2rem,7vw,4.8rem);letter-spacing:-.05em;margin:.2em 0}h2{font-size:1.5rem;margin-top:0}
+p{max-width:72ch}.date,figcaption,.secondary{color:var(--muted)}a{color:var(--accent);text-underline-offset:.2em}
+section{background:var(--paper);border:1px solid var(--line);border-radius:1rem;padding:clamp(1rem,3vw,1.7rem);margin:1.2rem 0}
+.held{color:var(--held);font-weight:700}figure{margin:0}video,figure img{display:block;width:100%;height:auto;border-radius:.65rem;border:1px solid var(--line);background:#dfe9e0}
+figcaption{margin:.6rem 0 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:1rem}
+dl{display:grid;grid-template-columns:auto 1fr;column-gap:1rem;row-gap:.4rem}dt{font-weight:650}dd{margin:0}
+video{max-width:36rem}h3{margin:0.3rem 0 .7rem}code{overflow-wrap:anywhere}
+</style>
+<main>
+<header>
+<p class="date"><time datetime="2026-11-27">November 27, 2026</time></p>
+<h1>BAM FB bring-up</h1>
+<p class="held">Hardware held at supported first-sweep clearance</p>
+<p>Manual recovery and homing come first. Each new trajectory in an unverified scene starts on the same path at an admitted slower speed.</p>
+</header>
+<section>
+<h2>Manual skill rehearsal</h2>
+<figure>
+<video controls muted autoplay loop playsinline preload="metadata" poster="media/bringup-2026-11-27/home-poster.jpg">
+<source src="media/bringup-2026-11-27/home.mp4" type="video/mp4">
+<img src="media/bringup-2026-11-27/home.gif" alt="Animated view of the stock homing rehearsal">
+</video>
+<figcaption>Recorded stock MuJoCo homing replay. The row exercised six measured joints from a prepared READY variant. <a href="media/bringup-2026-11-27/home.gif">GIF</a> · <a href="http://127.0.0.1:34789/reports/manual-bringup-2026-11-27.html">Manual skill evidence</a></figcaption>
+</figure>
+</section>
+<section>
+<h2>Current arm evidence</h2>
+<div class="grid">
+<figure>
+<img src="media/bringup-2026-11-27/front-current.jpg" alt="Front camera view of the folded five-bar arm with its jaw near the belt">
+<figcaption>09:30 Vancouver, Robot Activity. The lower-jaw bearing interface is obscured in this view.</figcaption>
+</figure>
+<div>
+<dl><dt>Motion</dt><dd>Zero commands sent</dd><dt>Drive state</dt><dd>Seven drives fault-free in STOP</dd><dt>References</dt><dd>Warm references stale</dd><dt>Queue</dt><dd>Zero runnable at last check</dd></dl>
+<p>The stock cold-homing entry requires current evidence of support and clearance for the lateral first seek through stopping. The dispatcher released the hardware slot after passive checks. The deployed homing reader voids all seven references after the recorded power outage.</p>
+<p><a href="media/bringup-2026-11-27/manual-homing-decision.json">Hardware decision and pinned inputs</a> · <a href="media/bringup-2026-11-27/homing-reference-verdict.json">Current reference verdict</a></p>
+</div>
+</div>
+</section>
+<section>
+<h2>Waypoints and exact tapes</h2>
+<div class="grid">
+<div><h3>DEV-000</h3><p>Five Cartesian keyposes, stop spans and the Ruckig timing recipe. The hash-verified 0.1×, 0.5× and 1.0× tapes run for 39.50 s, 8.30 s and 4.40 s.</p><p>For the live candidate, the separately derived 0.20× target shares the 0.10× trace's start, end and return. Both passed the standing speed check and archived twin validation. Live admission remains held.</p></div>
+<div><h3>Coverage tour</h3><p>Eight exact six-joint waypoints in radians, the nominal tape and its dwell indices. Waypoint velocities are zero. Start and end match exactly.</p></div>
+</div>
+<p><a href="media/bringup-2026-11-27/waypoint-sources.json" download>Download waypoint and tape sources</a> · <a href="media/bringup-2026-11-27/bam-0p20-preparation.json">0.10× and 0.20× readiness evidence</a></p>
+</section>
+<section>
+<h2>Progression on a real trajectory</h2>
+<ol>
+<li>Resolve the exact path, profile, scene and required approach, stop and return. The rig dispatcher admits each speed independently.</li>
+<li>In an unverified scene, trace the same path once at 0.1× before a separately admitted target pass. When the target is at or below 0.1×, run it once. Re-establish the required start before the target pass.</li>
+<li>Advance after measured completion, diagnostic health and the expected terminal state. The BAM FB controller evaluates fresh joint state and faults at its 10 ms native cadence.</li>
+</ol>
+<p>Slower motion reduces momentum and inertial torque. Stock effort and stopping guards remain active. The deployed runner already selects its slow-pass residual torque detector at 0.1× or below. The trace still carries gravity load. The installed checker caps standard sped-up archive tapes at 0.25×. CAN 11 has prior measured 0.1× evidence. The 0.2× proposal and the 0.125× narrow-path candidate are both held at unverified lower/rear stopping travel and support.</p>
+<p><a href="media/bringup-2026-11-27/manual-stage-register.json">Current dispatcher policy and gate evidence</a> · <a href="media/bringup-2026-11-27/can11-terminal.json">CAN 11 prior terminal receipt</a> · <a href="media/bringup-2026-11-27/can11-short-arc-0p125-decision.json">CAN 11 0.125× hold</a> · <a href="media/bringup-2026-11-27/other-station-inventory.json">09:43 other-station check</a></p>
+</section>
+<section>
+<h2>Verified in software</h2>
+<div class="grid">
+<div><h3>Manual robot skills</h3><p><code>robot_skills</code> 111a6f4 exposes Recover to Ready and Home Joints via Python and CLI. The wheel passed three tests. The stock twin demonstrated a tray recovery and a near-fold refusal. The homing replay verified six references with a maximum error of 0.008°.</p><p><a href="http://127.0.0.1:34789/reports/manual-bringup-2026-11-27.html">Manual skill review</a></p></div>
+<div><h3>Bring-up subtree</h3><p><code>robot_bt</code> aab6445 adds a reusable recovery and home subtree plus <code>run_bringup()</code>. A deployment may enable scene verification with current revision and reference identity. Failure invalidates old clearance evidence.</p><p><a href="http://127.0.0.1:36201/reports/bringup-for-testing-2026-11-27.html">Subtree acceptance and traces</a></p></div>
+</div>
+<h3>One trace before target speed</h3>
+<p><code>robot_skills</code> d347dd6 provides the trace policy. The staged BAM FB adapter compares the source path and live geometry before each submission. It checks the native tape and joint-state receipt before promotion. The device-free replay retained all 671 position rows at each tested speed. Three healthy archived real receipts passed the telemetry check. A trip, a receipt missing fresh-reply data, and a run that ended unsettled were denied promotion.</p>
+<p><a href="media/bringup-2026-11-27/staged-adapter-evidence.json">Native receipt audit</a> · <a href="media/bringup-2026-11-27/cross-package-device-free.json">Cross-package integration trace</a></p>
+
+</section>
+</main>
