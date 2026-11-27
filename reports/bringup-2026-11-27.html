@@ -40,9 +40,9 @@ video{max-width:36rem}h3{margin:0.3rem 0 .7rem}code{overflow-wrap:anywhere}
 <figcaption>09:30 Vancouver, Robot Activity. The lower-jaw bearing interface is obscured in this view.</figcaption>
 </figure>
 <div>
-<dl><dt>Motion</dt><dd>Zero commands sent</dd><dt>Drive state</dt><dd>Seven drives fault-free in STOP</dd><dt>References</dt><dd>Warm references stale</dd><dt>Queue</dt><dd>Zero runnable at last check</dd></dl>
+<dl><dt>Motion</dt><dd>Zero commands sent</dd><dt>Drive state</dt><dd>Seven drives fault-free in STOP</dd><dt>References</dt><dd>Warm references stale</dd><dt>Queue</dt><dd>Five held, zero runnable at 09:49</dd></dl>
 <p>The stock cold-homing entry requires current evidence of support and clearance for the lateral first seek through stopping. The dispatcher released the hardware slot after passive checks. The deployed homing reader voids all seven references after the recorded power outage.</p>
-<p><a href="media/bringup-2026-11-27/manual-homing-decision.json">Hardware decision and pinned inputs</a> · <a href="media/bringup-2026-11-27/homing-reference-verdict.json">Current reference verdict</a></p>
+<p><a href="media/bringup-2026-11-27/manual-homing-decision.json">Hardware decision and pinned inputs</a> · <a href="media/bringup-2026-11-27/homing-reference-verdict.json">Current reference verdict</a> · <a href="media/bringup-2026-11-27/goal-20-minute-check.json">20-minute queue check</a></p>
 </div>
 </div>
 </section>
@@ -71,8 +71,8 @@ video{max-width:36rem}h3{margin:0.3rem 0 .7rem}code{overflow-wrap:anywhere}
 <div><h3>Bring-up subtree</h3><p><code>robot_bt</code> aab6445 adds a reusable recovery and home subtree plus <code>run_bringup()</code>. A deployment may enable scene verification with current revision and reference identity. Failure invalidates old clearance evidence.</p><p><a href="http://127.0.0.1:36201/reports/bringup-for-testing-2026-11-27.html">Subtree acceptance and traces</a></p></div>
 </div>
 <h3>One trace before target speed</h3>
-<p><code>robot_skills</code> d347dd6 provides the trace policy. The staged BAM FB adapter compares the source path and live geometry before each submission. It checks the native tape and joint-state receipt before promotion. The device-free replay retained all 671 position rows at each tested speed. Three healthy archived real receipts passed the telemetry check. A trip, a receipt missing fresh-reply data, and a run that ended unsettled were denied promotion.</p>
-<p><a href="media/bringup-2026-11-27/staged-adapter-evidence.json">Native receipt audit</a> · <a href="media/bringup-2026-11-27/cross-package-device-free.json">Cross-package integration trace</a></p>
+<p><code>robot_skills</code> d347dd6 provides the trace policy. The staged BAM FB adapter compares the source path and live geometry before each submission. It checks the native tape and joint-state receipt before promotion. Device-free playback at 0.10× and 0.20× passed the deployed adapter checks with the archived scene and READY. Both tapes preserve all 571 original position knots on the controller’s 100 Hz grid. Three healthy archived real receipts passed the telemetry check. A trip, a receipt missing fresh-reply data, and a run that ended unsettled were denied promotion.</p>
+<p><a href="media/bringup-2026-11-27/staged-adapter-evidence.json">Native receipt audit</a> · <a href="media/bringup-2026-11-27/adapter-0p10-twin.json">0.10× adapter replay</a> · <a href="media/bringup-2026-11-27/adapter-0p20-twin.json">0.20× adapter replay</a> · <a href="media/bringup-2026-11-27/cross-package-device-free.json">Cross-package integration trace</a></p>
 
 </section>
 </main>
