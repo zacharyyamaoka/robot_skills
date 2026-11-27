@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recover to Ready · Robot Skills</title>
+<style>
+:root {color-scheme: light; background: #f4f5ef; color: #182821; font: 17px/1.55 system-ui, sans-serif}
+body {margin: 0}
+main {max-width: 56rem; margin: 3rem auto; padding: 0 1.25rem}
+h1 {font-size: clamp(2.4rem,7vw,4.3rem); margin: 0; letter-spacing: -.06em; line-height: 1.02}
+h2 {font-size: 1.45rem; margin: 0 0 .65rem}
+header p {max-width: 43rem}
+figure {margin: 1.7rem 0}
+video,img {width: 100%; height: auto; border-radius: .7rem; background: #182821}
+video {max-height: 65vh; display: block}
+figcaption,summary {font-size: .9rem; margin: .5rem 0}
+section {margin-top: 1.7rem}
+.results {display: grid; grid-template-columns: repeat(auto-fit,minmax(15rem,1fr)); gap: .8rem}
+article {background: white; border: 1px solid #d6ddd2; padding: 1rem 1.1rem; border-radius: .6rem}
+article p {margin: .35rem 0 0}
+article strong {display: block}
+code {background: #e8eee6; padding: .12rem .26rem; border-radius: .2rem}
+a {color: #20583d; text-underline-offset: .18em}
+</style>
+</head>
+<body><main>
+<header>
+<h1>Recover to Ready</h1>
+<p>The first Robot Skill calls the stock BAM FB recovery executor and keeps its outcome and measurements available to the caller.</p>
+</header>
+<figure>
+<video controls muted loop autoplay playsinline preload="metadata" aria-label="Recorded MuJoCo tray recovery">
+<source src="media/tray.mp4" type="video/mp4">
+<img src="media/tray.gif" alt="Recorded MuJoCo tray recovery">
+</video>
+<figcaption>Actual simulated tray recovery, captured from the five-bar plant during the packaged call. The wrist and claw are outside this renderer’s view.</figcaption>
+<details><summary>Open GIF replay</summary><img loading="lazy" src="media/tray.gif" alt="Recorded tray start, lift, and move to Ready"></details>
+</figure>
+<section aria-labelledby="observed">
+<h2 id="observed">Two simulated starts</h2>
+<div class="results">
+<article><strong>Tray · Ready</strong><p>The stock policy lifted 40 mm, then finished with a worst error of 1.59° across the two joints used by its Ready check.</p></article>
+<article><strong>Near fold · Refused</strong><p>The stock policy measured a fold margin of 0.00527 against its 0.03 threshold. The package returned <code>ready=False</code> with the refusal reason.</p></article>
+</div>
+</section>
+<section aria-labelledby="composition">
+<h2 id="composition">Where composition lives</h2>
+<p>A script or behavior-tree action invokes <code>robot_skills.recover_to_ready</code>. The deployment supplies the executor and configures it for the robot and scene. The executor owns motion and its Ready check. The Robot Recovery track evaluates broader coverage.</p>
+<p><a href="../examples/verify_bam_fb.py">Reproduce the two starts</a> · <a href="https://robot-recovery-skill-agent.zacharyyamaoka.com/">Robot Recovery track</a></p>
+</section>
+</main></body></html>

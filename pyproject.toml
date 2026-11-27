@@ -1,0 +1,13 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "robot-skills"
+version = "0.1.0"
+description = "Reusable robot skills with robot-specific executors supplied by the deployment"
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/robot_skills"]
