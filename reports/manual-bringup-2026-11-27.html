@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAM FB manual bring-up</title>
+<style>
+  :root { color-scheme: light; font: 16px/1.55 system-ui, sans-serif; color: #1c3030; background: #f5f6f1; }
+  body { max-width: 52rem; margin: 0 auto; padding: 2rem 1.25rem; }
+  h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.05; margin: 0 0 .5rem; }
+  h2 { margin: 2rem 0 .5rem; }
+  p { margin: 0 0 .7rem; }
+  figure { margin: 1.5rem 0; }
+  video, img { width: 100%; max-height: 28rem; background: #dae0d8; border-radius: .6rem; object-fit: contain; }
+  figcaption { color: #4b5b54; font-size: .9rem; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { padding: .65rem .5rem; text-align: left; border-bottom: 1px solid #c7d4c9; vertical-align: top; }
+  code, pre { font: .88rem/1.6 ui-monospace, monospace; }
+  pre { padding: 1rem; background: #e3ebe4; overflow: auto; border-radius: .4rem; }
+  a { color: #07594a; }
+</style>
+<main>
+  <h1>BAM FB manual bring-up</h1>
+  <p>Recover to Ready and Home Joints are now individually callable. The acceptance runs used BAM FB twins and local command-line controls. The real folded start still needs supported recovery through Robot Activity.</p>
+  <figure>
+    <video controls muted loop autoplay playsinline poster="media/manual-bringup-2026-11-27/home.jpg" src="media/manual-bringup-2026-11-27/home.mp4">
+      <img src="media/manual-bringup-2026-11-27/home.gif" alt="Time-compressed playback of the recorded BAM FB homing simulation">
+    </video>
+    <figcaption>Stock MuJoCo homing replay. 90.4 simulated seconds compressed into 12 seconds. <a href="media/manual-bringup-2026-11-27/home.gif">GIF fallback</a> · <a href="media/manual-bringup-2026-11-27/home-worker.json">Raw result</a></figcaption>
+  </figure>
+  <h2>Acceptance evidence</h2>
+  <table>
+    <thead><tr><th scope="col">Run</th><th scope="col">Observed result</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Recover from tray</th><td>Lifted 40 mm. Ended 1.59° from Ready on the worst measured axis and reported READY. <a href="media/manual-bringup-2026-11-27/recover-skill.json">Skill receipt</a></td></tr>
+      <tr><th scope="row">Recover near fold</th><td>Fold margin 0.00527. Stock recovery refused before the hold, which returns <code>ready=false</code>.</td></tr>
+      <tr><th scope="row">Home Joints in MuJoCo</th><td><code>park_first+witness @ READY</code> measured six references. The largest absolute zero error was 0.00785°. This row did not home J1. The logged start was <code>READY W1 +30 W2 +90 W3 +0 claw 75 J1 6</code>. <a href="media/manual-bringup-2026-11-27/home-skill.json">Skill receipt replay</a></td></tr>
+      <tr><th scope="row">Command-line controls</th><td>Successful verification exits 0. A recovery refusal exits 1 and preserves its reason. A completed homing job with stale joint references still returns <code>homed=false</code>.</td></tr>
+    </tbody>
+  </table>
+  <h2>Call from a deployment</h2>
+  <p>Bind each command to the deployment's own no-argument Python executor. A BAM FB real homing adapter requires a successful operator receipt and the current power epoch's stock homing verdict. The recovery button used for this simulation has no real executor.</p>
+  <pre>robot-skills recover-to-ready my_deployment:recover
+robot-skills home-joints my_deployment:home</pre>
+  <p><a href="../README.md">Robot Skills usage</a> · <a href="recover-to-ready.html">Recovery twin controls</a></p>
+</main>
+</html>

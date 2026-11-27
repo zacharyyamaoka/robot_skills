@@ -9,5 +9,8 @@ description = "Reusable robot skills with robot-specific executors supplied by t
 readme = "README.md"
 requires-python = ">=3.11"
 
+[project.scripts]
+robot-skills = "robot_skills.__main__:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/robot_skills"]
