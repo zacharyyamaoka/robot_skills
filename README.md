@@ -14,6 +14,22 @@ The first integration uses the stock simulated plant and its existing Ready crit
 
 The BAM FB deployment can bind its existing queue-backed homing method. It requires both a successful operator receipt and the stock `homed_verdict` for the current power epoch. A script or tree can continue only when `HomingResult.homed` is true. Homing approval and the physical motion procedure belong to the deployed operator.
 
+## Calibrate
+
+Calibration is two pure functions and no robot verb. `calibration_sequence(rd)` returns the excitation runs as robot_msgs `JointCommandSequence`s, one per run, in run-name order. Each run starts from its own pose under its own board gains, and the fit splits runs by name, so one sequence cannot hold the whole schedule. The same description gives byte-identical sequences. `identify(rd, runs, fit=..., score=...)` fits recorded `ServoState` runs, with ground truth when a simulator recorded them, and returns `CalibrationResult(parameters, score, evidence, ok)`. Both the fit and the score are sim2real's, passed in. `ok` is true only when a score passed.
+
+Running is not a skill. robot_msgs' `run_sequence(hw, sequence)` ticks a `JointCommandController` on any `HardwareInterface`. Nothing in this package imports a HardwareInterface, and `tests/test_calibrate.py` checks that with an AST scan.
+
+```python
+from robot_msgs.control import run_sequence
+from robot_skills import calibration_sequence, identify
+sequences = calibration_sequence(twin.description)
+runs = {s.name: run_sequence(hw_for(s), s).states for s in sequences}
+result = identify(twin.description, runs, fit=fit, score=score)
+```
+
+`sim2real.RobotTwin.calibrate(on="sim")` does exactly this on the hidden-truth world. Its golden numbers are unchanged (`sim2real/tests/test_hardware_interface_golden.py`). Zach (Daily Note 2026-11-28): "So the calibration skill should... output a joint command sequence, which we pass the joint command controller... This is a classic tiered architecture."
+
 ## Run a skill manually
 
 Call the installed `robot-skills` command or `python -m robot_skills` with the skill and its deployment executor. Each command calls only its named skill once. Supply a trusted Python module already configured for the target robot and runtime. The executor takes no arguments and returns JSON-compatible evidence for the command line.
