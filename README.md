@@ -8,6 +8,31 @@ Reusable robot operations that a script, operator interface, or behavior tree ca
 
 The first integration uses the stock simulated plant and its existing Ready criterion. The near-fold refusal remains a failed recovery. The [Robot Recovery track](https://robot-recovery-skill-agent.zacharyyamaoka.com/) develops and scores expanded recovery coverage. BAM FB's real cold recovery remains an operation owned by Robot Activity under its supported recovery procedure. The full-arm twin button has no real executor.
 
+## Skill types: Home
+
+A skill TYPE is an abstract base whose implementations are frozen dataclasses: their settings are the fields, the call is pure, and
+the type's `for_robot` picks and configures the implementation that fits a robot copy. A skill takes the copy as the three things
+`HardwareInterface.from_robot_description` composes (description, RobotConfig, calibrated parameters; robot_msgs has no single copy
+record yet) and returns a robot_msgs `JointCommandSequence`. Running it is robot_msgs' `run_sequence`; the skill never sees a
+HardwareInterface.
+
+```python
+from robot_msgs.control import run_sequence
+from robot_skills import Home, homing_result
+home = Home.for_robot(rd, config, parameters)     # HomePendulumBottom for one joint hanging under gravity
+sequence = home(rd, config, parameters)           # data; ends with a ZeroCrossing that measures, cross-checks and defines the zero
+result = homing_result(run_sequence(hw, sequence).result)   # HomingResult(homed, detail, evidence, zero)
+```
+
+`HomePendulumBottom` homes a joint with no hard stops at its gravity bottom: hang limp, a slow position-hold sweep up through the
+bottom and back down (the mean of the two torque curves crosses zero at the bottom, so friction cancels), then two-sided limp
+releases at two lifts as the cross-check (read through a swing model; plain averaging is off by up to 0.7 deg). A disagreement over
+`agree_deg` aborts the sequence, named. Proof against a hidden bottom on CAN 11's twin of record, with its mutations:
+
+```bash
+env -u VIRTUAL_ENV MUJOCO_GL=egl PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_msgs/src:/home/bam/sim2real/src /home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python -m pytest -q -s -p no:cacheprovider /home/bam/robot_skills/tests/test_home_pendulum.py
+```
+
 ## Home Joints
 
 `home_joints(execute)` calls a configured executor and returns a `HomingResult` with `homed`, `detail`, and `evidence`. The executor supplies an explicit boolean `homed` backed by joint-reference verification and a nonempty `result` message. A queued or completed motion receipt by itself gives no verification of the joint references.
