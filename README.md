@@ -47,6 +47,9 @@ sequence = home(rd, config, parameters)           # data; ends with a ZeroCrossi
 result = homing_result(run_sequence(hw, sequence).result)   # HomingResult(homed, detail, evidence, zero)
 ```
 
+`examples/home_pendulum_twin.py` spells the same run out as the read, tick, write loop (no `run_sequence`), on CAN 11's twin
+with a hidden bottom; it exits 0 only when the found zero is within 0.1 deg of it.
+
 `HomePendulumBottom` homes a joint with no hard stops at its gravity bottom: hang limp, a slow position-hold sweep up through the
 bottom and back down (the mean of the two torque curves crosses zero at the bottom, so friction cancels), then two-sided limp
 releases at two lifts as the cross-check (read through a swing model; plain averaging is off by up to 0.7 deg). A disagreement over
