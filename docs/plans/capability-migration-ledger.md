@@ -34,6 +34,8 @@ Unchanged baselines under the device-free runtime were 290 passed and two expect
 
 The W0.8 runtime is the rack twin Python with the sim2real environment's site-packages added for collection and contact dependencies. The adapter tests used bam_ws checkout `f4810e4a`, the pilot donor from `c9014aeb5`, and robot_controllers `f32ab2bb`.
 
+The independent H2 diagnostic at `fdd1184` found a 0.0091146642° bottom error. The requested define matched the prior sample minus the measured zero, and the final encoder matched the final physical sample minus the measured zero, both to ten decimal places in degrees. The pinned acceptance file still reports FAIL.
+
 ## Capabilities
 
 | ID | Capability | Form | Lane head | Verdict | Error against hidden truth | Verification outstanding |
