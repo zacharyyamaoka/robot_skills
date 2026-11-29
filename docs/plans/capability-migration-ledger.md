@@ -21,8 +21,11 @@ The robot_msgs channel commit is already in the base. The sim2real Hardware Inte
 | --- | --- | --- | --- |
 | W0.0 | Bases above | Five clean integration worktrees. Shared robot_msgs channel work is committed. | sim2real Hardware Interface commit and rebase. |
 | W0.1 | robot_msgs `d7353b3` | 10 new cases red on the base. 1,729 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed after implementation. | Three Viser cases require a loopback server. They failed on the unchanged base with socket permission denied and were excluded from the device-free rerun. |
+| W0.2 | robot_msgs `f188809` | Four new cases red on W0.1. 1,733 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed after implementation. | Same three Viser cases excluded. |
 
 All four configured GitHub origins failed DNS resolution from this session.
+
+Unchanged baselines under the device-free runtime were 290 passed and two expected failures for robot_models, and 91 passed and six skipped for robot_bt.
 
 ## Capabilities
 
