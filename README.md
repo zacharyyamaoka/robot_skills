@@ -4,6 +4,27 @@ Reusable robot operations that a script, operator interface, or behavior tree ca
 
 [Capability migration evidence](reports/capability-migration.html) · [Verification ledger](docs/plans/capability-migration-ledger.md)
 
+## Capability index
+
+The integration branch exposes the entries below. Planners return typed plans for
+`robot_msgs.control.run_sequence` or `run_hw_sequence`. Identifiers consume the
+resulting recordings. The ledger records the tested twin, the measured error and the
+deployment prerequisites for each capability.
+
+| Operation | Entry points |
+| --- | --- |
+| Home and recover | `HomeHardstops`, `HomeClawStops`, `HomePendulumBottom`, `FoldEscape`, `ReturnToReady`, `homing_result`, `identify_claw`, `at_ready` |
+| Establish encoder references | `crank_probe_sequence`, `identify_turns`, `sign_check_sequence`, `identify_sign`. Frame carry and zero bookkeeping are in `robot_models.homing.frames`. |
+| Calibrate camera and geometry | `hand_eye_sequence`, `identify_hand_eye`, `kinematic_calibration_sequence`, `identify_kinematics`, `aruco_check_sequence`, `identify_as_built`, `belt_plane_sequence`, `identify_belt_plane`. Camera exposure is in `sim2real.hardware.camera_settings`. |
+| Identify joint behavior | `mass_id_sequence`, `identify_masses`, `servo_id_sequences`, `identify_servo`, `backlash_sequence`, `identify_backlash`, `detent_sweep_sequence`, `identify_detents`, `delay_probe_sequence`, `identify_delay`, `limit_probe_sequence`, `identify_limits`, `thermal_sequence`, `identify_thermal` |
+| Prepare and execute pick and place | `sighting_from_look`, `grasp_pose_input`, `hover_sequence`, `identify_hover`, `aim_j2_detent`, `grasp_sequence`, `identify_grasp`, `place_sequence`, `identify_release`, `choose_spot`, `weigh_sequence`, `identify_payload`, `retime` |
+| Guard motion and assess repeatability | `collision_guard`, `tracking_fault`, `slip_watch`, `fault_policy`, `admission_guards`, `tracking_check_sequence`, `identify_tracking`, `speed_ladder_sequences`, `identify_rung`, `claw_cycle_sequence`, `identify_bus_stops` |
+| Use a behavior tree | The `robot_bt` integration branch includes `RefreshHandEye`, `IdentifyMasses`, `ProbeJointLimits`, and `SpeedLadder`. |
+
+For claw calibration, choose `HomeClawStops` explicitly or through
+`HomeHardstops.for_robot`. Its result reports the padded contact and retains the
+bare aperture reference in evidence for grasp and place geometry.
+
 ## Recover to Ready
 
 `recover_to_ready(execute)` calls one configured recovery executor and returns a `RecoveryResult` with `ready`, the original result text, and the executor's evidence. The first executor is BAM FB's existing full-arm `recover_to_ready`, bound with the twin, joint reference map, bench, gravity compensation, and cell.
@@ -12,11 +33,11 @@ The first integration uses the stock simulated plant and its existing Ready crit
 
 ## Skill types: Home
 
-A skill TYPE is an abstract base whose implementations are frozen dataclasses: their settings are the fields, the call is pure, and
-the type's `for_robot` picks and configures the implementation that fits a robot copy. A skill takes the copy as the three things
-`HardwareInterface.from_robot_description` composes (description, RobotConfig, calibrated parameters; robot_msgs has no single copy
-record yet) and returns a robot_msgs `JointCommandSequence`. Running it is robot_msgs' `run_sequence`; the skill never sees a
-HardwareInterface.
+A skill type is an abstract base with frozen dataclass implementations. The fields
+hold the settings, and `for_robot` picks and configures an implementation for the
+description, `RobotConfig`, and parameter overlay in a `robot_msgs.robot.RobotCopy`.
+The planner takes those values and returns a `JointCommandSequence`.
+`robot_msgs.control.run_sequence` plays the plan through the deployment's interface.
 
 ```python
 from robot_msgs.control import run_sequence
