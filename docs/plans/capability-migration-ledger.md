@@ -24,6 +24,7 @@ The robot_msgs channel commit is already in the base. The sim2real Hardware Inte
 | W0.2 | robot_msgs `f188809` | Four new cases red on W0.1. 1,733 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed after implementation. | Same three Viser cases excluded. |
 | W0.3 | robot_msgs `62e20e0` | Both acceptance files red on W0.2. 1,764 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. New predicates covered by the existing message catalog and ROS rejection checks. | Same three Viser cases excluded. |
 | W0.4 | robot_msgs `193e926` | Acceptance red on W0.3. 1,787 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. Fake-backend tests checked heat admission and shutoff. Relay tests counted emitted switches. | Same three Viser cases excluded. Bench experiments and thermal identification remain lane acceptance work. |
+| W0.5 | robot_msgs `b871e3c` | Acceptance red on W0.4. 1,800 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. Separate 0.9.0 version commit. | Same three Viser cases excluded. |
 
 All four configured GitHub origins failed DNS resolution from this session.
 
