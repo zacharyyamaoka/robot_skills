@@ -88,7 +88,7 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | H5 | Power-up turn resolution | identify-first skill | `f4f144a` | Pending | — | Pinned acceptance. Three expected missing-module failures independently reproduced. Ten hidden whole-turn worlds and ambiguity with the camera evidence removed. |
 | H6 | J1 sign check | identify-first skill | `c877d8d` | Pending | — | Pinned acceptance. Five expected missing-module failures independently reproduced. The stock wire mapping hides the sign. The oracle independently changes visual and torque evidence. |
 | O1 | Camera exposure / intrinsics wizards | non-skill (camera device's settings through `Configure`) | `cc35ad7` | Pending | — | Pinned acceptance. Seven expected missing-module failures independently reproduced. Exposure response is synthetic. Intrinsics fitting and camera hardware remain open. |
-| P5 | Claw prepare / claw stop find | skill, a `HomeHardstops` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
+| P5 | Claw prepare / claw stop find | skill, a `HomeHardstops` implementation | `11b9d95` | Pending | — | Pinned acceptance. Four expected missing-module failures independently reproduced. The hidden worlds include two pad thicknesses and an item that shortens span. |
 | T5 | Sleep limp / wake | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | R1 | Recover to READY (state-chosen) | robot_bt subtree | — | Pending | — | Full twin execution waits for H4's blind recovery gate. |
 | T3 | Speed ladder / warm-up | robot_bt subtree over a pure skill | BT `056f880` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. Full execution depends on T2 and D2. |
