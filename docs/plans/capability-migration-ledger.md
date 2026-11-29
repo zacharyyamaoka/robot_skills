@@ -3,7 +3,14 @@
 Device-free migration. PASS requires the dispatcher’s independent §7 checks.
 Pending means the lane has no acceptance verdict yet.
 
-The first ten candidate implementations ran after their own acceptance was pinned. The remaining implementations wait for the complete Wave 1 acceptance set.
+The first ten candidate implementations ran after their own acceptance was pinned. The remaining implementations started after all 46 acceptance files for all 41 capabilities were frozen. The dispatcher verified every [SHA-256 pin](acceptance-hashes.txt) against both the lane and the test-only commits.
+
+| Wave 1 repository | Test-only commit |
+| --- | --- |
+| robot_skills | `fbf083bdc868cb852290ab838a2d8d03dfb56bfa` |
+| robot_bt | `dbdbee7006a11b798097aad55efd10559045a313` |
+| robot_models | `88e018b3060b99bafb4016905dfc68edcca03ee9` |
+| sim2real | `88556b778d76721b2c6fafa81fc18496af8c104a` |
 
 ## Wave 0 bases
 
