@@ -64,7 +64,7 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | P6 | Self-weigh | identify-first skill | `45b8e79` | Pending | — | Pinned acceptance. Three expected missing-module failures independently reproduced. The fixture supplies nominal attachment geometry and two named endpoints. |
 | P8 | Fast legs retime | plan transform | `2af3c7f` | Pending | — | Pinned acceptance. Four expected missing-module failures and the independent speed, acceleration and jerk mutation passed before implementation. |
 | C4 | Gravity / mass identification | skill, plus one BT outer loop | skills `cb0203a`, BT `73268cb` | Pending | — | Both acceptance files pinned. Five expected missing-module failures in the physics file. The fixture supplies hidden physical masses and a nominal gravity regressor. Production copy wiring remains open. |
-| C6 | Servo dynamics and friction ID | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C6 | Servo dynamics and friction ID | skill | `d3d35c2` | Pending | — | Pinned acceptance. Two expected missing-module failures independently reproduced. The Coulomb rack fixture uses a supported zero-gain torque tape. Native open-loop excitation on the stock rack still needs adapter work. |
 | C8 | Belt plane probe | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C9 | Thermal ID and burst budget | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C11 | Breakaway torque | skill | — | Pending | — | Wave 0 dependencies and acceptance |
