@@ -47,7 +47,7 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 
 | ID | Capability | Form | Lane head | Verdict | Error against hidden truth | Verification outstanding |
 | --- | --- | --- | --- | --- | --- | --- |
-| H1 | Hard-stop homing | skill, `Home` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
+| H1 | Hard-stop homing | skill, `Home` implementation | `da87a28` | Pending | — | Acceptance pinned. Seven preimplementation failures and one independent mutation check passed. The +1.002360° mutant exceeded the 0.1° frame limit. Implementation dispatched. |
 | P4 | Return to READY | skill, `Recover` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
 | H3 | Five-bar fold escape | skill, `Recover` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
 | H4 | Blind recovery | skill, `Recover` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
