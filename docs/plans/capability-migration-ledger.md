@@ -27,12 +27,15 @@ The robot_msgs channel commit is in the original base. The sim2real Hardware Int
 | W0.5 | robot_msgs `b871e3c` | Acceptance red on W0.4. 1,800 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. Separate 0.9.0 version commit. | Same three Viser cases excluded. |
 | W0.7 | sim2real `3f4c67a` | Unchanged G1 base had 11 failures and one pass on the define tests. The candidate passed all 17 define and G1 configure tests. The fake board rejects ignored and partial defines inside the normal travel window. | H2's frozen assertion expects the pre-define frame in the post-write sample. Repository-wide collection on the G1 base hit eight errors for missing Playwright, data-ui fixture and robotdx modules. Physical define runs belong to Robot Activity. |
 | W0.8 | sim2real `fdd1184` | Acceptance red on W0.7. Independently ran 25 twin, define and configure tests. Worst hidden frame error was 0.00280° on the five-bar and 0.00968° on UR5e. Full-arm push moved the limp joint 0.07737° relative to the control and had zero effect during hold. Claw contact width error was under 0.00005 mm and opening error was 0.00121°. Belt roll error was 0.00000°. | Broader package suite is running on a committed snapshot. Lane end-to-end skill gates are pending. |
+| W0.9 | robot_models `4c2744e` | Acceptance red on base. Full robot_models suite passed 316 tests with two existing expected failures. All 23 result types preserve typed data across round trips. Separate 0.4.0 version commit. | Existing skills suite passed 24 cases and 21 subtests. The only failure was the frozen H2 frame assertion. |
 
 All four configured GitHub origins failed DNS resolution from this session.
 
 Unchanged baselines under the device-free runtime were 290 passed and two expected failures for robot_models, and 91 passed and six skipped for robot_bt.
 
 The W0.8 runtime is the rack twin Python with the sim2real environment's site-packages added for collection and contact dependencies. The adapter tests used bam_ws checkout `f4810e4a`, the pilot donor from `c9014aeb5`, and robot_controllers `f32ab2bb`.
+
+The broader W0.7 package run produced 995 passes, seven failures, five setup errors, 62 skips, two service cases excluded and one expected failure. The remaining failures included an existing absolute-path check, the archived READY fingerprint, source imports from the lagging rack checkout and a denied Python forkserver socket.
 
 The independent H2 diagnostic at `fdd1184` found a 0.0091146642° bottom error. The requested define matched the prior sample minus the measured zero, and the final encoder matched the final physical sample minus the measured zero, both to ten decimal places in degrees. The pinned acceptance file still reports FAIL.
 
