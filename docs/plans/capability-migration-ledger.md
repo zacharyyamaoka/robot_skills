@@ -25,6 +25,7 @@ The robot_msgs channel commit is in the original base. The sim2real Hardware Int
 | W0.3 | robot_msgs `62e20e0` | Both acceptance files red on W0.2. 1,764 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. New predicates covered by the existing message catalog and ROS rejection checks. | Same three Viser cases excluded. |
 | W0.4 | robot_msgs `193e926` | Acceptance red on W0.3. 1,787 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. Fake-backend tests checked heat admission and shutoff. Relay tests counted emitted switches. | Same three Viser cases excluded. Bench experiments and thermal identification remain lane acceptance work. |
 | W0.5 | robot_msgs `b871e3c` | Acceptance red on W0.4. 1,800 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. Separate 0.9.0 version commit. | Same three Viser cases excluded. |
+| W0.7 | sim2real `3f4c67a` | Unchanged G1 base had 11 failures and one pass on the define tests. The candidate passed all 17 define and G1 configure tests. The fake board rejects ignored and partial defines inside the normal travel window. | Package regression run in progress. Repository-wide collection on the G1 base hit eight errors for missing Playwright, data-ui fixture and robotdx modules. Physical define runs belong to Robot Activity. |
 
 All four configured GitHub origins failed DNS resolution from this session.
 
