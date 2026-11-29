@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from .recover import Recover
+from .base import Recover
 
 if TYPE_CHECKING:
     from robot_models.results import ReadyResult

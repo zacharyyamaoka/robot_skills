@@ -45,7 +45,7 @@ J2 = "revolute_6"
 
 
 def _skill_type():
-    from robot_skills.home_hardstops import HomeHardstops
+    from robot_skills.home.hardstops.joints import HomeHardstops
 
     return HomeHardstops
 

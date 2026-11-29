@@ -35,7 +35,7 @@ FIELDS = ("armature_kg_m2", "damping_nm_s_per_rad", "frictionloss_nm", "gravity_
 
 def acceptance_plan():
     """Return every selected plan for the dispatcher's separate-process check."""
-    from robot_skills.servo_id import servo_id_sequences
+    from robot_skills.system_id.servo_id import servo_id_sequences
 
     description, config = copy_for("rack")
     joint, = config.joints.names
@@ -49,7 +49,7 @@ def _plan_bytes(plans):
 def test_servo_planner_is_pure_and_byte_repeatable():
     from robot_msgs.control import JointCommandSequence
     from robot_msgs.control.primitives import Command
-    from robot_skills import servo_id
+    from robot_skills.system_id import servo_id
 
     source = Path(servo_id.__file__).read_text()
     assert names_in(source) == ([], [])
@@ -141,7 +141,7 @@ def _score(label, model, world):
 @twin
 def test_recovers_four_hidden_parameters_and_a_heavier_rack_fails_the_same_ruler(tmp_path):
     from robot_models.results import ServoModel
-    from robot_skills.servo_id import identify_servo
+    from robot_skills.system_id.servo_id import identify_servo
 
     plans, description = acceptance_plan()
     rack = _world(0.047)

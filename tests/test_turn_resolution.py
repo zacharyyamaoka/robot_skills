@@ -106,7 +106,7 @@ def _nominal_copy():
 
 def acceptance_plan():
     """Build the plan from public inputs in a fresh process."""
-    from robot_skills.turn_resolution import crank_probe_sequence
+    from robot_skills.home.turn_resolution import crank_probe_sequence
 
     description, config = _nominal_copy()
     return crank_probe_sequence(description, config, CAMERA), description
@@ -115,7 +115,7 @@ def acceptance_plan():
 def test_turn_probe_is_pure_and_has_only_settled_captures_in_the_unknown_frame():
     from robot_msgs.control import Capture, Condition, Elapsed, HwCommandSequence, JointCommandSequence, check, run_hw_sequence
     from robot_msgs.control.primitives import Command
-    from robot_skills import turn_resolution
+    from robot_skills.home import turn_resolution
 
     source = Path(turn_resolution.__file__).read_text()
     assert names_in(source) == ([], [])
@@ -220,7 +220,7 @@ def _run_hidden(plan, description, seed):
 @TWIN
 def test_recovers_every_joint_turn_on_ten_hidden_fivebar_starts():
     from robot_models.results import TurnResolution
-    from robot_skills.turn_resolution import identify_turns
+    from robot_skills.home.turn_resolution import identify_turns
 
     plan, description = acceptance_plan()
     truth_by_joint = {name: set() for name in description.limits.joint_names}
@@ -242,7 +242,7 @@ def test_recovers_every_joint_turn_on_ten_hidden_fivebar_starts():
 @TWIN
 def test_missing_camera_agreement_leaves_distinct_turn_candidates_ambiguous():
     from robot_models.results import TurnResolution
-    from robot_skills.turn_resolution import identify_turns
+    from robot_skills.home.turn_resolution import identify_turns
 
     plan, description = acceptance_plan()
     recording, hidden = _run_hidden(plan, description, SEEDS[0])

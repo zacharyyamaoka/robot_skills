@@ -143,7 +143,7 @@ def _bytes(plan):
 
 
 def acceptance_plan():
-    from robot_skills.hover import hover_sequence
+    from robot_skills.pick_place.hover import hover_sequence
 
     description, config, sighting = _fixture()
     return hover_sequence(description, config, sighting, CAMERA), description
@@ -152,7 +152,7 @@ def acceptance_plan():
 @TWIN
 def test_hover_plan_is_pure_and_static_check_rejects_unsettled_capture():
     from robot_msgs.control import Capture, Condition, Elapsed, HwCommandSequence, check, run_hw_sequence
-    from robot_skills import hover
+    from robot_skills.pick_place import hover
 
     source = Path(hover.__file__).read_text()
     assert names_in(source) == ([], [])
@@ -186,7 +186,7 @@ def test_detent_aim_changes_only_j2_joint_targets_and_empty_map_is_identity():
     from robot_models.results import DetentMap
     from robot_msgs.control import Capture, Command, Condition, HwCommandSequence, HwStep, JointCommand, JointCommandSequence
     from robot_msgs.control.primitives import Settled
-    from robot_skills.hover import aim_j2_detent
+    from robot_skills.pick_place.hover import aim_j2_detent
 
     c1 = "revolute_7"
     axes = (J2, c1)
@@ -280,7 +280,7 @@ def _assert_hover(result, expected, *, seen):
 @TWIN
 @pytest.mark.parametrize(("visible", "load"), [(True, 0.05), (False, 0.18)], ids=["seen", "hidden-with-decoy"])
 def test_hover_reads_encoder_geometry_and_visibility_on_the_physical_twin(visible, load):
-    from robot_skills.hover import hover_sequence, identify_hover
+    from robot_skills.pick_place.hover import hover_sequence, identify_hover
 
     description, config, sighting = _fixture()
     plan = hover_sequence(description, config, sighting, CAMERA)

@@ -33,7 +33,7 @@ TOLERANCE = 0.10
 
 def acceptance_plan():
     """Return all rungs for the dispatcher's separate-process check."""
-    from robot_skills.limit_probe import limit_probe_sequence
+    from robot_skills.system_id.limit_probe import limit_probe_sequence
 
     description, config = copy_for("rack")
     joint, = config.joints.names
@@ -47,7 +47,7 @@ def _plan_bytes(plans):
 def test_probe_rungs_are_pure_and_repeatable():
     from robot_msgs.control import JointCommandSequence
     from robot_msgs.control.primitives import Command, Condition
-    from robot_skills import limit_probe
+    from robot_skills.system_id import limit_probe
 
     source = Path(limit_probe.__file__).read_text()
     assert names_in(source) == ([], [])
@@ -158,7 +158,7 @@ def _errors(label, estimate, expected):
 @twin
 def test_physical_limits_follow_the_hidden_actuator_under_the_same_probes(tmp_path):
     from robot_models.results import JointLimitsReport
-    from robot_skills.limit_probe import identify_limits
+    from robot_skills.system_id.limit_probe import identify_limits
 
     plans, description = acceptance_plan()
     _, config = copy_for("rack")

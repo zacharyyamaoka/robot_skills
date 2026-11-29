@@ -48,7 +48,7 @@ def _nominal_copy():
 
 def acceptance_plan():
     """Build the nominal plan for dispatcher byte comparison."""
-    from robot_skills.thermal import thermal_sequence
+    from robot_skills.system_id.thermal import thermal_sequence
 
     description, config = _nominal_copy()
     return thermal_sequence(description, config, JOINT), description
@@ -73,7 +73,7 @@ def _temperature_guards(plan):
 def test_plan_is_pure_repeatable_and_carries_a_named_temperature_cutoff():
     from robot_msgs.control import JointCommandSequence
     from robot_msgs.control.primitives import Command
-    from robot_skills import thermal
+    from robot_skills.system_id import thermal
 
     source = Path(thermal.__file__).read_text()
     assert names_in(source) == ([], [])
@@ -198,7 +198,7 @@ def _play(plan, world, ambient_c):
                          ids=["compact", "insulated"])
 def test_fit_recovers_two_hidden_thermal_worlds(hidden, ambient_c):
     from robot_models.results import ThermalModel
-    from robot_skills.thermal import identify_thermal
+    from robot_skills.system_id.thermal import identify_thermal
 
     plan, description = acceptance_plan()
     record, applied = _play(plan, hidden, ambient_c)

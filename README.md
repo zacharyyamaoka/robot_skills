@@ -11,19 +11,49 @@ The integration branch exposes the entries below. Planners return typed plans fo
 resulting recordings. The ledger records the tested twin, the measured error and the
 deployment prerequisites for each capability.
 
-| Operation | Entry points |
-| --- | --- |
-| Home and recover | `HomeHardstops`, `HomeClawStops`, `HomePendulumBottom`, `FoldEscape`, `ReturnToReady`, `homing_result`, `identify_claw`, `at_ready` |
-| Establish encoder references | `crank_probe_sequence`, `identify_turns`, `sign_check_sequence`, `identify_sign`. Frame carry and zero bookkeeping are in `robot_models.homing.frames`. |
-| Calibrate camera and geometry | `hand_eye_sequence`, `identify_hand_eye`, `kinematic_calibration_sequence`, `identify_kinematics`, `aruco_check_sequence`, `identify_as_built`, `belt_plane_sequence`, `identify_belt_plane`. Camera exposure is in `sim2real.hardware.camera_settings`. |
-| Identify joint behavior | `mass_id_sequence`, `identify_masses`, `servo_id_sequences`, `identify_servo`, `backlash_sequence`, `identify_backlash`, `detent_sweep_sequence`, `identify_detents`, `delay_probe_sequence`, `identify_delay`, `limit_probe_sequence`, `identify_limits`, `thermal_sequence`, `identify_thermal` |
-| Prepare and execute pick and place | `sighting_from_look`, `grasp_pose_input`, `hover_sequence`, `identify_hover`, `aim_j2_detent`, `grasp_sequence`, `identify_grasp`, `place_sequence`, `identify_release`, `choose_spot`, `weigh_sequence`, `identify_payload`, `retime` |
-| Guard motion and assess repeatability | `collision_guard`, `tracking_fault`, `slip_watch`, `fault_policy`, `admission_guards`, `tracking_check_sequence`, `identify_tracking`, `speed_ladder_sequences`, `identify_rung`, `claw_cycle_sequence`, `identify_bus_stops` |
-| Use a behavior tree | The `robot_bt` integration branch includes `RefreshHandEye`, `IdentifyMasses`, `ProbeJointLimits`, and `SpeedLadder`. |
+| Folder | Operation | Entry points |
+| --- | --- | --- |
+| [`home/`](src/robot_skills/home) | Home joints and establish encoder references | `Home`, `homing_result`, `HomingResult`, `home_joints`, `HomePendulumBottom`, `crank_probe_sequence`, `identify_turns`, `sign_check_sequence`, `identify_sign`; stop-seeking homes in [`home/hardstops/`](src/robot_skills/home/hardstops): `HomeHardstops`, `HomeClawStops`, `identify_claw`. Frame carry and zero bookkeeping are in `robot_models.homing.frames`. |
+| [`recover/`](src/robot_skills/recover) | Recover to READY | `Recover`, `RecoveryResult`, `recover_to_ready`, `ReturnToReady`, `at_ready`; five-bar only in [`recover/five_bar/`](src/robot_skills/recover/five_bar): `FoldEscape` |
+| [`calibrate/`](src/robot_skills/calibrate) | Calibrate camera and geometry | `calibration_sequence`, `identify`, `CalibrationResult`, `hand_eye_sequence`, `identify_hand_eye`, `kinematic_calibration_sequence`, `identify_kinematics`, `aruco_check_sequence`, `identify_as_built`, `belt_plane_sequence`, `identify_belt_plane`. Camera exposure is in `sim2real.hardware.camera_settings`. |
+| [`system_id/`](src/robot_skills/system_id) | Identify joint and payload behavior | `mass_id_sequence`, `identify_masses`, `servo_id_sequences`, `identify_servo`, `backlash_sequence`, `identify_backlash`, `detent_sweep_sequence`, `identify_detents`, `delay_probe_sequence`, `identify_delay`, `limit_probe_sequence`, `identify_limits`, `thermal_sequence`, `identify_thermal`, `weigh_sequence`, `identify_payload` |
+| [`pick_place/`](src/robot_skills/pick_place) | Prepare and execute pick and place | `hover_sequence`, `identify_hover`, `aim_j2_detent`; inputs: `sighting_from_look`, `grasp_pose_input`; claw in [`pick_place/claw/`](src/robot_skills/pick_place/claw): `grasp_sequence`, `identify_grasp`, `place_sequence`, `identify_release`, `choose_spot`, `claw_cycle_sequence`, `identify_bus_stops` |
+| [`verify/`](src/robot_skills/verify) | Assess tracking and repeatability | `tracking_check_sequence`, `identify_tracking`, `speed_ladder_sequences`, `identify_rung`, `run_staged_trajectory` |
+| [`conditions/`](src/robot_skills/conditions) | Guard motion (shared by every type) | `collision_guard`, `tracking_fault`, `slip_watch`, `fault_policy`, `admission_guards` |
+| [`transforms/`](src/robot_skills/transforms) | Retime a trajectory (generic) | `retime` |
+| `robot_bt` | Use a behavior tree | The `robot_bt` integration branch includes `RefreshHandEye`, `IdentifyMasses`, `ProbeJointLimits`, and `SpeedLadder`. |
+
+Every entry point is also importable from the package root (`from robot_skills import HomeHardstops`).
 
 For claw calibration, choose `HomeClawStops` explicitly or through
 `HomeHardstops.for_robot`. Its result reports the padded contact and retains the
 bare aperture reference in evidence for grasp and place geometry.
+
+## Layout
+
+Skills are grouped by what they do (their type). Inside a type folder, the type's abstract base and result sit at the root,
+generic implementations beside them, and a robot-morphology subfolder holds what only one kind of robot needs.
+
+```
+src/robot_skills/
+  __init__.py  __main__.py  skill.py      package re-exports, `python -m robot_skills`, the Skill base
+  home/        base.py (Home, homing_result)  result.py  homing.py  pendulum.py  turn_resolution.py  sign_check.py
+    hardstops/ joints.py (HomeHardstops)  claw.py (HomeClawStops)
+  recover/     base.py (Recover)  result.py  recovery.py  return_to_ready.py
+    five_bar/  fold_escape.py
+  calibrate/   base.py (calibration_sequence, identify)  result.py  hand_eye.py  kinematic.py  aruco_check.py  belt_plane.py
+  system_id/   mass_id.py  servo_id.py  backlash.py  detents.py  delay_probe.py  limit_probe.py  thermal.py  self_weigh.py
+  pick_place/  hover.py
+    claw/      grasp.py  place.py  cycle.py
+    inputs/    grasp_pose.py  sighting.py
+  verify/      tracking_check.py  speed_ladder.py  trajectory_staging.py
+  conditions/  arm_safety.py  collision.py  slip.py  tracking_fault.py
+  transforms/  retime.py
+```
+
+The flat module paths from before 2026-11-29 (`robot_skills.home_pendulum`, `robot_skills.inputs.sighting`,
+`robot_skills.trajectory_staging`, ...) still import, as the same module objects; the table is `_OLD_PATHS` in
+`src/robot_skills/__init__.py`, pinned by `tests/test_layout_compat.py`. New code imports the categorized path.
 
 ## Recover to Ready
 
@@ -111,7 +141,7 @@ guard evidence. [Cold Home Joints evidence](reports/cold-home-bam-fb-2026-11-27.
 
 ## Stage a test trajectory
 
-`robot_skills.trajectory_staging.run_staged_trajectory` uses the deployment's executor to trace an unverified path once at 0.1× before requesting the target speed. It compares the live session and collision-scene revision throughout the run and advances only after the executor confirms completion, native joint feedback, and return to the trajectory start. The caller binds the same path for every pass. Execution, clearance, and speed admission are owned by the deployment.
+`robot_skills.verify.trajectory_staging.run_staged_trajectory` uses the deployment's executor to trace an unverified path once at 0.1× before requesting the target speed. It compares the live session and collision-scene revision throughout the run and advances only after the executor confirms completion, native joint feedback, and return to the trajectory start. The caller binds the same path for every pass. Execution, clearance, and speed admission are owned by the deployment.
 
 ## Verify against the BAM FB twin
 

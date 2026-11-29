@@ -1,6 +1,6 @@
 import unittest
 
-from robot_skills.trajectory_staging import MotionContext, run_staged_trajectory
+from robot_skills.verify.trajectory_staging import MotionContext, run_staged_trajectory
 
 
 class TrajectoryStagingTest(unittest.TestCase):

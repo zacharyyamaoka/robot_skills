@@ -74,13 +74,13 @@ def _check_arm_base(sighting):
 
 def acceptance_plan():
     """Return the device-free input message for the dispatcher's byte check."""
-    from robot_skills.inputs.sighting import sighting_from_look
+    from robot_skills.pick_place.inputs.sighting import sighting_from_look
 
     return sighting_from_look(deepcopy(RECORDED_LOOK)), None
 
 
 def test_recorded_look_preserves_ranked_arm_base_items_and_named_refusals():
-    from robot_skills.inputs.sighting import sighting_from_look
+    from robot_skills.pick_place.inputs.sighting import sighting_from_look
 
     look = deepcopy(RECORDED_LOOK)
     sighting = sighting_from_look(look)
@@ -101,7 +101,7 @@ def test_recorded_look_preserves_ranked_arm_base_items_and_named_refusals():
 
 
 def test_an_empty_look_is_a_valid_sighting():
-    from robot_skills.inputs.sighting import sighting_from_look
+    from robot_skills.pick_place.inputs.sighting import sighting_from_look
 
     empty = dict(RECORDED_LOOK, items=[], targets=[])
     sighting = sighting_from_look(empty)
@@ -110,7 +110,7 @@ def test_an_empty_look_is_a_valid_sighting():
 
 
 def test_acquisition_refusal_retains_the_donor_code_and_reason():
-    from robot_skills.inputs.sighting import sighting_from_look
+    from robot_skills.pick_place.inputs.sighting import sighting_from_look
 
     # The donor's BeltLookRefused path has no `targets` field or frame map.
     reason = "overhead camera did not return an aligned frame"
@@ -133,7 +133,7 @@ def test_base_frame_oracle_rejects_using_the_camera_plane_as_arm_base():
 
 
 def test_input_adapter_has_no_camera_or_runner_dependencies():
-    from robot_skills.inputs import sighting
+    from robot_skills.pick_place.inputs import sighting
 
     source = Path(sighting.__file__).read_text()
     assert names_in(source) == ([], [])

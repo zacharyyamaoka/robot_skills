@@ -18,8 +18,8 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from .homing_result import HomingResult
-from .skill import Skill
+from .result import HomingResult
+from ..skill import Skill
 
 if TYPE_CHECKING:
     from robot_models.homing.types import StopMap

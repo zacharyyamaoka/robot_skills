@@ -3,7 +3,7 @@
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
 
-from .homing_result import HomingResult
+from .result import HomingResult
 
 
 def home_joints(execute: Callable[[], Mapping[str, object]]) -> HomingResult:

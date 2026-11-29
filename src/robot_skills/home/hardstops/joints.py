@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from .home import Home
+from ..base import Home
 
 if TYPE_CHECKING:
     from robot_msgs.control import JointCommandSequence

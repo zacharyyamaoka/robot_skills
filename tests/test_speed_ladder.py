@@ -56,7 +56,7 @@ def _nominal_tape(joints):
 
 def acceptance_plan():
     """Representative pure plan for the dispatcher's separate-process check."""
-    from robot_skills.speed_ladder import speed_ladder_sequences
+    from robot_skills.verify.speed_ladder import speed_ladder_sequences
 
     description, config = copy_for("pendulum")
     tape = _nominal_tape(config.joints.names)
@@ -67,7 +67,7 @@ def acceptance_plan():
 def test_pure_rungs_retime_the_same_path_and_guard_each_follow(robot):
     from robot_msgs.control import JointCommandSequence
     from robot_msgs.control.primitives import Command, FailWhen
-    from robot_skills import speed_ladder
+    from robot_skills.verify import speed_ladder
 
     source = Path(speed_ladder.__file__).read_text()
     assert names_in(source) == ([], [])
@@ -187,7 +187,7 @@ def test_hidden_ur5e_tracking_boundary(monkeypatch, shoulder_cap_nm, expected_la
     from robot_models.results import TrackingReport
     from robot_msgs.control import JointCommand, JointCommandSequence
     from robot_msgs.control.primitives import Command, Condition, Elapsed, TrackingError
-    from robot_skills.speed_ladder import identify_rung, speed_ladder_sequences
+    from robot_skills.verify.speed_ladder import identify_rung, speed_ladder_sequences
 
     description, config = copy_for("ur5e")
     tape = _ur5e_tape()

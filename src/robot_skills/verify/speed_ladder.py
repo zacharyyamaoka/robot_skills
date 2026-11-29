@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from numbers import Real
 from typing import TYPE_CHECKING, Any
 
-from .conditions.tracking_fault import tracking_fault
+from ..conditions.tracking_fault import tracking_fault
 
 if TYPE_CHECKING:
     from robot_models.results import TrackingReport

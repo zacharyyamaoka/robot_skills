@@ -132,14 +132,14 @@ def _description_and_config():
 
 def acceptance_plan():
     """Build the lane's plan from public inputs in a clean process."""
-    from robot_skills.hand_eye import hand_eye_sequence
+    from robot_skills.calibrate.hand_eye import hand_eye_sequence
 
     description, config = _description_and_config()
     return hand_eye_sequence(description, config, CAMERA), description
 
 
 def test_plan_is_statically_admissible_and_unsettled_capture_is_refused():
-    import robot_skills.hand_eye as hand_eye
+    import robot_skills.calibrate.hand_eye as hand_eye
 
     assert names_in(Path(hand_eye.__file__).read_text()) == ([], [])
     plan, description = acceptance_plan()
@@ -232,7 +232,7 @@ def _held_out_pixel_rms(description, pose, captures):
     ids=("camera_a", "camera_b"),
 )
 def test_identical_plan_recovers_two_hidden_camera_poses(hidden_xyz, hidden_rpy_deg, seed):
-    from robot_skills.hand_eye import identify_hand_eye
+    from robot_skills.calibrate.hand_eye import identify_hand_eye
 
     plan, description = acceptance_plan()
     hidden_pose = Pose.from_xyz_rpy(*hidden_xyz, *np.deg2rad(hidden_rpy_deg))

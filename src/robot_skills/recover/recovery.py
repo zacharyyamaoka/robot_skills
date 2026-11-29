@@ -3,7 +3,7 @@
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
 
-from .recovery_result import RecoveryResult
+from .result import RecoveryResult
 
 
 def recover_to_ready(execute: Callable[[], Mapping[str, object]]) -> RecoveryResult:

@@ -15,7 +15,7 @@ from purity import names_in
 from twins import copy_for, open_devices, open_twin
 
 from robot_skills.home import homing_result
-from robot_skills.homing_result import HomingResult
+from robot_skills.home.result import HomingResult
 from robot_skills.recover import Recover
 
 

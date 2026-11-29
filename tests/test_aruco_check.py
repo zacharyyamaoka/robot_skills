@@ -156,14 +156,14 @@ def _description_and_config():
 
 def acceptance_plan():
     """Build the sequence from public inputs for dispatcher byte comparison."""
-    from robot_skills.aruco_check import aruco_check_sequence
+    from robot_skills.calibrate.aruco_check import aruco_check_sequence
 
     rd, config = _description_and_config()
     return aruco_check_sequence(rd, config, CAMERA), rd
 
 
 def test_as_built_plan_is_admissible_and_missing_settle_refuses_before_io():
-    from robot_skills import aruco_check
+    from robot_skills.calibrate import aruco_check
 
     plan, rd = acceptance_plan()
     repeated, _ = acceptance_plan()
@@ -265,7 +265,7 @@ def _pixel_rms(rd, captures, tool_mounts, offsets):
 
 @pytest.mark.parametrize("seed", [1709, 4037], ids=("assembly_a", "assembly_b"))
 def test_recovers_hidden_sticker_centres_and_joint_offsets_from_stock_captures(seed):
-    from robot_skills.aruco_check import identify_as_built
+    from robot_skills.calibrate.aruco_check import identify_as_built
 
     plan, rd = acceptance_plan()
     offsets, mounts = _hidden_world(rd, seed)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import TYPE_CHECKING, Any
 
-from .skill import Skill
+from ..skill import Skill
 
 if TYPE_CHECKING:
     from robot_msgs.control import JointCommandSequence

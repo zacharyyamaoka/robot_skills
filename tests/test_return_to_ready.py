@@ -43,7 +43,7 @@ from robot_models.results import ReadyResult
 from robot_msgs.control import JointCommandSequence, run_sequence
 from robot_msgs.manipulation import NamedPose
 from robot_msgs.sensor import JointState
-from robot_skills import return_to_ready
+from robot_skills.recover import return_to_ready
 from robot_skills.recover import Recover
 from twins import copy_for, open_twin
 

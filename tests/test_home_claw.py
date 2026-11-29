@@ -50,7 +50,7 @@ def _nominal_copy():
 
 
 def acceptance_plan():
-    from robot_skills.home_claw import HomeClawStops
+    from robot_skills.home.hardstops.claw import HomeClawStops
 
     description, config = _nominal_copy()
     return HomeClawStops()(description, config, {}), description
@@ -67,8 +67,8 @@ def _span_reducer(plan):
 
 def test_claw_home_is_a_pure_deterministic_subclass_with_a_span_check():
     from robot_msgs.control import JointCommandSequence
-    from robot_skills import home_claw
-    from robot_skills.home_hardstops import HomeHardstops
+    from robot_skills.home.hardstops import claw as home_claw
+    from robot_skills.home.hardstops.joints import HomeHardstops
 
     assert issubclass(home_claw.HomeClawStops, HomeHardstops)
     source = inspect.getsource(home_claw)
@@ -140,7 +140,7 @@ def _touch_truth(run, samples, plan):
 )
 def test_homes_on_hidden_contacts_and_identifies_pad_thickness(bare_close, opened, pad_m, encoder_bias, start):
     from robot_models.results import ClawCalibration
-    from robot_skills.home_claw import identify_claw
+    from robot_skills.home.hardstops.claw import identify_claw
     from sim2real.hardware import ClawWorld
 
     plan, description = acceptance_plan()
@@ -170,7 +170,7 @@ def test_homes_on_hidden_contacts_and_identifies_pad_thickness(bare_close, opene
 @TWIN
 def test_existing_span_check_refuses_the_repeatable_item_stop_before_defining():
     from robot_msgs.control.primitives import Command
-    from robot_skills.home_claw import identify_claw
+    from robot_skills.home.hardstops.claw import identify_claw
     from sim2real.hardware import ClawWorld
 
     plan, description = acceptance_plan()

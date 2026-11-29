@@ -34,7 +34,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from .home import Home
+from .base import Home
 
 if TYPE_CHECKING:
     from robot_msgs.control import JointCommandSequence

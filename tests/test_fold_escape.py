@@ -39,7 +39,7 @@ def _f08_world():
 
 
 def _skill_type():
-    from robot_skills.fold_escape import FoldEscape
+    from robot_skills.recover.five_bar.fold_escape import FoldEscape
 
     return FoldEscape
 

@@ -54,7 +54,7 @@ def _pure_copy():
 
 def acceptance_plan():
     """Construct a deterministic tracking plan from public inputs in a clean process."""
-    from robot_skills.tracking_check import tracking_check_sequence
+    from robot_skills.verify.tracking_check import tracking_check_sequence
 
     description, config, _ = _pure_copy()
     return tracking_check_sequence(description, config), description
@@ -75,7 +75,7 @@ def _check_follow(sequence, tape):
 
 
 def test_tracking_plan_is_pure_and_replays_the_supplied_reference():
-    from robot_skills import tracking_check
+    from robot_skills.verify import tracking_check
 
     source = Path(tracking_check.__file__).read_text()
     assert names_in(source) == ([], [])
@@ -96,7 +96,7 @@ def test_report_is_rms_about_the_tape_on_the_acquisition_clock():
     from robot_msgs.control import JointCommandResult, ServoState
     from robot_msgs.control.run import SequenceRun
     from robot_msgs.std import Header
-    from robot_skills.tracking_check import identify_tracking
+    from robot_skills.verify.tracking_check import identify_tracking
 
     description, _, tape = _pure_copy()
     # The first two columns have opposing signed errors. A signed mean, a
@@ -166,7 +166,7 @@ def _physical_rms(tape, run, issued):
 def test_tracking_report_scores_twin_truth_and_refuses_half_kp(robot):
     from robot_models.results import TrackingReport
     from robot_msgs.control import run_sequence
-    from robot_skills.tracking_check import identify_tracking, tracking_check_sequence
+    from robot_skills.verify.tracking_check import identify_tracking, tracking_check_sequence
 
     description, config, tape, world, board, start = _bench_fixture(robot)
     sequence = tracking_check_sequence(description, config)

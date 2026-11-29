@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from .home_hardstops import HomeHardstops
+from .joints import HomeHardstops
 
 if TYPE_CHECKING:
     from robot_models.results import ClawCalibration

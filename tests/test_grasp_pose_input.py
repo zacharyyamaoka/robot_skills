@@ -58,7 +58,7 @@ def _verify_message(result, expected_center):
 
 def acceptance_plan():
     """The dispatcher serializes this pure adapter output across two processes."""
-    from robot_skills.inputs.grasp_pose import grasp_pose_input
+    from robot_skills.pick_place.inputs.grasp_pose import grasp_pose_input
 
     return grasp_pose_input(_candidate()), None
 
@@ -66,7 +66,7 @@ def acceptance_plan():
 @pytest.mark.parametrize("center", [(0.42831, -0.17362, 0.09245), (9.42831, -5.17362, 3.09245)],
                          ids=["ranked-candidate", "beyond-either-arm"])
 def test_candidate_keeps_stored_geometry_even_beyond_arm_reach(center):
-    from robot_skills.inputs.grasp_pose import grasp_pose_input
+    from robot_skills.pick_place.inputs.grasp_pose import grasp_pose_input
 
     source = _candidate(center)
     before = json.dumps(source, sort_keys=True)
@@ -80,7 +80,7 @@ def test_candidate_keeps_stored_geometry_even_beyond_arm_reach(center):
 
 
 def test_adapter_imports_no_devices_or_backends():
-    from robot_skills.inputs import grasp_pose
+    from robot_skills.pick_place.inputs import grasp_pose
 
     hardware, backends = names_in(Path(grasp_pose.__file__).read_text())
     assert not hardware and not backends

@@ -29,7 +29,7 @@ from collections.abc import Callable, Mapping, Sequence
 from types import MappingProxyType
 from typing import Any
 
-from .calibration_result import CalibrationResult
+from .result import CalibrationResult
 
 
 def calibration_sequence(rd: Any, config: Any = None) -> tuple[Any, ...]:

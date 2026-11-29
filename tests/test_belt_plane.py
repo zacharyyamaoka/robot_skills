@@ -95,7 +95,7 @@ def _analytical_copy():
 
 def acceptance_plan():
     """Build the nominal pure plan for the dispatcher's separate-process comparison."""
-    from robot_skills.belt_plane import belt_plane_sequence
+    from robot_skills.calibrate.belt_plane import belt_plane_sequence
 
     rd, config = _analytical_copy()
     return belt_plane_sequence(rd, config, GRID), rd
@@ -123,7 +123,7 @@ def _assert_guarded(plan, grid):
 
 
 def test_belt_probe_is_a_pure_deterministic_joint_plan():
-    from robot_skills import belt_plane
+    from robot_skills.calibrate import belt_plane
 
     assert names_in(Path(belt_plane.__file__).read_text(encoding="utf-8")) == ([], [])
     first, _ = acceptance_plan()
@@ -133,7 +133,7 @@ def test_belt_probe_is_a_pure_deterministic_joint_plan():
 
 
 def test_three_collinear_contacts_are_refused_by_name():
-    from robot_skills.belt_plane import belt_plane_sequence, identify_belt_plane
+    from robot_skills.calibrate.belt_plane import belt_plane_sequence, identify_belt_plane
 
     rd, config = _analytical_copy()
     try:
@@ -297,7 +297,7 @@ def _plane_error(plane, truth):
 
 @twin
 def test_same_guarded_plan_recovers_two_hidden_belt_planes():
-    from robot_skills.belt_plane import belt_plane_sequence, identify_belt_plane
+    from robot_skills.calibrate.belt_plane import belt_plane_sequence, identify_belt_plane
     from twins import copy_for
 
     rd = _FullArmProbe()

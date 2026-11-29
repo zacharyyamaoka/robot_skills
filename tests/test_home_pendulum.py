@@ -35,7 +35,7 @@ from robot_msgs.control.zero_crossing import sweep_zero  # noqa: E402
 from robot_msgs.robot import RobotConfig  # noqa: E402
 
 from robot_skills import Home, HomePendulumBottom, homing_result  # noqa: E402
-from robot_skills.home_pendulum import SWEEP_DOWN, SWEEP_UP  # noqa: E402
+from robot_skills.home.pendulum import SWEEP_DOWN, SWEEP_UP  # noqa: E402
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "robot_skills"
 DEG = math.pi / 180.0
@@ -96,7 +96,7 @@ def test_same_inputs_give_a_byte_identical_sequence_under_the_cap():
 
 HARDWARE = {"HardwareInterface", "HardwareBackend", "BackendConfig", "HardwareDeployment"}
 BACKENDS = {"sim2real", "bam_rack_twin", "bam_sim", "mujoco", "moteus", "moteus_servo", "like_keras"}
-HOME_MODULES = ("skill.py", "home.py", "home_pendulum.py", "homing_result.py")
+HOME_MODULES = ("skill.py", "home/base.py", "home/pendulum.py", "home/result.py")
 
 
 def names_in(source: str) -> tuple[list[str], list[str]]:

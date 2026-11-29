@@ -4,8 +4,8 @@ import argparse
 from importlib import import_module
 import json
 
-from .homing import home_joints
-from .recovery import recover_to_ready
+from .home.homing import home_joints
+from .recover.recovery import recover_to_ready
 
 
 def main() -> int:
