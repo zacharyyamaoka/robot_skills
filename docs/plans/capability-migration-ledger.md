@@ -15,6 +15,15 @@ Pending means the lane has no acceptance verdict yet.
 
 The robot_msgs channel commit is already in the base. The sim2real Hardware Interface changes are still in flight in the shared checkout.
 
+## Barrier verification
+
+| Step | Integration head | Dispatcher evidence | Outstanding |
+| --- | --- | --- | --- |
+| W0.0 | Bases above | Five clean integration worktrees. Shared robot_msgs channel work is committed. | sim2real Hardware Interface commit and rebase. |
+| W0.1 | robot_msgs `d7353b3` | 10 new cases red on the base. 1,729 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed after implementation. | Three Viser cases require a loopback server. They failed on the unchanged base with socket permission denied and were excluded from the device-free rerun. |
+
+All four configured GitHub origins failed DNS resolution from this session.
+
 ## Capabilities
 
 | ID | Capability | Form | Lane head | Verdict | Error against hidden truth | Verification outstanding |
@@ -44,7 +53,7 @@ The robot_msgs channel commit is already in the base. The sim2real Hardware Inte
 | D1 | Contact / collision detection | Condition | — | Pending | — | Wave 0 dependencies and acceptance |
 | D2 | JTC fault detection | Condition | — | Pending | — | Wave 0 dependencies and acceptance |
 | D3 | ArmSafety abort classes | Condition and controller policy | — | Pending | — | Wave 0 dependencies and acceptance |
-| H2 | Pendulum bottom home (done) | skill, already pure | — | Pending | — | Wave 0 dependencies and acceptance |
+| H2 | Pendulum bottom home (done) | skill, already pure | `73173ac` | Pending | Pre-barrier baseline 0.0091° on the twin of record | Rerun after W0.7 and W0.10. CAN 11 belongs to Robot Activity. |
 | H8 | Frame check / frame carry / zero writer | non-skill (homed-state bookkeeping) | — | Pending | — | Wave 0 dependencies and acceptance |
 | P10 | Belt look / sighting | non-skill (a skill input) | — | Pending | — | Wave 0 dependencies and acceptance |
 | O2 | Grasp pose synthesis | non-skill (a skill input) | — | Pending | — | Wave 0 dependencies and acceptance |
