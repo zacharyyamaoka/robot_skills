@@ -13,13 +13,13 @@ Pending means the lane has no acceptance verdict yet.
 | robot_skills | `8c5009c217179a45f8be5167f49ae031af5e8dce` |
 | robot_bt | `1561de7e97960f2ed21f108f9f7683a3a5bdcbc5` |
 
-The robot_msgs channel commit is already in the base. The sim2real Hardware Interface changes are still in flight in the shared checkout.
+The robot_msgs channel commit is in the original base. The sim2real Hardware Interface changes landed at `90f97e026cc650d377fa11781a57ef31d1d0a134`. The dispatcher checked the shared paths were clean and rebased the integration worktree onto that commit before W0.7.
 
 ## Barrier verification
 
 | Step | Integration head | Dispatcher evidence | Outstanding |
 | --- | --- | --- | --- |
-| W0.0 | Bases above | Five clean integration worktrees. Shared robot_msgs channel work is committed. | sim2real Hardware Interface commit and rebase. |
+| W0.0 | Bases above, sim2real advanced to `90f97e0` | Five clean integration worktrees. Shared Hardware Interface work committed in both repositories. | — |
 | W0.1 | robot_msgs `d7353b3` | 10 new cases red on the base. 1,729 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed after implementation. | Three Viser cases require a loopback server. They failed on the unchanged base with socket permission denied and were excluded from the device-free rerun. |
 | W0.2 | robot_msgs `f188809` | Four new cases red on W0.1. 1,733 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed after implementation. | Same three Viser cases excluded. |
 | W0.3 | robot_msgs `62e20e0` | Both acceptance files red on W0.2. 1,764 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. New predicates covered by the existing message catalog and ROS rejection checks. | Same three Viser cases excluded. |
