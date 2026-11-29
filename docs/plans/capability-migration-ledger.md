@@ -86,8 +86,8 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | C3 | ArUco as-built check | skill | `857e7cf` | Pending | — | Pinned acceptance. Three expected missing-module failures independently reproduced. A surveyed tool marker and known camera pose make all six encoder offsets observable in the fixture. |
 | P3 | Hover probe and gates | skill, with a plan transform for the J2 aim | `5ba478f` | Pending | — | Pinned acceptance. Four expected missing-module failures independently reproduced. The two camera worlds require item-specific evidence in the presence of a visible decoy. |
 | H5 | Power-up turn resolution | identify-first skill | `f4f144a` | Pending | — | Pinned acceptance. Three expected missing-module failures independently reproduced. Ten hidden whole-turn worlds and ambiguity with the camera evidence removed. |
-| H6 | J1 sign check | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
-| O1 | Camera exposure / intrinsics wizards | non-skill (camera device's settings through `Configure`) | — | Pending | — | Wave 0 dependencies and acceptance |
+| H6 | J1 sign check | identify-first skill | `c877d8d` | Pending | — | Pinned acceptance. Five expected missing-module failures independently reproduced. The stock wire mapping hides the sign. The oracle independently changes visual and torque evidence. |
+| O1 | Camera exposure / intrinsics wizards | non-skill (camera device's settings through `Configure`) | `cc35ad7` | Pending | — | Pinned acceptance. Seven expected missing-module failures independently reproduced. Exposure response is synthetic. Intrinsics fitting and camera hardware remain open. |
 | P5 | Claw prepare / claw stop find | skill, a `HomeHardstops` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
 | T5 | Sleep limp / wake | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | R1 | Recover to READY (state-chosen) | robot_bt subtree | — | Pending | — | Full twin execution waits for H4's blind recovery gate. |
