@@ -1,0 +1,62 @@
+# Capability migration ledger
+
+Device-free migration. PASS requires the dispatcher’s independent §7 checks.
+Pending means the lane has no acceptance verdict yet.
+
+## Wave 0 bases
+
+| Repository | Committed base |
+| --- | --- |
+| robot_msgs | `06da7ad25bbf34f352afed62507288d29a6f8d28` |
+| sim2real | `b478f696ee55fb1eaffbe077ed4bc219df10e1b6` |
+| robot_models | `2d65d4aa08af58e58de8db82c5b7dfa7940fb837` |
+| robot_skills | `8c5009c217179a45f8be5167f49ae031af5e8dce` |
+| robot_bt | `1561de7e97960f2ed21f108f9f7683a3a5bdcbc5` |
+
+The robot_msgs channel commit is already in the base. The sim2real Hardware Interface changes are still in flight in the shared checkout.
+
+## Capabilities
+
+| ID | Capability | Form | Lane head | Verdict | Error against hidden truth | Verification outstanding |
+| --- | --- | --- | --- | --- | --- | --- |
+| H1 | Hard-stop homing | skill, `Home` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
+| P4 | Return to READY | skill, `Recover` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
+| H3 | Five-bar fold escape | skill, `Recover` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
+| H4 | Blind recovery | skill, `Recover` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
+| H7 | Manual stall zero | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C5 | Cogging / J2 detent fit | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| T2 | Tracking check | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C7 | Backlash identification | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C10 | Command / bus delay | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| T4 | Claw soak | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| P6 | Self-weigh | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| P8 | Fast legs retime | plan transform | — | Pending | — | Wave 0 dependencies and acceptance |
+| C4 | Gravity / mass identification | skill, plus one BT outer loop | — | Pending | — | Wave 0 dependencies and acceptance |
+| C6 | Servo dynamics and friction ID | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C8 | Belt plane probe | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C9 | Thermal ID and burst budget | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C11 | Breakaway torque | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C12 | Physical joint-limit probe | skill, plus one BT outer loop | — | Pending | — | Wave 0 dependencies and acceptance |
+| T1 | PID auto-tune / gain ladder | skill, plus one BT outer loop | — | Pending | — | Wave 0 dependencies and acceptance |
+| P1 | Grasp and lift | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| P2 | Place / release | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| P7 | Lift slip / carry drop watch | Condition | — | Pending | — | Wave 0 dependencies and acceptance |
+| D1 | Contact / collision detection | Condition | — | Pending | — | Wave 0 dependencies and acceptance |
+| D2 | JTC fault detection | Condition | — | Pending | — | Wave 0 dependencies and acceptance |
+| D3 | ArmSafety abort classes | Condition and controller policy | — | Pending | — | Wave 0 dependencies and acceptance |
+| H2 | Pendulum bottom home (done) | skill, already pure | — | Pending | — | Wave 0 dependencies and acceptance |
+| H8 | Frame check / frame carry / zero writer | non-skill (homed-state bookkeeping) | — | Pending | — | Wave 0 dependencies and acceptance |
+| P10 | Belt look / sighting | non-skill (a skill input) | — | Pending | — | Wave 0 dependencies and acceptance |
+| O2 | Grasp pose synthesis | non-skill (a skill input) | — | Pending | — | Wave 0 dependencies and acceptance |
+| C2 | Hand-eye / overhead camera pose | skill, plus one BT outer loop | — | Pending | — | Wave 0 dependencies and acceptance |
+| C1 | Kinematic calibration | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C3 | ArUco as-built check | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| P3 | Hover probe and gates | skill, with a plan transform for the J2 aim | — | Pending | — | Wave 0 dependencies and acceptance |
+| H5 | Power-up turn resolution | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| H6 | J1 sign check | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| O1 | Camera exposure / intrinsics wizards | non-skill (camera device's settings through `Configure`) | — | Pending | — | Wave 0 dependencies and acceptance |
+| P5 | Claw prepare / claw stop find | skill, a `HomeHardstops` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
+| T5 | Sleep limp / wake | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| R1 | Recover to READY (state-chosen) | robot_bt subtree | — | Pending | — | Wave 0 dependencies and acceptance |
+| T3 | Speed ladder / warm-up | robot_bt subtree over a pure skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| P9 | Multi-pick session | robot_bt subtree | — | Pending | — | Wave 0 dependencies and acceptance |
