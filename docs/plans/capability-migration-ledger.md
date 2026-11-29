@@ -61,7 +61,7 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | C7 | Backlash identification | skill | `0721d963484f2009ca07dea95eb64c6309a19467` | PASS | 0.190000° measured as 0.190397° (0.209%). 0.360000° measured as 0.360402° (0.112%). The one-way mutation estimated zero. | Four pinned cases passed and plan bytes matched across processes. Full skills run passed 92 cases and 21 subtests, with the existing H2 failure. On integration branch. Twin rotor and effort evidence covered the rack near its gravity bottom. Loaded outputs and physical hardware unverified. |
 | C10 | Command / bus delay | identify-first skill | `a7d6a10` | Pending | — | Pinned acceptance. Two expected missing-module failures independently reproduced. Implementation awaits the complete Wave 1 set. |
 | T4 | Claw soak | skill | `5000352` | Pending | — | Pinned acceptance. Five expected missing-module failures independently reproduced. The twin covers stale replies while writes continue. Real transport exceptions need partial-run or exchange evidence. |
-| P6 | Self-weigh | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| P6 | Self-weigh | identify-first skill | `45b8e79` | Pending | — | Pinned acceptance. Three expected missing-module failures independently reproduced. The fixture supplies nominal attachment geometry and two named endpoints. |
 | P8 | Fast legs retime | plan transform | — | Pending | — | Wave 0 dependencies and acceptance |
 | C4 | Gravity / mass identification | skill, plus one BT outer loop | BT `73268cb` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. |
 | C6 | Servo dynamics and friction ID | skill | — | Pending | — | Wave 0 dependencies and acceptance |
@@ -92,3 +92,12 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | R1 | Recover to READY (state-chosen) | robot_bt subtree | — | Pending | — | Full twin execution waits for H4's blind recovery gate. |
 | T3 | Speed ladder / warm-up | robot_bt subtree over a pure skill | BT `056f880` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. Full execution depends on T2 and D2. |
 | P9 | Multi-pick session | robot_bt subtree | — | Pending | — | Full dependency gate includes R1. |
+
+## Open contract requests
+
+- H4 needs an independent witness for the named hard stop, or a checked two-stop span, before the runner writes an unreferenced frame. A folded obstruction can satisfy a stall. The independent C1 geometry perturbation was implemented for the simulator.
+- H7 needs operator evidence to distinguish a deliberate touch from gravity seating a joint. A named physical stop signal can reject off-stop plateaus, including the J2 case.
+- D1 needs a production stateful detector in robot_controllers behind the controller’s existing detector interface. The lane’s timing evidence used a stock monitor bridge in a test.
+- C6 found a native open-loop command mismatch at the rack adapter. An `excite` pulse carries nonzero feed-forward effort with a NaN position. The stock rack interprets that wire command as STOP and reports zero effort. C10 found the same issue with a raw effort pulse and used the stock finite-position, zero-gain path in its fixture.
+- T4 needs partial-run transport evidence to score failed writes or reads that raise. Its acceptance fixture measures missing replies while simulated actuation continues.
+- Later behavior-tree lanes need a supported layout for the plan’s one-line stock skill wrappers. C2 passed the existing layout check and the complete catalog gate.
