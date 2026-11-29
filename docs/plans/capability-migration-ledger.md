@@ -25,7 +25,7 @@ The robot_msgs channel commit is in the original base. The sim2real Hardware Int
 | W0.3 | robot_msgs `62e20e0` | Both acceptance files red on W0.2. 1,764 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. New predicates covered by the existing message catalog and ROS rejection checks. | Same three Viser cases excluded. |
 | W0.4 | robot_msgs `193e926` | Acceptance red on W0.3. 1,787 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. Fake-backend tests checked heat admission and shutoff. Relay tests counted emitted switches. | Same three Viser cases excluded. Bench experiments and thermal identification remain lane acceptance work. |
 | W0.5 | robot_msgs `b871e3c` | Acceptance red on W0.4. 1,800 robot_msgs tests and 25 robot_skills tests plus 21 subtests passed. Separate 0.9.0 version commit. | Same three Viser cases excluded. |
-| W0.7 | sim2real `3f4c67a` | Unchanged G1 base had 11 failures and one pass on the define tests. The candidate passed all 17 define and G1 configure tests. The fake board rejects ignored and partial defines inside the normal travel window. | Package regression run in progress. Repository-wide collection on the G1 base hit eight errors for missing Playwright, data-ui fixture and robotdx modules. Physical define runs belong to Robot Activity. |
+| W0.7 | sim2real `3f4c67a` | Unchanged G1 base had 11 failures and one pass on the define tests. The candidate passed all 17 define and G1 configure tests. The fake board rejects ignored and partial defines inside the normal travel window. | H2's frozen assertion expects the pre-define frame in the post-write sample. Repository-wide collection on the G1 base hit eight errors for missing Playwright, data-ui fixture and robotdx modules. Physical define runs belong to Robot Activity. |
 
 All four configured GitHub origins failed DNS resolution from this session.
 
@@ -60,7 +60,7 @@ Unchanged baselines under the device-free runtime were 290 passed and two expect
 | D1 | Contact / collision detection | Condition | — | Pending | — | Wave 0 dependencies and acceptance |
 | D2 | JTC fault detection | Condition | — | Pending | — | Wave 0 dependencies and acceptance |
 | D3 | ArmSafety abort classes | Condition and controller policy | — | Pending | — | Wave 0 dependencies and acceptance |
-| H2 | Pendulum bottom home (done) | skill, already pure | `73173ac` | Pending | Pre-barrier baseline 0.0091° on the twin of record | Rerun after W0.7 and W0.10. CAN 11 belongs to Robot Activity. |
+| H2 | Pendulum bottom home (done) | skill, already pure | `73173ac` | FAIL | 0.0091° bottom error. Post-define assertion differs by 3.7091°. | The frozen test expects a reading in the old frame after W0.7 shifts it. Test SHA-256 `64b4fb187a3e15c0a7b61bace49acd9da7704a0208bf7c7a77088903c3ee45bd`. W0.10 rerun and real CAN 11 remain outstanding. |
 | H8 | Frame check / frame carry / zero writer | non-skill (homed-state bookkeeping) | — | Pending | — | Wave 0 dependencies and acceptance |
 | P10 | Belt look / sighting | non-skill (a skill input) | — | Pending | — | Wave 0 dependencies and acceptance |
 | O2 | Grasp pose synthesis | non-skill (a skill input) | — | Pending | — | Wave 0 dependencies and acceptance |
