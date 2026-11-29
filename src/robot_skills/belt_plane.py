@@ -14,8 +14,6 @@ from collections.abc import Iterable, Mapping
 import math
 from typing import TYPE_CHECKING, Any
 
-import numpy as np
-
 if TYPE_CHECKING:
     from robot_models.results import BeltPlane
     from robot_msgs.control import JointCommandSequence
@@ -30,6 +28,8 @@ def belt_plane_sequence(
     rd: Any, config: RobotConfig, grid: Iterable[tuple[float, float]],
 ) -> JointCommandSequence:
     """Plan one bounded descent and lift per base-frame grid location, in order."""
+    import numpy as np
+
     from robot_msgs.control import JointCommand, JointCommandSequence
     from robot_msgs.control.primitives import Command, Condition, FailWhen, InCollision, Reached, Record
     from robot_msgs.manipulation import NamedPose
@@ -115,6 +115,8 @@ def belt_plane_sequence(
 
 def identify_belt_plane(rd: Any, runs: Iterable[SequenceRun]) -> BeltPlane:
     """Fit the plane to simultaneous joint readings from completed contact steps."""
+    import numpy as np
+
     from robot_models.results import BeltPlane
     from robot_msgs.shape import Plane
 
