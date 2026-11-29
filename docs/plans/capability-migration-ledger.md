@@ -85,7 +85,7 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | C1 | Kinematic calibration | skill | `a7ad266` | Pending | — | Pinned acceptance. Eight expected missing-module failures independently reproduced. Two hidden UR5e link shifts and planar unobservability on the camera route. Joint-only touch and hard-stop replays are also covered. |
 | C3 | ArUco as-built check | skill | `857e7cf` | Pending | — | Pinned acceptance. Three expected missing-module failures independently reproduced. A surveyed tool marker and known camera pose make all six encoder offsets observable in the fixture. |
 | P3 | Hover probe and gates | skill, with a plan transform for the J2 aim | `5ba478f` | Pending | — | Pinned acceptance. Four expected missing-module failures independently reproduced. The two camera worlds require item-specific evidence in the presence of a visible decoy. |
-| H5 | Power-up turn resolution | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| H5 | Power-up turn resolution | identify-first skill | `f4f144a` | Pending | — | Pinned acceptance. Three expected missing-module failures independently reproduced. Ten hidden whole-turn worlds and ambiguity with the camera evidence removed. |
 | H6 | J1 sign check | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | O1 | Camera exposure / intrinsics wizards | non-skill (camera device's settings through `Configure`) | — | Pending | — | Wave 0 dependencies and acceptance |
 | P5 | Claw prepare / claw stop find | skill, a `HomeHardstops` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
