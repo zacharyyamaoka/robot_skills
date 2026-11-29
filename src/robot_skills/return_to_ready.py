@@ -48,12 +48,15 @@ class ReturnToReady(Recover):
     def fits(cls, rd: Any, config: Any, parameters: Any = None) -> bool:
         from robot_msgs.manipulation import NamedPose
 
-        pose = config.components.get("ready_to_pick")
-        return (
-            isinstance(pose, NamedPose)
-            and pose.tool_pose is None
-            and set(pose.joint_names) <= set(config.joints.names)
-        )
+        try:
+            pose = config.components.get("ready_to_pick")
+            return (
+                isinstance(pose, NamedPose)
+                and pose.tool_pose is None
+                and set(pose.joint_names) <= set(config.joints.names)
+            )
+        except (AttributeError, KeyError, TypeError):
+            return False
 
     def __call__(
         self, rd: Any, config: Any, params: Any, start: JointState
