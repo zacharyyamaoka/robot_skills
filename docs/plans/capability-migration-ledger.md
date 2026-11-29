@@ -1,7 +1,6 @@
 # Capability migration ledger
 
 Device-free migration. PASS requires the dispatcher’s independent §7 checks.
-Pending means the lane has no acceptance verdict yet.
 
 The first ten candidate implementations ran after their own acceptance was pinned. The remaining implementations started after all 46 acceptance files for all 41 capabilities were frozen. The dispatcher verified every [SHA-256 pin](acceptance-hashes.txt) against both the lane and the test-only commits.
 
@@ -118,3 +117,30 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 - R1 needs an explicit subtree reference from BringupForTesting and scenario routing that selects the declared tree. The old bare RecoverToReady leaf ID cannot coexist with a subtree of the same ID.
 - P9 needs admitted Look and Score adapters, clock-aware mock freshness, per-node remapping of the required typed placement target, one-expression layout support, and a refusal-versus-trip distinction before a real retry. It also depends on successful R1 cold recovery.
 - T3 needs the commanded tape attached to or supplied alongside the recording to report T2-style RMS and peak errors. The current recording preserves the named terminal verdict and exact rung. A stock data-driven tree iterator would expose individual rungs in the XML trace.
+
+## Release disposition
+
+All 41 capabilities have a verdict. The 33 passing capabilities are staged on
+`capability-migration`. The eight failed candidates or verification results are
+H2, H4, H7, C11, T1, T5, R1, and P9. The final dispatcher checked all 46 frozen
+test digests against both the individual lane heads and the dedicated test snapshots.
+
+| Repository | Verified integration code commit | Final device-free suite |
+| --- | --- | --- |
+| robot_msgs | `591b1667fffd1147ccd08d9e2644b938c5b216a1` | 1,834 passed. Three Viser service cases excluded. |
+| sim2real | `adf8d893e873fcae5b3bbae5e3e9723a3bace23e` | 1,021 passed, seven reproduced G1 baseline failures, 62 skipped and one expected failure. Two attach-service cases excluded. Final cross-package run passed 30 focused checks with one default slow-test skip. |
+| robot_models | `c4d6577d1505ceb1dbbb7f381c8e34be5fd05e84` | 328 passed, two expected failures. |
+| robot_skills | `8dbf14083e74898afab8471c5ffd84ad3d1d48ef` | 198 passed and 21 subtests passed. Frozen H2 remained the sole failure. All 68 public symbols loaded without NumPy or robot runtime imports. |
+| robot_bt | `27e01cb49b758e68fcbf8d748ecc5eb4d7a362e8` | 105 passed, six skipped. |
+
+The frozen H2 assertion and the simulator suite failures hold the migration release.
+`robot_skills/main` contains the ledger, acceptance digests, and offline gallery.
+The four configured origins failed DNS checks from the dispatcher environment.
+Legacy recovery and trajectory entry points remain supported pending a passing R1.
+
+| Robot Activity run | Release status |
+| --- | --- |
+| H1 real-arm define | Twin and fake-board acceptance passed. Release is held. |
+| P4 return to READY | Twin acceptance passed. Release is held. |
+| C2 camera refresh | Twin and behavior-tree acceptance passed. Release is held. |
+| H2 CAN 11 bottom home | Frozen post-define assertion still fails on the integration simulator. |
