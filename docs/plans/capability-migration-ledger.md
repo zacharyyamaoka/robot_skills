@@ -67,7 +67,7 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | C6 | Servo dynamics and friction ID | skill | `d3d35c2` | Pending | — | Pinned acceptance. Two expected missing-module failures independently reproduced. The Coulomb rack fixture uses a supported zero-gain torque tape. Native open-loop excitation on the stock rack still needs adapter work. |
 | C8 | Belt plane probe | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C9 | Thermal ID and burst budget | skill | `4cc4a13` | Pending | — | Pinned acceptance. Four expected missing-module failures independently reproduced. Synthetic two-node winding response, active cutoff and mutation. Physical thermal budget remains unverified. |
-| C11 | Breakaway torque | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C11 | Breakaway torque | skill | `d8f5265` | Pending | — | Pinned acceptance. Three expected missing-module failures independently reproduced. The test keeps native signed effort ramps. The rack's open-loop wire mismatch remains an implementation gate. |
 | C12 | Physical joint-limit probe | skill, plus one BT outer loop | BT `fc98121` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. |
 | T1 | PID auto-tune / gain ladder | skill, plus one BT outer loop | BT `8db5584` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. |
 | P1 | Grasp and lift | skill | — | Pending | — | Wave 0 dependencies and acceptance |
