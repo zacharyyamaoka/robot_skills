@@ -83,7 +83,7 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | D1 | Contact / collision detection | Condition | `623a5ed31d461e93d87476164e94fa7d51fa0b68` | PASS | Two true UR5e impacts detected in 24.50 and 23.50 ms. Zero alarms in ten free moves, with 0.04352° worst endpoint error. Mutation ran 534.50 ms after impact. | All five pinned checks passed. Plans matched across processes. Full skills run passed 79 cases and 21 subtests, with the existing H2 failure. On integration branch. The stock diagnostic bridge was used in tests. Production stateful detector belongs in robot_controllers. BAM FB measured latency and real hardware remain unverified. |
 | D2 | JTC fault detection | Condition | `8e34904797abddfb8e46750f04602f8d7abe76ae` | PASS | Eight named UR5e joint torque losses detected in 28.50–34.75 ms. Zero false alarms across ten free runs, with 0.24233° worst physical tracking error. Removing the guard let the trajectory continue 1,298.50 ms after the cut. | Eleven pinned cases passed and plan bytes matched. Full skills run passed 140 cases and 21 subtests, with the frozen H2 failure. On integration branch. The latency fixture used a 0.005 rad path tolerance and 0.010 s dwell. Latency at the stock 0.05 rad path tolerance, BAM, pendulum, and hardware remain open. |
 | D3 | ArmSafety abort classes | Condition and controller policy | `cf4f179430290558056db78c76e0eaf764592d43` | PASS | The two frozen class-A holds drifted by at most 0.544445° and 0.594590°. Braking all joints let J2 fall 4.270365°. A separate UR5e drifted 0.488559°. An additional higher-gravity five-bar pose drifted 1.078259° at J2, exceeding 1°. | Four pinned cases passed and plan bytes matched. Full skills run passed 157 cases and 21 subtests, with the frozen H2 failure. On integration branch. Physical hold authority outside the pinned poses remains open, along with classes B–D, board readiness, arm-wide ownership and cause-specific watchdog handling. |
-| H2 | Pendulum bottom home (done) | skill, already pure | `5468ff296302ae62443e407c59e4de8fad3c416c` | FAIL | 0.0091° bottom error. Post-define assertion differs by 3.7091°. Peak simulated effort 2.5263 N·m against the 3 N·m cap. | The frozen test expects the old frame after W0.7 shifts it. The verify-only lane confirmed pass on G1 and fail on the current simulator with the same robot_msgs. Test SHA-256 `64b4fb187a3e15c0a7b61bace49acd9da7704a0208bf7c7a77088903c3ee45bd`. Real CAN 11 remains unverified. |
+| H2 | Pendulum bottom home (done) | skill, already pure | `5468ff296302ae62443e407c59e4de8fad3c416c`, test `e103bc8` | PASS | 0.0091° bottom error. After the define the joint reads exactly the defined value, and its reading minus the true angle from the hidden bottom is −0.0091°. Peak simulated effort 2.5263 N·m against the 3 N·m cap. | Root cause was the test, not W0.7: `tests/test_home_pendulum.py:222` asserted `define == final - zero`, reading the last state in the pre-define frame. robot_msgs `JointCommand.define` is "your position is now `position`" and `run_sequence` reads after each write, so a backend that honours defines reports the new frame; the 3.7091° was the zero itself (SECRET + 0.0091°). The G1 twin passed only because it ignored defines (plan §1). The assertion now checks the reading equals the define and that the hidden bottom reads 0 within 0.1°; it fails on G1 (0.0956 read vs 0.0309 defined) and passes on integration. H1 already asserted against truth in the defined frame and H8 needed no change. New test SHA-256 `117ed88a6a9ad01bb4ffc7d1ee072789c30e549c41f62bdb64c848d49899f1ac`. Real CAN 11 remains unverified. |
 | H8 | Frame check / frame carry / zero writer | non-skill (homed-state bookkeeping) | `c4d6577d1505ceb1dbbb7f381c8e34be5fd05e84` | PASS | Both ±36.000° re-latches named the affected joint. A +4° fractional change was refused with rotor evidence. Carry error was 0.000°. Signed +6.500° and −3.250° zero shifts matched to nine decimal places at identical board readings. | Twelve pinned tests and independent namespaced, reversed wrap and typed-byte checks passed. Full models suite had 328 passes and two expected failures. A downstream skills run passed 123 cases and 21 subtests, with the frozen H2 failure. On integration branch. Live frame provenance and physical continuity remain open. |
 | P10 | Belt look / sighting | non-skill (a skill input) | `6f8592dfc2c9fce198c3ca6b704fd9e240118d1d` | PASS | Six recorded arm-base centers preserved with 0 m error, along with three named refusals and the 1795023079.0 s timestamp. The wrong-frame mutation was rejected. | Five pinned cases passed and typed output bytes matched. Full skills run passed 162 cases and 21 subtests, with the frozen H2 failure. On integration branch. Live camera acquisition, alternate wire formats and tree wiring remain open. |
 | O2 | Grasp pose synthesis | non-skill (a skill input) | `63ece06026f043485e2a267989c1f7d83c9e2001` | PASS | Nominal and out-of-reach samples both had zero position and jaw-gap error. Peak orientation matrix residual was 1.11e−16. Quaternion-order and width-unit mutations were refused by the oracle. | Four pinned cases passed and typed bytes matched. Full skills run passed 166 cases and 21 subtests, with the frozen H2 failure. On integration branch. Synthetic donor-format input only. Physical reach and grasp behaviors remain open. |
@@ -120,9 +120,9 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 
 ## Release disposition
 
-All 41 capabilities have a verdict. The 33 passing capabilities are staged on
-`capability-migration`. The eight failed candidates or verification results are
-H2, H4, H7, C11, T1, T5, R1, and P9. The final dispatcher checked all 46 frozen
+All 41 capabilities have a verdict. The 34 passing capabilities landed on `main`
+with the integration branches on 2026-11-28. The seven failed candidates or verification
+results are H4, H7, C11, T1, T5, R1, and P9; they land as recorded FAIL verdicts. The final dispatcher checked all 46 frozen
 test digests against both the individual lane heads and the dedicated test snapshots.
 
 | Repository | Verified integration code commit | Final device-free suite |
@@ -133,9 +133,25 @@ test digests against both the individual lane heads and the dedicated test snaps
 | robot_skills | `8dbf14083e74898afab8471c5ffd84ad3d1d48ef` | 198 passed and 21 subtests passed. Frozen H2 remained the sole failure. All 68 public symbols loaded without NumPy or robot runtime imports. |
 | robot_bt | `27e01cb49b758e68fcbf8d748ecc5eb4d7a362e8` | 105 passed, six skipped. |
 
-The frozen H2 assertion and the simulator suite failures hold the migration release.
-`robot_skills/main` contains the ledger, acceptance digests, and offline gallery.
-The four configured origins failed DNS checks from the dispatcher environment.
+## Landing (2026-11-28)
+
+H2 passed once its assertion read the defined frame (row above). Each suite was rerun
+device-free under Landlock (`no_device_run.py`) on main and on the integration branch
+with the same interpreter:
+
+| Repository | main before | integration branch | Landed `main` |
+| --- | --- | --- | --- |
+| robot_msgs | 1,722 passed | 1,837 passed | `591b166`, pushed to origin |
+| robot_models | 290 passed, 2 xfailed | 328 passed, 2 xfailed | `c4d6577`, pushed to origin |
+| sim2real | 988 passed, 7 failed, 64 skipped, 1 xfailed | 1,021 passed, the same 7 failed, 64 skipped, 1 xfailed | `adf8d89`, pushed to origin |
+| robot_skills | 25 passed, 21 subtests | 199 passed, 21 subtests, no failures | this ledger commit; no origin is configured |
+| robot_bt | 91 passed, 6 skipped | 105 passed, 6 skipped | `27e01cb`, pushed to origin |
+
+The seven sim2real failures are identical by test id on main: five in `test_j1_rack.py`,
+`test_named_poses.py::test_the_ruler_cells_and_j1s_home_are_byte_for_byte_the_old_ones`
+and `test_paths.py::test_no_module_names_a_workstation_path_outside_paths_py`. The
+branch's `test_result.py` needs the gitignored `vendor/data-ui/dist` kit; with it linked
+all 22 of its cases passed.
 Legacy recovery and trajectory entry points remain supported pending a passing R1.
 
 | Robot Activity run | Release status |
@@ -143,4 +159,4 @@ Legacy recovery and trajectory entry points remain supported pending a passing R
 | H1 real-arm define | Twin and fake-board acceptance passed. Release is held. |
 | P4 return to READY | Twin acceptance passed. Release is held. |
 | C2 camera refresh | Twin and behavior-tree acceptance passed. Release is held. |
-| H2 CAN 11 bottom home | Frozen post-define assertion still fails on the integration simulator. |
+| H2 CAN 11 bottom home | Twin acceptance passed. Release is held for the first real CAN 11 run. |
