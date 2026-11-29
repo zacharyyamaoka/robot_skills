@@ -12,10 +12,8 @@ auto-configure ("I really like auto configuring skills"); the return type (a typ
 Prior art: scikit-learn estimators (frozen params, one method, the type is the base class), BehaviorTree.CPP node models, RobMoSys's
 skill level.
 
-WHY (description, config, parameters) and not one record: robot_msgs has no pure "robot copy" record yet (its HardwareDeployment holds
-backend factories, so it is not data). A skill takes the same three things `HardwareInterface.from_robot_description` composes: the
-description's nominal values, this copy's RobotConfig (its JointTable: wiring, sign, offset, homed zero), and its calibrated
-`parameters` (None = the nominal ones). Nothing is written back into any of them.
+The call keeps the description's nominal values, this copy's RobotConfig, and the calibrated parameter overlay explicit.
+None selects nominal parameters.
 
 WHY nothing here imports robot_msgs at module level: `import robot_skills` must load neither robot_msgs nor numpy (tests/test_calibrate.py
 holds it), so a behaviour tree can name a skill type without pulling the control stack in.
@@ -23,7 +21,9 @@ holds it), so a behaviour tree can name a skill type without pulling the control
 
 from __future__ import annotations
 
+import importlib
 import inspect
+import pkgutil
 from abc import ABC, abstractmethod
 from typing import Any, Generic, TypeVar
 
@@ -70,6 +70,10 @@ class Skill(ABC, Generic[T]):
     @classmethod
     def for_robot(cls, description: Any, config: Any, parameters: Any = None) -> Skill[T]:
         """The implementation of this type that fits this robot copy, configured from it (LookupError naming the ones tried)."""
+        # WHY discover at selection time: a lane can add a fitting skill without editing package exports.
+        package = importlib.import_module("robot_skills")
+        for module in pkgutil.walk_packages(package.__path__, prefix="robot_skills."):
+            importlib.import_module(module.name)
         tried = cls.implementations()
         for implementation in tried:
             if implementation.fits(description, config, parameters):

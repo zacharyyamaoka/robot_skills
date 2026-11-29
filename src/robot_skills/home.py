@@ -13,6 +13,7 @@ primitive, which measures the zero, cross-checks it and defines it, or refuses a
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
@@ -21,6 +22,7 @@ from .homing_result import HomingResult
 from .skill import Skill
 
 if TYPE_CHECKING:
+    from robot_models.homing.types import StopMap
     from robot_msgs.control import JointCommandSequence
 
 
@@ -29,24 +31,58 @@ class Home(Skill["JointCommandSequence"]):
     each joint's zero (or aborts, naming why), and `for_robot(description, config, parameters=None)`."""
 
 
+def _stop_map(hardstops: Mapping[str, Any]) -> StopMap:
+    from robot_models.homing.types import StopMap, StopSide
+
+    stops = []
+    source = "hard-stop measures before the define"
+    for joint, report in hardstops.items():
+        span = getattr(report, "span", math.nan)
+        side = getattr(report, "side", None)
+        if math.isfinite(span):
+            stops.extend(
+                StopSide(joint, side, report.mean + side * span / 2, basis="measured", source=source)
+                for side in (-1, 1)
+            )
+        elif side in (-1, 1):
+            stops.append(StopSide(joint, side, report.mean, basis="measured", source=source))
+        # WHY skip a legacy report without polarity: a positive joint angle can be a lower stop.
+    return StopMap(tuple(stops), source=source)
+
+
 def homing_result(result: Any) -> HomingResult:
-    """A run's `JointCommandResult` (robot_msgs) as a HomingResult: homed when the sequence finished and defined a zero for every
-    joint it measured one for. `zero` is each measured zero in the run's frame before the define; `evidence` the controller's
-    reports (`zeros`) and how the run ended. Pure: it reads the result, never a robot."""
+    """Summarize the controller's measured stops and zero crossings against the completed run."""
     if result is None:
         return HomingResult(False, "no result: the sequence never ran", MappingProxyType({}))
-    zeros: Mapping[str, Any] = dict(getattr(result, "zeros", {}) or {})
-    evidence = MappingProxyType({"status": result.status, "reason": result.reason, "zeros": MappingProxyType(zeros)})
+    zeros = dict(getattr(result, "zeros", {}) or {})
+    hardstops = dict(getattr(result, "hardstops", {}) or {})
+    evidence = MappingProxyType({
+        "status": result.status,
+        "reason": result.reason,
+        "zeros": MappingProxyType(zeros),
+        "hardstops": MappingProxyType(hardstops),
+    })
+    stops = _stop_map(hardstops) if hardstops else None
     if result.status != "done":
-        return HomingResult(False, f"not homed: the sequence ended {result.status}: {result.reason}", evidence)
-    if not zeros:
-        return HomingResult(False, "not homed: the sequence measured no zero (no ZeroCrossing ran)", evidence)
-    undefined = sorted(joint for joint, report in zeros.items() if report.defined is None)
+        return HomingResult(False, f"not homed: the sequence ended {result.status}: {result.reason}",
+                            evidence, stops=stops)
+    if not zeros and not hardstops:
+        return HomingResult(False, "not homed: the sequence measured no zero or hard stop", evidence)
+    reports = (*zeros.items(), *hardstops.items())
+    undefined = sorted({joint for joint, report in reports if report.defined is None})
     if undefined:
-        return HomingResult(False, f"not homed: a zero was measured but not defined on {undefined}", evidence)
-    words = ", ".join(f"{joint} at {report.zero * 57.29577951308232:+.3f} deg now reads {report.defined:+g} rad"
-                      for joint, report in zeros.items())
-    return HomingResult(True, f"homed: {words}", evidence, MappingProxyType({j: float(r.zero) for j, r in zeros.items()}))
+        return HomingResult(False, f"not homed: a reference was measured but not defined on {undefined}",
+                            evidence, stops=stops)
+    words = [
+        f"{joint} at {math.degrees(report.zero):+.3f} deg now reads {math.degrees(report.defined):+g} deg"
+        for joint, report in zeros.items()
+    ]
+    words.extend(
+        f"{joint} stop reference at {math.degrees(report.mean):+.3f} deg now reads {math.degrees(report.defined):+g} deg"
+        for joint, report in hardstops.items()
+    )
+    zero = MappingProxyType({joint: float(report.zero) for joint, report in zeros.items()})
+    return HomingResult(True, f"homed: {', '.join(words)}", evidence, zero, stops)
 
 
 __all__ = ["Home", "homing_result"]
