@@ -43,7 +43,7 @@ The W0.8 runtime is the rack twin Python with the sim2real environment's site-pa
 
 The broader W0.7 package run produced 995 passes, seven failures, five setup errors, 62 skips, two service cases excluded and one expected failure. The remaining failures included an existing absolute-path check, the archived READY fingerprint, source imports from the lagging rack checkout and a denied Python forkserver socket.
 
-The independent H2 diagnostic at `fdd1184` found a 0.0091146642° bottom error. The requested define matched the prior sample minus the measured zero, and the final encoder matched the final physical sample minus the measured zero, both to ten decimal places in degrees. The pinned acceptance file still reports FAIL.
+The independent H2 diagnostic at `fdd1184` found a 0.0091146642° bottom error. The requested define matched the prior sample minus the measured zero, and the final encoder matched the final physical sample minus the measured zero, both to ten decimal places in degrees. The same frozen case passed on sim2real `90f97e0` using the same W0.M robot_msgs. The H2 assertion fails after the simulator begins reporting the defined frame.
 
 The W0.11 lane identified a repository gate for the later tree lanes. The existing production layout checker requires literal `ID`, `KIND` and `tick` definitions, while the plan calls for stock one-line `skill_leaf` wrappers. The node model also needs regeneration when new leaves are integrated.
 
@@ -62,8 +62,8 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | C10 | Command / bus delay | identify-first skill | `a7d6a10` | Pending | — | Pinned acceptance. Two expected missing-module failures independently reproduced. Implementation awaits the complete Wave 1 set. |
 | T4 | Claw soak | skill | `5000352` | Pending | — | Pinned acceptance. Five expected missing-module failures independently reproduced. The twin covers stale replies while writes continue. Real transport exceptions need partial-run or exchange evidence. |
 | P6 | Self-weigh | identify-first skill | `45b8e79` | Pending | — | Pinned acceptance. Three expected missing-module failures independently reproduced. The fixture supplies nominal attachment geometry and two named endpoints. |
-| P8 | Fast legs retime | plan transform | — | Pending | — | Wave 0 dependencies and acceptance |
-| C4 | Gravity / mass identification | skill, plus one BT outer loop | BT `73268cb` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. |
+| P8 | Fast legs retime | plan transform | `2af3c7f` | Pending | — | Pinned acceptance. Four expected missing-module failures and the independent speed, acceleration and jerk mutation passed before implementation. |
+| C4 | Gravity / mass identification | skill, plus one BT outer loop | skills `cb0203a`, BT `73268cb` | Pending | — | Both acceptance files pinned. Five expected missing-module failures in the physics file. The fixture supplies hidden physical masses and a nominal gravity regressor. Production copy wiring remains open. |
 | C6 | Servo dynamics and friction ID | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C8 | Belt plane probe | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C9 | Thermal ID and burst budget | skill | — | Pending | — | Wave 0 dependencies and acceptance |
@@ -98,6 +98,6 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 - H4 needs an independent witness for the named hard stop, or a checked two-stop span, before the runner writes an unreferenced frame. A folded obstruction can satisfy a stall. The independent C1 geometry perturbation was implemented for the simulator.
 - H7 needs operator evidence to distinguish a deliberate touch from gravity seating a joint. A named physical stop signal can reject off-stop plateaus, including the J2 case.
 - D1 needs a production stateful detector in robot_controllers behind the controller’s existing detector interface. The lane’s timing evidence used a stock monitor bridge in a test.
-- C6 found a native open-loop command mismatch at the rack adapter. An `excite` pulse carries nonzero feed-forward effort with a NaN position. The stock rack interprets that wire command as STOP and reports zero effort. C10 found the same issue with a raw effort pulse and used the stock finite-position, zero-gain path in its fixture.
+- The rack adapter interprets native open-loop excitation as STOP. The dispatcher recorded a 0.517132 N·m `excite` command with a NaN position and less than 0.000004 N·m measured throughout the run. C10 found the same wire mismatch with a raw effort pulse and used the stock finite-position, zero-gain path in its fixture.
 - T4 needs partial-run transport evidence to score failed writes or reads that raise. Its acceptance fixture measures missing replies while simulated actuation continues.
 - Later behavior-tree lanes need a supported layout for the plan’s one-line stock skill wrappers. C2 passed the existing layout check and the complete catalog gate.
