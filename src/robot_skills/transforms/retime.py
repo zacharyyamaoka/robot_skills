@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-
 from collections import defaultdict
-
-import numpy as np
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from robot_msgs.control import JointCommandSequence
@@ -60,6 +57,8 @@ def _guarded_commands(sequence: JointCommandSequence) -> set[int]:
 
 
 def _retime_command(step: Command, limits: JointLimits, max_speed: float | None) -> Command:
+    import numpy as np
+
     from robot_msgs.trajectory import JointTrajectory, joint_limit_violations
 
     if step.reduce is not None or not all(
@@ -136,6 +135,8 @@ def _sampled_views(tape: JointTrajectory) -> tuple[JointTrajectory, ...]:
 
 
 def _minimum_scale(tape: JointTrajectory, limits: JointLimits) -> float:
+    import numpy as np
+
     jerk = None
     if limits.max_jerk is not None and tape.accelerations is not None and len(tape) >= 2:
         jerk = np.gradient(tape.accelerations, tape.t, axis=0)
