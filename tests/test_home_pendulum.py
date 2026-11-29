@@ -218,8 +218,15 @@ def test_found_bottom_is_within_a_tenth_of_a_degree_of_the_hidden_one(homed_on_r
     assert abs(error) < 0.1
     # the sequence itself defined it: one define, so the bottom reads 0 from here on
     assert len(defines) == 1 and zeros.defined == 0.0
-    final = float(run.states[-1].position[0])
-    assert defines[0][joint] == pytest.approx(final - zero, abs=1e-9)
+    # WHY in the defined frame (2026-11-28, H2 unblock): a define is "your position is now `position`" (robot_msgs
+    # JointCommand.define) and run_sequence reads AFTER each write, so the last state already reads the new frame. The
+    # first form, `define == final - zero`, held only on the pre-W0.7 twin, which ignored defines (plan §1 row 18).
+    last = run.states[-1]
+    final = float(last.position[0])
+    assert final == pytest.approx(defines[0][joint], abs=1e-9)  # re-framed, once: reads exactly what was defined
+    assert last.truth is not None
+    report("reading - true angle from the secret bottom, after the define", math.degrees(final - (float(last.truth.position[0]) - SECRET)))
+    assert abs(math.degrees(final - (float(last.truth.position[0]) - SECRET))) < 0.1  # the hidden bottom now reads 0
     peak = max(abs(float(s.effort[0])) for s in run.states)
     assert peak <= CAP_NM + 1e-9
 
