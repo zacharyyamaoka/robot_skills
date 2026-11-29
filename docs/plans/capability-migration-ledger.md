@@ -52,22 +52,22 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | H1 | Hard-stop homing | skill, `Home` implementation | `5d6694b3ef71e76037aa58f9f448f68d1bbd09c0` | PASS | Worst frame 0.003045°, physical stop distance 0.016322°, held READY error 0.517796°. One-degree mutant produced 1.002360° frame error. | Eight pinned checks passed in a fresh checkout. Whole skills suite had 51 passes and the existing H2 failure, plus 21 subtests. Plan bytes matched across processes. On integration branch. Real arm, claw and other twin executions remain unverified. |
 | P4 | Return to READY | skill, `Recover` implementation | `f95a3a55a7d78febcd253796095fb35b92e8596f` | PASS | Worst five-bar READY error 1.037166°. Exact ratchet held on all ten starts. Pendulum error 0.769687°. The lie left 20.000732° wrist error and was refused. | Thirteen pinned checks and the discovery regression passed. Combined H1/P4 full run had 64 passes and the existing H2 failure, plus 21 subtests. Plan bytes matched across processes. On integration branch. The ratchet was verified with stock reply timing and zero command delay. Nonzero delay and hardware remain unverified. |
 | H3 | Five-bar fold escape | skill, `Recover` implementation | `5468ff296302ae62443e407c59e4de8fad3c416c` | PASS | On F08, powered handoff was on the working assembly. Final truth errors were −1.284° at J2 and −1.647° at C1, on the correct drive assembly. Deleting limp settle left the handoff folded and tripped the J2 guard at 3.01 s. | Seven pinned checks and the discovery regression passed in a fresh checkout. Plan bytes agreed across processes. Combined full skills run passed 71 cases and 21 subtests, with the existing H2 failure. On integration branch. Other folded starts, belt load and real hardware remain unverified. |
-| H4 | Blind recovery | skill, `Recover` implementation | `fd5e6e267482e0b248f14a3cd93934e92e9f44c7` | Pending | Oracle caught a 2.0000° error in the wrong-C1-define mutation. | Implementation reported failures in the hidden-start grid. Dispatcher rerun in progress with the physical-C1 simulator offset at `3cd7196`. Real C1 contact is unmeasured. |
-| H7 | Manual stall zero | identify-first skill | `417fba4` | Pending | — | Six expected missing-module failures on pinned acceptance. Implementation dispatched. |
-| C5 | Cogging / J2 detent fit | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
-| T2 | Tracking check | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| H4 | Blind recovery | skill, `Recover` implementation | `fd5e6e267482e0b248f14a3cd93934e92e9f44c7` | FAIL | One of eight hidden starts recovered, with worst define error 0.00413° and home error 1.92486°. The independent +0.0200° C1 perturbation passed. A false contact caused 46.31455° J2 and 66.91040° C1 define errors. Five starts tripped from 92 to 818°/s. | Five pinned cases passed and seven failed in the dispatcher rerun. Plan was deterministic. Contact warrants a named independent witness or a checked two-stop span before a blind define. C1 contact is unmeasured on the real arm. Candidate held on `lane/H4`. |
+| H7 | Manual stall zero | identify-first skill | `978e72a566b0d23a2290f02d5bbe4705c5b18adc` | Pending | Three independently replayed contact errors within 0.001550°. | Dispatcher reruns the frozen timeout case and tests whether unassisted gravity can count as a push on sibling axes. |
+| C5 | Cogging / J2 detent fit | identify-first skill | `388086e` | Pending | — | Pinned acceptance. Five missing-module failures independently reproduced. Implementation dispatched. |
+| T2 | Tracking check | skill | `61727b6` | Pending | — | Pinned acceptance. Four missing-module failures independently reproduced. Implementation dispatched. |
 | C7 | Backlash identification | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C10 | Command / bus delay | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | T4 | Claw soak | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | P6 | Self-weigh | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | P8 | Fast legs retime | plan transform | — | Pending | — | Wave 0 dependencies and acceptance |
-| C4 | Gravity / mass identification | skill, plus one BT outer loop | — | Pending | — | Wave 0 dependencies and acceptance |
+| C4 | Gravity / mass identification | skill, plus one BT outer loop | BT `73268cb` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. |
 | C6 | Servo dynamics and friction ID | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C8 | Belt plane probe | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C9 | Thermal ID and burst budget | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C11 | Breakaway torque | skill | — | Pending | — | Wave 0 dependencies and acceptance |
-| C12 | Physical joint-limit probe | skill, plus one BT outer loop | — | Pending | — | Wave 0 dependencies and acceptance |
-| T1 | PID auto-tune / gain ladder | skill, plus one BT outer loop | — | Pending | — | Wave 0 dependencies and acceptance |
+| C12 | Physical joint-limit probe | skill, plus one BT outer loop | BT `fc98121` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. |
+| T1 | PID auto-tune / gain ladder | skill, plus one BT outer loop | BT `8db5584` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. |
 | P1 | Grasp and lift | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | P2 | Place / release | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | P7 | Lift slip / carry drop watch | Condition | — | Pending | — | Wave 0 dependencies and acceptance |
@@ -87,6 +87,6 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | O1 | Camera exposure / intrinsics wizards | non-skill (camera device's settings through `Configure`) | — | Pending | — | Wave 0 dependencies and acceptance |
 | P5 | Claw prepare / claw stop find | skill, a `HomeHardstops` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
 | T5 | Sleep limp / wake | skill | — | Pending | — | Wave 0 dependencies and acceptance |
-| R1 | Recover to READY (state-chosen) | robot_bt subtree | — | Pending | — | Wave 0 dependencies and acceptance |
+| R1 | Recover to READY (state-chosen) | robot_bt subtree | — | Pending | — | Full twin execution waits for H4's blind recovery gate. |
 | T3 | Speed ladder / warm-up | robot_bt subtree over a pure skill | — | Pending | — | Wave 0 dependencies and acceptance |
-| P9 | Multi-pick session | robot_bt subtree | — | Pending | — | Wave 0 dependencies and acceptance |
+| P9 | Multi-pick session | robot_bt subtree | — | Pending | — | Full dependency gate includes R1. |
