@@ -47,10 +47,10 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 
 | ID | Capability | Form | Lane head | Verdict | Error against hidden truth | Verification outstanding |
 | --- | --- | --- | --- | --- | --- | --- |
-| H1 | Hard-stop homing | skill, `Home` implementation | `da87a28` | Pending | — | Acceptance pinned. Seven preimplementation failures and one independent mutation check passed. The +1.002360° mutant exceeded the 0.1° frame limit. Implementation dispatched. |
-| P4 | Return to READY | skill, `Recover` implementation | `6ab86f6` | Pending | — | Acceptance pinned and red before implementation. The ten exact-ratchet worlds use stock reply timing and zero command delay. Nonzero command delay and physical hardware remain unverified. Implementation dispatched. |
-| H3 | Five-bar fold escape | skill, `Recover` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
-| H4 | Blind recovery | skill, `Recover` implementation | — | Pending | — | Wave 0 dependencies and acceptance |
+| H1 | Hard-stop homing | skill, `Home` implementation | `5d6694b3ef71e76037aa58f9f448f68d1bbd09c0` | PASS | Worst frame 0.003045°, physical stop distance 0.016322°, held READY error 0.517796°. One-degree mutant produced 1.002360° frame error. | Eight pinned checks passed in a fresh checkout. Whole skills suite had 51 passes and the existing H2 failure, plus 21 subtests. Plan bytes matched across processes. On integration branch. Real arm, claw and other twin executions remain unverified. |
+| P4 | Return to READY | skill, `Recover` implementation | `92108b12fd6507372eb535b885e3b444f7f6e592` | Pending | Worst five-bar READY error 1.037166°. Exact ratchet held on all ten starts. Pendulum error 0.769687°. The lie left 20.000732° wrist error and was refused. | Independent acceptance and discovery regression passed. Full combined H1/P4 rerun in progress. Exact-ratchet worlds use stock reply timing and zero command delay. Nonzero command delay and hardware remain unverified. |
+| H3 | Five-bar fold escape | skill, `Recover` implementation | — | Pending | — | Test author is verifying F08 and the branch oracle in the contact twin. |
+| H4 | Blind recovery | skill, `Recover` implementation | — | Pending | — | Test author identified a twin contract request for independently moving the physical C1 stop. |
 | H7 | Manual stall zero | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C5 | Cogging / J2 detent fit | identify-first skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | T2 | Tracking check | skill | — | Pending | — | Wave 0 dependencies and acceptance |
@@ -72,11 +72,11 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | D1 | Contact / collision detection | Condition | — | Pending | — | Wave 0 dependencies and acceptance |
 | D2 | JTC fault detection | Condition | — | Pending | — | Wave 0 dependencies and acceptance |
 | D3 | ArmSafety abort classes | Condition and controller policy | — | Pending | — | Wave 0 dependencies and acceptance |
-| H2 | Pendulum bottom home (done) | skill, already pure | `73173ac` | FAIL | 0.0091° bottom error. Post-define assertion differs by 3.7091°. | The frozen test expects a reading in the old frame after W0.7 shifts it. Test SHA-256 `64b4fb187a3e15c0a7b61bace49acd9da7704a0208bf7c7a77088903c3ee45bd`. W0.10 rerun and real CAN 11 remain outstanding. |
+| H2 | Pendulum bottom home (done) | skill, already pure | `73173ac` | FAIL | 0.0091° bottom error. Post-define assertion differs by 3.7091°. | The frozen test expects a reading in the old frame after W0.7 shifts it. Test SHA-256 `64b4fb187a3e15c0a7b61bace49acd9da7704a0208bf7c7a77088903c3ee45bd`. Failure independently reproduced through W0.M. Real CAN 11 remains unverified. |
 | H8 | Frame check / frame carry / zero writer | non-skill (homed-state bookkeeping) | — | Pending | — | Wave 0 dependencies and acceptance |
 | P10 | Belt look / sighting | non-skill (a skill input) | — | Pending | — | Wave 0 dependencies and acceptance |
 | O2 | Grasp pose synthesis | non-skill (a skill input) | — | Pending | — | Wave 0 dependencies and acceptance |
-| C2 | Hand-eye / overhead camera pose | skill, plus one BT outer loop | — | Pending | — | Wave 0 dependencies and acceptance |
+| C2 | Hand-eye / overhead camera pose | skill, plus one BT outer loop | skills `3cea6e8`, BT `57174b1` | Pending | — | Both acceptance files pinned and red before implementation. The primary file tests two hidden poses and independent held-out frames. Real camera intrinsics, mount and encoder FK wiring are still open. |
 | C1 | Kinematic calibration | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C3 | ArUco as-built check | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | P3 | Hover probe and gates | skill, with a plan transform for the J2 aim | — | Pending | — | Wave 0 dependencies and acceptance |
