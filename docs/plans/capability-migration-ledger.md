@@ -66,7 +66,7 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 | C4 | Gravity / mass identification | skill, plus one BT outer loop | skills `cb0203a`, BT `73268cb` | Pending | — | Both acceptance files pinned. Five expected missing-module failures in the physics file. The fixture supplies hidden physical masses and a nominal gravity regressor. Production copy wiring remains open. |
 | C6 | Servo dynamics and friction ID | skill | `d3d35c2` | Pending | — | Pinned acceptance. Two expected missing-module failures independently reproduced. The Coulomb rack fixture uses a supported zero-gain torque tape. Native open-loop excitation on the stock rack still needs adapter work. |
 | C8 | Belt plane probe | skill | — | Pending | — | Wave 0 dependencies and acceptance |
-| C9 | Thermal ID and burst budget | skill | — | Pending | — | Wave 0 dependencies and acceptance |
+| C9 | Thermal ID and burst budget | skill | `4cc4a13` | Pending | — | Pinned acceptance. Four expected missing-module failures independently reproduced. Synthetic two-node winding response, active cutoff and mutation. Physical thermal budget remains unverified. |
 | C11 | Breakaway torque | skill | — | Pending | — | Wave 0 dependencies and acceptance |
 | C12 | Physical joint-limit probe | skill, plus one BT outer loop | BT `fc98121` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. |
 | T1 | PID auto-tune / gain ladder | skill, plus one BT outer loop | BT `8db5584` | Pending | — | Supplementary BT acceptance pinned. Primary physics test pending. |
@@ -99,5 +99,6 @@ The W0.11 lane identified a repository gate for the later tree lanes. The existi
 - H7 needs operator evidence to distinguish a deliberate touch from gravity seating a joint. A named physical stop signal can reject off-stop plateaus, including the J2 case.
 - D1 needs a production stateful detector in robot_controllers behind the controller’s existing detector interface. The lane’s timing evidence used a stock monitor bridge in a test.
 - The rack adapter interprets native open-loop excitation as STOP. The dispatcher recorded a 0.517132 N·m `excite` command with a NaN position and less than 0.000004 N·m measured throughout the run. C10 found the same wire mismatch with a raw effort pulse and used the stock finite-position, zero-gain path in its fixture.
+- C9 needs measured d-axis current or a validated applied-current record, plus temperature sensor provenance, before fitting a real winding model. Its simulator applies the recorded current command exactly.
 - T4 needs partial-run transport evidence to score failed writes or reads that raise. Its acceptance fixture measures missing replies while simulated actuation continues.
 - Later behavior-tree lanes need a supported layout for the plan’s one-line stock skill wrappers. C2 passed the existing layout check and the complete catalog gate.
