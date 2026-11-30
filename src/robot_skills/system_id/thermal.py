@@ -118,7 +118,7 @@ def identify_thermal(rd: Any, runs: Iterable[tuple[Sequence[ServoCommand], Seque
             "current_source": "ServoCommand.d_axis_current; caller verifies it was applied unchanged",
             "temperature_source": "ServoState.temperature; caller verifies it measures the winding",
             # WHY leave the typed burst budget empty: the measured pulse dose
-            # is not stock robot_thermal's capacity above a cited continuous
+            # is not stock robot_thermal_performance's capacity above a cited continuous
             # rating, nor does the winding-only record bound board temperature.
             "burst_budget_detail": "Requires a cited drive burst rule and verified winding, board and applied-current telemetry.",
         },
