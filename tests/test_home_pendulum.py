@@ -163,7 +163,36 @@ class TorqueOffset:
         self.inner.close()
 
 
-def run_on_twin(sequence, *, frictionless: bool = False, offset_nm: float = 0.0):
+# WHY (the first real run, CAN 11 2026-11-30 02:30Z, homing_agent run real1129a): what the real board's reads add to a twin's -
+# measured on the 60 s limp hang, the pendulum dead still: per-tick velocity white noise of sigma 0.33 deg/s (lag-1 autocorrelation
+# -0.02), positions in steps of one output count (2^-16 rev = 0.0055 deg). The clean twin settled; the board never did.
+REAL_VELOCITY_SIGMA = 0.33 * DEG
+REAL_POSITION_COUNT = 2.0 * math.pi / 65536.0
+
+
+class RealReads:
+    """The twin read the way CAN 11's board reports (REAL_* above): seeded velocity noise, positions quantized. Truth untouched."""
+
+    def __init__(self, inner, *, sigma: float = REAL_VELOCITY_SIGMA, count: float = REAL_POSITION_COUNT, seed: int = 1129) -> None:
+        import numpy as np  # noqa: PLC0415
+
+        self.inner, self.sigma, self.count, self.rng = inner, sigma, count, np.random.default_rng(seed)
+        self.simulated, self.period_s = inner.simulated, inner.period_s
+
+    def read(self):
+        state = self.inner.read()
+        position = [round(float(q) / self.count) * self.count for q in state.position]
+        velocity = [float(v) + float(self.rng.normal(0.0, self.sigma)) for v in state.velocity]
+        return state.replace(position=position, velocity=velocity)
+
+    def write(self, command, defines=None):
+        return self.inner.write(command, defines)
+
+    def close(self):
+        self.inner.close()
+
+
+def run_on_twin(sequence, *, frictionless: bool = False, offset_nm: float = 0.0, real_reads: float = 0.0):
     """Run `sequence` on CAN 11's twin with its bottom at SECRET, hanging START from it. Returns (run, the defines sent)."""
     from bam_rack_twin.description import station_description  # noqa: PLC0415
     from robot_msgs.control import HardwareInterface  # noqa: PLC0415  WHY here: the test, never the skill, opens the twin
@@ -178,6 +207,8 @@ def run_on_twin(sequence, *, frictionless: bool = False, offset_nm: float = 0.0)
                                                   config=pendulum.ROBOT_CONFIG, parameters=twin_of_record(frictionless=frictionless))
     if offset_nm:
         hw = HardwareInterface(pendulum.ROBOT_CONFIG.joints, backend=TorqueOffset(hw.backend, offset_nm))
+    if real_reads:
+        hw = HardwareInterface(pendulum.ROBOT_CONFIG.joints, backend=RealReads(hw.backend, sigma=real_reads * REAL_VELOCITY_SIGMA))
     defines = []
     with hw:
         run = run_sequence(hw, sequence, on_tick=lambda tick, _state: defines.append(dict(tick.defines)) if tick.defines else None)
@@ -304,3 +335,26 @@ def test_the_frictionless_twin_also_homes():
     error = math.degrees(next(iter(result.zero.values())) - SECRET)
     report("found - secret bottom (frictionless twin)", error)
     assert abs(error) < 0.1 and len(defines) == 1
+
+
+@twin
+@pytest.mark.parametrize("noise", [1.0, 2.0])
+def test_the_twin_read_like_the_real_board_still_homes_within_a_tenth(noise):
+    """Failure (a) of the first real run, reproduced on the twin: with the board's measured velocity noise (and 2x for margin)
+    a per-tick-velocity settle never fires and the hang times out; the skill must still home within 0.1 deg of the hidden bottom."""
+    rd, config, parameters = copy()
+    run, defines = run_on_twin(Home.for_robot(rd, config, parameters)(rd, config, parameters), real_reads=noise)
+    result = homing_result(run.result)
+    assert result.homed, result.detail
+    error = math.degrees(next(iter(result.zero.values())) - SECRET)
+    report(f"found - secret bottom (twin read like the real board, {noise:g}x noise)", error)
+    assert abs(error) < 0.1 and len(defines) == 1
+
+
+@twin
+def test_mutation_a_per_tick_velocity_settle_times_out_on_real_reads():
+    """The ruler can fail: the same skill with its settles judged by per-tick velocity (the pre-2026-11-30 form) never leaves
+    the hang on real-like reads, exactly as real1129a did."""
+    rd, config, parameters = copy()
+    run, _ = run_on_twin(HomePendulumBottom(settle_measure="velocity")(rd, config, parameters), real_reads=1.0)
+    assert run.status != "done" and "'hang' was not done" in run.result.reason, run.result.reason

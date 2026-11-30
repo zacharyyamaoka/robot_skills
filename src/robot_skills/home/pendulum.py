@@ -74,6 +74,11 @@ class HomePendulumBottom(Home):
     - `agree_deg`: the releases' bottom must agree with the sweep's within it. None: no releases, no cross-check (a frictionless,
       undamped joint never settles after a release).
     - `settle_speed_deg_s`, `settle_dwell_s`, `settle_timeout_s`: Settled = slower than the speed for the dwell.
+    - `settle_measure`: how Settled judges "slower" (robot_msgs Settled.measure). WHY "position" (the first real run, CAN 11,
+      2026-11-30, homing_agent run real1129a): the pendulum hung dead still (0.011 deg peak to peak for 60 s) but the board's
+      per-tick velocity is white noise of sigma 0.33 deg/s, 6.6x the 0.05 deg/s settle speed, so a per-tick test never held for
+      the 1 s dwell and the hang timed out. Judged on the position's spread over the dwell (0.05 deg = 9 encoder counts) the same
+      hang settles in one dwell, and the bound on how far a "settled" rest can still be creeping is the same 0.05 deg/s.
     - `track_deg`: a move is done within this of its target (Reached). WHY 10: a position hold sags under gravity by up to the cap
       over the board's kp (3 / 31.8 N.m/rad = 5.4 deg on CAN 11).
     - `trim_deg`: sweep travel dropped at each end (the ramp's start and turn-around), `zero_window_deg`: the half-width of the line
@@ -91,6 +96,7 @@ class HomePendulumBottom(Home):
     settle_speed_deg_s: float = 0.05
     settle_dwell_s: float = 1.0
     settle_timeout_s: float = 60.0
+    settle_measure: str = "position"
     track_deg: float = 10.0
     trim_deg: float = 3.0
     zero_window_deg: float = 8.0
@@ -105,6 +111,8 @@ class HomePendulumBottom(Home):
             value = float(getattr(self, name))
             if not (math.isfinite(value) and value > 0.0):
                 raise ValueError(f"HomePendulumBottom.{name} must be finite and positive, got {value!r}")
+        if self.settle_measure not in ("position", "velocity"):
+            raise ValueError(f"HomePendulumBottom.settle_measure must be 'position' or 'velocity', got {self.settle_measure!r}")
         if self.agree_deg is not None and not self.agree_deg > 0.0:
             raise ValueError(f"HomePendulumBottom.agree_deg must be positive or None, got {self.agree_deg!r}")
         if self.agree_deg is not None and not self.release_deg:
@@ -146,12 +154,14 @@ class HomePendulumBottom(Home):
         sweep, slow, fast = self.sweep_deg * DEG, self.speed_deg_s * DEG, self.move_speed_deg_s * DEG
 
         def settled(name: str, record: str | None = None) -> list:
-            return [Condition((Settled(joints=(joint,), speed=self.settle_speed_deg_s * DEG, dwell=self.settle_dwell_s),),
+            return [Condition((Settled(joints=(joint,), speed=self.settle_speed_deg_s * DEG, dwell=self.settle_dwell_s,
+                                       measure=self.settle_measure),),
                               timeout=self.settle_timeout_s, record=Record(joint, record) if record else None, name=name)]
 
         def still(name: str, record: str) -> list:
             # WHY a short, looser Settled before a release: release from rest, so each release starts from where it is recorded
-            [condition] = wait_until(Settled(joints=(joint,), speed=0.5 * DEG, dwell=0.3), timeout=self.settle_timeout_s, name=name)
+            [condition] = wait_until(Settled(joints=(joint,), speed=0.5 * DEG, dwell=0.3, measure=self.settle_measure),
+                                     timeout=self.settle_timeout_s, name=name)
             return [dataclasses.replace(condition, record=Record(joint, record))]
 
         def move(distance: float, speed: float, name: str, sample: str | None = None) -> list:
