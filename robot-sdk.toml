@@ -1,0 +1,41 @@
+# Where this repo's black boxes sit in a robot. The format and the places are robot_sdk's
+# (github.com/zacharyyamaoka/robot_sdk, tools/sdk_graph/places.py). This repo is not pinned in robot-sdk, so only a
+# local run reads this file and checks it against the code here:
+#   python -m tools.sdk_graph boxes --root <a folder that holds this repo>
+schema = "robot-sdk-declaration/1"
+
+[[boxes]]
+place = "mind.policy.skill.motion"
+name = "Pick and place"
+symbol = "robot_skills.pick_place"
+note = "hover, claw grasp, place, cycle"
+
+[[boxes]]
+place = "mind.policy.skill.motion"
+name = "Pick, lift and check (a sub-tree)"
+symbol = "robot_skills.conditions.slip"
+
+[[boxes]]
+place = "mind.policy.skill.motion"
+name = "Recover to ready"
+symbol = "robot_skills.recover"
+
+[[boxes]]
+place = "mind.policy.skill.calibration"
+name = "Kinematic calibration"
+symbol = "robot_skills.calibrate.kinematic"
+
+[[boxes]]
+place = "mind.policy.skill.calibration"
+name = "Hand-eye calibration"
+symbol = "robot_skills.calibrate.hand_eye"
+
+[[boxes]]
+place = "mind.policy.skill.calibration"
+name = "Homing (find zero)"
+symbol = "robot_skills.home.homing"
+
+[[boxes]]
+place = "mind.policy.skill.calibration"
+name = "Joint limit probe"
+symbol = "robot_skills.system_id.limit_probe"
