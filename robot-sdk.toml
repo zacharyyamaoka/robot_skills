@@ -246,3 +246,9 @@ symbol = "robot_skills.home.homing"
 place = "mind.policy.skill.calibration"
 name = "Joint limit probe"
 symbol = "robot_skills.system_id.limit_probe"
+
+[[boxes]]
+place = "mind.policy.task"
+name = "Deployment acceptance test"
+symbol = "robot_skills.tasks.acceptance"
+note = "gates per model type (servo ... facility), a generated robot_bt tree, run_acceptance_test -> robot_acceptance/1 file"

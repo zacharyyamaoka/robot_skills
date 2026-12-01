@@ -21,6 +21,7 @@ deployment prerequisites for each capability.
 | [`verify/`](src/robot_skills/verify) | Assess tracking and repeatability | `tracking_check_sequence`, `identify_tracking`, `speed_ladder_sequences`, `identify_rung`, `run_staged_trajectory` |
 | [`conditions/`](src/robot_skills/conditions) | Guard motion (shared by every type) | `collision_guard`, `tracking_fault`, `slip_watch`, `fault_policy`, `admission_guards` |
 | [`transforms/`](src/robot_skills/transforms) | Retime a trajectory (generic) | `retime` |
+| [`tasks/acceptance/`](src/robot_skills/tasks/acceptance) | Deployment Acceptance Tests: is this deployment ready? | `run_acceptance_test`, `run_ladder`, `Gate`, `MODELS` (servo · pendulum · arm · station · cell · line · facility, typed cells/lines), `generate`; CLI `python -m robot_skills.tasks.acceptance run <id> --rung pendulum [--inject P4] [--with-children]`, `gates --rung arm`, `tree --rung arm --out f.xml`. Writes `~/.local/share/robot_acceptance/<id>/latest.json` (`robot_acceptance/1`). A mock run proves the tree, not the robot. [Report](reports/acceptance-tests-2026-11-30.html) |
 | `robot_bt` | Use a behavior tree | The `robot_bt` integration branch includes `RefreshHandEye`, `IdentifyMasses`, `ProbeJointLimits`, and `SpeedLadder`. |
 
 Every entry point is also importable from the package root (`from robot_skills import HomeHardstops`).

@@ -8,6 +8,18 @@ version = "0.1.0"
 description = "Reusable robot skills with robot-specific executors supplied by the deployment"
 readme = "README.md"
 requires-python = ">=3.11"
+# WHY robot-msgs: every skill's plans are robot_msgs types (the package root imports them). robot-bt is a dev/test
+# dependency only: tasks/acceptance imports it lazily to tick its tree (robot_bt imports robot_skills, so never at
+# runtime from here).
+dependencies = ["robot-msgs"]
+
+[dependency-groups]
+dev = ["pytest", "robot-bt"]
+
+[tool.uv.sources]
+# WHY path sources: local repos, not on PyPI (robot_bt's pyproject does the same)
+robot-msgs = { path = "../robot_msgs", editable = true }
+robot-bt = { path = "../robot_bt", editable = true }
 
 [project.scripts]
 robot-skills = "robot_skills.__main__:main"
