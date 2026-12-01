@@ -60,6 +60,9 @@ class PickLoopSkill(StatefulSkill):
     config: PickLoopConfig = field(compare=False)
     control_loop: ControlLoop = field(compare=False, repr=False)
     sink: Callable[[LoopEvent], None] | None = field(default=None, compare=False, repr=False)
+    # PickLoop(planning_executor=...): every plan off the control thread (None: inline, as before). WHY here too (Dec 1 2026, the
+    # pilot five-bar's V1): the rig's plans take 0.3-2 s, so the loop the tree starts must plan on a worker, never in the fast tick.
+    planning_executor: Any = field(default=None, compare=False, repr=False)
 
     @property
     def loop(self) -> PickLoop | None:
@@ -68,7 +71,8 @@ class PickLoopSkill(StatefulSkill):
 
     def on_start(self) -> str:
         previous = self.loop
-        loop = PickLoop(self.controller, self.planner, self.detector, self.camera, self.config, sink=self.sink)
+        loop = PickLoop(self.controller, self.planner, self.detector, self.camera, self.config, sink=self.sink,
+                        planning_executor=self.planning_executor)
         object.__setattr__(self, "_loop", loop)
         started = [False]
 

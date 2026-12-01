@@ -104,3 +104,22 @@ def test_an_aborted_controller_fails_the_node():
     cell.controller.status = "aborted"
     control.step()
     assert skill.tick() == FAILURE and skill.loop.outcome == "aborted"
+
+
+def test_the_tree_started_loop_plans_on_the_injected_executor():
+    # Dec 1 2026 (the pilot five-bar's V1): the loop the tree starts must plan off the control thread, as PickLoop(planning_executor=)
+    from test_pick_loop_async import LoopClockExecutor
+
+    cell = Cell(items(a=dict(xyz=(0.0, 0.2, 0.0), score=0.9)))
+    control = FakeControlLoop(cell)
+    loop = cell.loop
+    executor = LoopClockExecutor(latency_s=0.05)
+    skill = PickLoopSkill(cell.controller, loop.planner, loop.detector, loop.camera, replace(loop.config, empty_detections_to_stop=2),
+                          control, sink=cell._sink, planning_executor=executor)
+    status = skill.tick()
+    while control.now < 30.0 and status == RUNNING:
+        executor.now_s = control.now
+        control.step(5)
+        status = skill.tick()
+    assert status == SUCCESS
+    assert executor.submitted >= 1 and skill.loop.stats["plan_jobs"] == executor.submitted
