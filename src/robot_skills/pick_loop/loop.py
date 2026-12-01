@@ -43,6 +43,20 @@ unchanged: the next pick splices at the end of the open dwell, else the arm retu
 Baseline mode (`pipelined=False, branches=False`): go to ready, wait to stop, snapshot, wait for the
 detection, pick, carry regardless, back to ready. It exists so the KPI difference is measurable.
 
+Planning off the control thread (`PickLoop(..., planning_executor=...)`, off by default; Dec 1 2026, for the rig's planner):
+- every plan the loop asks for while it ticks (the next pick and its pre-armed branches, a toward move, the stop's ready
+  plans) runs as one job on the injected `concurrent.futures.Executor`; `tick` only submits and polls, so the control
+  period never waits on a plan. `start()` still plans in the caller's thread (nothing moves yet);
+- a splice job starts from `predicted_state(t_s)` with `t_s = clock + measured plan latency + splice_lead_s` (the latency
+  is the slowest of the last `plan_latency_window` jobs, measured on the loop clock from submit to the tick that sees the
+  result; `plan_latency_s` until one is measured);
+- a plan that comes back after its `t_s` (or after the arm stopped) is late: it is dropped, its grasps go back, and the
+  next tick plans again from a later predicted state (the measured latency now includes the late one) - or, when no such
+  state is left on the active plan, its tail takes the arm to ready and the pick loads from rest there;
+- a plan whose start went stale meanwhile (a branch was taken, a new image, a stop) is dropped the same way;
+- one job at a time: the loop owns the planner's thread, so a planner that is not thread-safe stays safe.
+With no executor every plan runs inline in `tick`, exactly as before.
+
 What the controller is handed (contract C6): by default every load and splice is one robot_msgs
 `ConditionalJointTrajectory` (the plain plan plus its triggers and its regrasp / ready branches, the
 empty-hand guard as `SignalCondition(empty_signal, "<", empty_below)`). A harness that still passes the
@@ -54,6 +68,8 @@ from __future__ import annotations
 
 import itertools
 import math
+import threading
+from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal, Protocol
@@ -82,6 +98,9 @@ DROP_AT_LIFT = "drop_at_lift"
 PLACE_MODES = ("bin", DROP_AT_LIFT)
 # Stage in which a failure was detected, by decision point.
 _FAILED_STAGE = {"bottom": "close", "top": "lift"}
+# Async mode: a plan loaded from rest at an idle / aborted controller (which holds the measured arm) still applies when the
+# arm reads within this of where it was planned from (sensor noise); further, the plan is planned again from where it is.
+REST_TOLERANCE_RAD = 1e-3
 
 
 class BranchingController(Protocol):  # what C1 provides; the loop never imports robot_controllers
@@ -167,10 +186,17 @@ class PickLoopConfig:
     # the pick. WHY (Zach / the SPPM goal, Dec 1 2026: "pick -> lift -> drop -> READY", counted as pick-and-lift
     # successes; SPPM e4 records it as pick_putback, putback=drop_at_lift): the loop's regrasps and pipelining stay.
     place: str = "bin"
+    # Used only with a planning executor (PickLoop(planning_executor=...)): the plan latency assumed until one is measured,
+    # and how many recent latencies the lead takes the slowest of. WHY the slowest, not a mean (Dec 1 2026): a splice planned
+    # for a t_s the plan misses is dropped and planned again, so an optimistic lead costs a whole plan.
+    plan_latency_s: float = 0.5
+    plan_latency_window: int = 8
 
     def __post_init__(self) -> None:
         if self.place not in PLACE_MODES:
             raise ValueError(f"PickLoopConfig.place {self.place!r} is not one of {PLACE_MODES}")
+        if self.plan_latency_s < 0.0 or self.plan_latency_window < 1:
+            raise ValueError("PickLoopConfig.plan_latency_s must be >= 0 and plan_latency_window >= 1")
 
 
 @dataclass(frozen=True)
@@ -195,6 +221,22 @@ class _Segment:
     target: GraspCandidate | None = None  # a toward segment: the coarse candidate it heads for
 
 
+@dataclass
+class _Job:
+    """One plan in flight on the planning executor (async mode): what it was planned from, and what to do with it."""
+
+    kind: str  # pick | toward | stop
+    future: Any  # concurrent.futures.Future (or anything with done() / result() / cancel())
+    submitted_s: float  # loop clock
+    apply: Callable[[Any, float], None]  # on the control thread, with the result and the loop time
+    active: _Segment | None  # the segment the plan starts on (identity)
+    pending: _Segment | None  # the pending splice when it was submitted (identity)
+    at_s: float | None = None  # a splice's switch time on the active clock; None = a load from rest or an arming
+    rest: np.ndarray | None = None  # a load from rest: the held position it planned from
+    restore: list | None = None  # the grasp list it consumed, handed back when the plan is dropped
+    stale: bool = False
+
+
 class PickLoop:
     def __init__(
         self,
@@ -207,6 +249,7 @@ class PickLoop:
         make_trigger: Callable[..., Any] | None = None,
         make_branch: Callable[..., Any] | None = None,
         sink: Callable[[LoopEvent], None] | None = None,
+        planning_executor: Any | None = None,
     ) -> None:
         if (make_trigger is None) != (make_branch is None):
             raise TypeError(
@@ -265,6 +308,13 @@ class PickLoop:
         self._stop_reason: str | None = None  # cancelled | max_picks | tray_empty, once stopping
         self._outcome: str | None = None  # set when finished: succeeded | cancelled | aborted
         self._empty_detections = 0  # detections in a row that found nothing
+        # Planning off the control thread (module docstring); None = every plan inline in tick, as before.
+        self._executor = planning_executor
+        self._job: _Job | None = None
+        self._latencies: deque[float] = deque(maxlen=config.plan_latency_window)
+        self._worker = threading.local()  # .buffer: events / counts a job made, replayed on the control thread
+        self._plan_counts = {"plan_jobs": 0, "late_plans": 0, "stale_plans": 0, "failed_plans": 0}
+        self._latency_log: list[float] = []
         self._update_stats(0.0)
 
     # ---------------------------------------------------------------- public
@@ -333,17 +383,28 @@ class PickLoop:
             self._emit(now_s, "detector", "busy" if self._detector_busy else "idle")
 
         self._track_arm_stage(now_s)
+        if self._executor is not None:
+            self._poll_job(now_s)
         if self._stop_reason is None:
             reason = self._natural_end()
             if reason is not None:
                 self._begin_stop(now_s, reason)
         if self._stop_reason is not None:
-            self._wind_down(now_s, state)
+            if self._executor is not None:
+                self._wind_down_async(now_s, state)
+            else:
+                self._wind_down(now_s, state)
         else:
             if self._grasps is not None:
-                self._schedule_next_pick(now_s, state)
+                if self._executor is not None:
+                    self._schedule_next_pick_async(now_s, state)
+                else:
+                    self._schedule_next_pick(now_s, state)
             elif self._coarse is not None:
-                self._schedule_toward(now_s, state)
+                if self._executor is not None:
+                    self._schedule_toward_async(now_s, state)
+                else:
+                    self._schedule_toward(now_s, state)
             if self._wants_fresh_image():
                 self._snapshot(now_s)
         self._update_stats(now_s)
@@ -366,7 +427,12 @@ class PickLoop:
         self._awaiting_tag = None  # a frame still on its way is dropped, and so is its detection
         self._detecting_stamp = None
         self._emit(now_s, "loop", "stop", {"reason": reason, "segment": self._active.name if self._active else ""})
-        self._wind_down(now_s, self._last_state)
+        if self._executor is not None:
+            if self._job is not None and self._job.kind != "stop":
+                self._job.stale = True  # a pick or toward plan in flight is never applied after a stop
+            self._wind_down_async(now_s, self._last_state)
+        else:
+            self._wind_down(now_s, self._last_state)
 
     def _wind_down(self, now_s: float, state: JointState | None) -> None:
         """Every tick while stopping (idempotent): head for ready without new picks, finishing a place in hand."""
@@ -463,6 +529,7 @@ class PickLoop:
             self._outcome = _OUTCOME[self._stop_reason]  # stopped before start(): nothing ever moved
         elif (
             self._stop_reason is not None
+            and self._job is None
             and self._pending_splice is None
             and controller.status in ("done", "idle")
             and self._active is not None
@@ -549,6 +616,10 @@ class PickLoop:
     def _snapshot(self, now_s: float) -> None:
         if self._stop_reason is not None:
             return  # stopping: no new image (a clear_view trigger on the way to ready fires nothing)
+        if self._job is not None:
+            # The plan in flight still applies (inline it would already be spliced), but if it is dropped its list is not
+            # handed back: a new image replaces it.
+            self._job.restore = None
         tag = f"snapshot-{next(self._snapshot_ids)}"
         self._awaiting_tag = tag
         self._detecting_stamp = None
@@ -592,6 +663,7 @@ class PickLoop:
             and self._detecting_stamp is None
             and self._grasps is None
             and self._pending_splice is None
+            and self._job is None
         )
 
     # ---------------------------------------------------------------- planning
@@ -822,7 +894,7 @@ class PickLoop:
             if _moving(row.candidate) and plan_moving is not None:
                 plan = plan_moving(start, accel, row.candidate, place, start_s=start_s)
                 if plan is not None:
-                    self._counts["moving_picks"] += 1
+                    self._bump("moving_picks")
             else:
                 plan = self.planner.plan_pick(start, accel, row.candidate, place)
             if plan is not None:
@@ -882,6 +954,364 @@ class PickLoop:
             return DROP_AT_LIFT
         places = self.config.place_for_class
         return places.get(class_id, places.get("", ""))
+
+    # ---------------------------------------------------------------- planning off the control thread (async mode)
+
+    def _lead(self) -> float:
+        """How far ahead of the active clock a splice is planned: the measured plan latency + splice_lead_s."""
+        latency = max(self._latencies) if self._latencies else self.config.plan_latency_s
+        return latency + self.config.splice_lead_s
+
+    def _submit(self, kind: str, now_s: float, compute: Callable[[], Any], apply: Callable[[Any, float], None], *,
+                at_s: float | None = None, rest: np.ndarray | None = None, restore: list | None = None) -> None:
+        worker = self._worker
+
+        def job():
+            worker.buffer = buffer = []
+            try:
+                return compute(), buffer
+            finally:
+                worker.buffer = None
+
+        self._job = _Job(kind=kind, future=self._executor.submit(job), submitted_s=now_s, apply=apply, active=self._active,
+                         pending=self._pending_splice, at_s=at_s, rest=rest, restore=restore)
+        self._plan_counts["plan_jobs"] += 1
+        self._emit(now_s, "planner", "submit", {"kind": kind, "at_s": at_s, "lead_s": self._lead()})
+
+    def _poll_job(self, now_s: float) -> None:
+        """Take a finished plan: replay what it logged, then apply it, or drop it when it is stale or late."""
+        job = self._job
+        if job is None or not job.future.done():
+            return
+        self._job = None
+        latency = max(now_s - job.submitted_s, 0.0)
+        self._latencies.append(latency)
+        self._latency_log.append(latency)
+        try:
+            result, buffer = job.future.result()
+        except Exception as error:  # noqa: BLE001 - a planner that raised is a refused plan, never a dead loop
+            self._plan_counts["failed_plans"] += 1
+            self._emit(now_s, "planner", "plan_failed", {"kind": job.kind, "reason": f"{type(error).__name__}: {error}"})
+            self._hand_back(job)
+            return
+        for entry in buffer:
+            if entry[0] == "count":
+                self._counts[entry[1]] += 1
+            else:
+                self._emit(*entry[1:])
+        fields = {"kind": job.kind, "latency_s": latency, "at_s": job.at_s}
+        why = self._job_stale(job)
+        if why is not None:
+            self._plan_counts["stale_plans"] += 1
+            self._emit(now_s, "planner", "plan_stale", {**fields, "why": why})
+            self._hand_back(job)
+            return
+        if job.at_s is not None and self._is_late(job.at_s):
+            # WHY drop, not splice later (Dec 1 2026 brief): the plan starts at the state predicted for at_s; any other
+            # switch time would jump. The next tick plans again from a later predicted state (the lead now includes this
+            # latency), or the active plan's tail takes the arm to ready and the pick loads from rest.
+            self._plan_counts["late_plans"] += 1
+            self._emit(now_s, "planner", "plan_late", {**fields, "clock_s": float(self.controller.clock_s)})
+            self._hand_back(job)
+            return
+        self._emit(now_s, "planner", "plan_ready_in", fields)
+        job.apply(result, now_s)
+
+    def _job_stale(self, job: _Job) -> str | None:
+        controller = self.controller
+        if job.stale:
+            return "stopped"
+        if job.active is not self._active:
+            return "the active segment changed (a branch or a splice took effect)"
+        if job.pending is not self._pending_splice:
+            return "the pending splice changed"
+        if job.rest is not None:
+            if controller.status not in ("done", "idle", "aborted"):
+                return "the arm is no longer at rest"
+            held = np.asarray(self._rest_start(self._last_state).position, dtype=float)
+            # "done" holds the last planned point exactly; idle / aborted hold the measured arm, which reads a little noise
+            tolerance = 1e-9 if controller.status == "done" else REST_TOLERANCE_RAD
+            if held.shape != job.rest.shape or not np.allclose(held, job.rest, rtol=0.0, atol=tolerance):
+                return "the arm rests elsewhere"
+        elif job.at_s is not None and controller.status != "running":
+            return "the arm stopped before the splice"
+        return None
+
+    def _is_late(self, at_s: float) -> bool:
+        clock = float(self.controller.clock_s)
+        end = _duration(self._active.plan.trajectory) if self._active is not None else 0.0
+        return at_s < clock + 1e-9 or at_s >= end - 1e-9
+
+    def _hand_back(self, job: _Job) -> None:
+        """A dropped pick plan gives its grasp list back, unless a newer image or a stop has superseded it."""
+        if (
+            job.restore is not None
+            and self._stop_reason is None
+            and self._grasps is None
+            and self._awaiting_tag is None
+            and self._detecting_stamp is None
+        ):
+            self._grasps = list(job.restore)
+
+    def _schedule_next_pick_async(self, now_s: float, state: JointState) -> None:
+        """_schedule_next_pick with the plan in a job: the switch time leads the clock by the measured latency."""
+        if self._job is not None:
+            return
+        controller = self.controller
+        active = self._active
+        limit = self.config.max_picks
+        if limit is not None and self._counts["successes"] + (self._attempt is not None) >= limit:
+            return
+        rest = None
+        if controller.status in ("done", "idle", "aborted"):
+            how, at_s = "load", None
+            start = self._rest_start(state)
+            accel = np.zeros(len(start.position))
+            start_s = now_s
+            bottleneck = "perception"
+            rest = np.asarray(start.position, dtype=float).copy()
+        elif not self.config.pipelined or self._pending_splice is not None or self._splice_refused:
+            return
+        else:
+            clock = float(controller.clock_s)
+            soonest = clock + self._lead()
+            if active is not None and active.kind == "pick":
+                plan = active.plan
+                if clock < plan.top_s:
+                    return  # never splice over the decision points
+                release_end = _stage_end(plan, "release", plan.release_s)
+                at_s = max(release_end, soonest)
+                bottleneck = "arm" if release_end >= soonest else "perception"
+            else:
+                at_s, bottleneck = soonest, "perception"
+            if active is not None and at_s >= _duration(active.plan.trajectory) - 1e-9:
+                return  # the arm stops first; load from rest
+            how = "splice"
+            start, accel = controller.predicted_state(at_s), controller.predicted_accel(at_s)
+            start_s = now_s + (at_s - clock)
+
+        toward = active if active is not None and active.kind == "toward" else None
+        candidates = list(self._grasps or [])
+        self._grasps = None  # consumed by the job; handed back if its plan is dropped
+        failed, tries = tuple(self._failed), dict(self._attempts_by_object)
+
+        def compute():
+            chosen = None
+            if toward is not None and toward.target is not None:
+                same = [c for c in candidates if c.object_id == toward.target.object_id]
+                chosen = self._choose(same, start, accel, now_s, failed, tries, (), start_s)
+            if chosen is None:
+                chosen = self._choose(candidates, start, accel, now_s, failed, tries, exclude=(), start_s=start_s)
+            if chosen is None:
+                ready = None
+                if toward is not None:
+                    ready = self.planner.plan_ready(start, accel)
+                    self._emit(now_s, "planner", "plan_ready", {"branch": "toward->ready"})
+                return None, None, ready
+            plan, candidate = chosen
+            children = self._branches_for(plan, candidate, 1, candidates, failed, tries, (), now_s, start_s)
+            return plan, candidate, children
+
+        def apply(result, t_s):
+            plan, candidate, extra = result
+            if plan is None:
+                self._emit(t_s, "loop", "no_grasp", {"candidates": len(candidates)})
+                if extra is not None:
+                    segment = _Segment(name=f"ready-{next(self._names)}", kind="ready", plan=extra)
+                    if how == "load":
+                        self._load(t_s, segment)
+                    else:
+                        self._splice(segment, at_s, t_s, keep_grasps=None)
+                return
+            segment = _Segment(name=f"pick-{next(self._names)}", kind="pick", plan=plan, attempt=1, children=extra,
+                               bottleneck=bottleneck)
+            if how == "load":
+                self._load(t_s, segment)
+            elif not self._splice(segment, at_s, t_s, keep_grasps=candidates):
+                return
+            if toward is not None:
+                self._log_resplice(t_s, toward, segment, how, at_s)
+
+        self._submit("pick", now_s, compute, apply, at_s=at_s, rest=rest, restore=candidates)
+
+    def _schedule_toward_async(self, now_s: float, state: JointState) -> None:
+        """_schedule_toward with the plan in a job (same gating, the lead from the measured latency)."""
+        if self._job is not None:
+            return
+        controller = self.controller
+        active = self._active
+        plan_toward = getattr(self.planner, "plan_toward", None)
+        if (
+            plan_toward is None
+            or not self.config.pipelined
+            or (active is not None and active.kind == "toward")
+            or self._pending_splice is not None
+            or self._splice_refused
+        ):
+            return
+        rest = None
+        if controller.status in ("done", "idle", "aborted"):
+            how, at_s = "load", None
+            start = self._rest_start(state)
+            accel = np.zeros(len(start.position))
+            rest = np.asarray(start.position, dtype=float).copy()
+        else:
+            clock = float(controller.clock_s)
+            soonest = clock + self._lead()
+            if active is not None and active.kind == "pick":
+                plan = active.plan
+                if clock < plan.top_s:
+                    return
+                release_end = _stage_end(plan, "release", plan.release_s)
+                if release_end > soonest + self.config.splice_lead_s:
+                    return
+                at_s = max(release_end, soonest)
+            else:
+                at_s = soonest
+            if active is not None and at_s >= _duration(active.plan.trajectory) - 1e-9:
+                return
+            how = "splice"
+            start, accel = controller.predicted_state(at_s), controller.predicted_accel(at_s)
+        coarse, self._coarse = self._coarse or [], None  # one try per rough result
+        failed, tries = tuple(self._failed), dict(self._attempts_by_object)
+
+        def compute():
+            context = self._rank_context(now_s, start, failed, tries)
+            refusals = 0
+            for row in rank(coarse, context, self.config.weights):
+                if row.rejected is not None:
+                    continue
+                target = row.candidate
+                ready = plan_toward(start, accel, self._ahead(target, now_s))
+                if ready is None:
+                    refusals += 1
+                    if refusals >= MAX_PLAN_REFUSALS:
+                        break
+                    continue
+                return target, ready
+            return None, None
+
+        def apply(result, t_s):
+            target, ready = result
+            if target is None:
+                self._emit(t_s, "loop", "no_toward", {"candidates": len(coarse)})
+                return
+            segment = _Segment(name=f"toward-{next(self._names)}", kind="toward", plan=ready, target=target)
+            if how == "load":
+                self._load(t_s, segment)
+            elif not self._splice(segment, at_s, t_s, keep_grasps=None):
+                return
+            self._counts["towards"] += 1
+            self._emit(t_s, "loop", "toward", {"segment": segment.name, "at_s": at_s, "how": how,
+                                               "object_id": target.object_id, "target_xyz": _grasp_xyz_at(target, t_s)})
+
+        self._submit("toward", now_s, compute, apply, at_s=at_s, rest=rest)
+
+    def _wind_down_async(self, now_s: float, state: JointState | None) -> None:
+        """_wind_down with every ready plan in a job; one step per job, re-judged every tick (idempotent)."""
+        if self._job is not None:
+            return  # one plan at a time; a stale pick plan finishes (and is dropped) first
+        controller = self.controller
+        active = self._active
+        if active is None or controller.status == "aborted":
+            return
+        pending = self._pending_splice
+        planner = self.planner
+        if controller.status in ("done", "idle"):
+            if pending is None and active.kind == "toward":
+                start = self._rest_start(state)
+
+                def compute_rest():
+                    self._emit(now_s, "planner", "plan_ready", {"branch": "stop"})
+                    return planner.plan_ready(start, np.zeros(len(start.position)))
+
+                def apply_rest(ready, t_s):
+                    self._load(t_s, _Segment(name=f"ready-{next(self._names)}", kind="ready", plan=ready))
+
+                self._submit("stop", now_s, compute_rest, apply_rest, rest=np.asarray(start.position, dtype=float).copy())
+            return
+        if pending is not None and pending.kind == "ready":
+            return
+        clock = float(controller.clock_s)
+        soonest = clock + self._lead()
+        if active.kind == "pick":
+            plan = active.plan
+            if soonest < _stage_start(plan, "close", plan.bottom_s) - 1e-9:
+                # Nothing in the hand yet: turn back as soon as a plan can be in. The regrasp branches stay armed until the
+                # ready splice replaces them (it drops them; disarmed in the same tick, as inline).
+                self._submit_ready_splice(now_s, soonest, disarm=active.children, cancel_attempt=True)
+                return
+            wanted = [(point, at_s) for point, at_s in (("bottom", plan.bottom_s), ("top", plan.top_s)) if at_s > clock + 1e-9]
+            missing = [(point, at_s) for point, at_s in wanted
+                       if not any(c.name.partition("@")[2] == point and c.kind == "ready" for c in active.children)]
+            if missing:
+                trajectory = plan.trajectory
+
+                def compute_branches():
+                    out = []
+                    for point, at_s in missing:
+                        start, accel = _state_on(trajectory, at_s)
+                        ready = planner.plan_ready(start, accel)
+                        self._emit(now_s, "planner", "plan_ready", {"branch": f"ready@{point}"})
+                        out.append((point, at_s, ready))
+                    return out
+
+                def apply_branches(readies, t_s):
+                    self._arm_ready_branches(t_s, readies)
+
+                self._submit("stop", now_s, compute_branches, apply_branches)
+                return
+            if pending is not None:
+                self._submit_ready_splice(now_s, self._splice_time(active, soonest))
+            return
+        if active.kind == "toward" or pending is not None:
+            self._submit_ready_splice(now_s, self._splice_time(active, soonest))
+
+    def _submit_ready_splice(self, now_s: float, at_s: float, *, disarm: tuple = (), cancel_attempt: bool = False) -> None:
+        controller = self.controller
+        start, accel = controller.predicted_state(at_s), controller.predicted_accel(at_s)
+        planner = self.planner
+
+        def compute():
+            ready = planner.plan_ready(start, accel)
+            self._emit(now_s, "planner", "plan_ready", {"branch": "stop"})
+            return ready
+
+        def apply(ready, t_s):
+            for child in disarm:
+                controller.disarm(child.name)
+            segment = _Segment(name=f"ready-{next(self._names)}", kind="ready", plan=ready)
+            if self._splice(segment, at_s, t_s, keep_grasps=None) and cancel_attempt:
+                self._close_attempt(t_s, "cancelled", None)
+
+        self._submit("stop", now_s, compute, apply, at_s=at_s)
+
+    def _arm_ready_branches(self, now_s: float, readies) -> None:
+        """The second half of _regrasps_to_ready: swap each decision point's branch for its ready plan."""
+        active = self._active
+        children = list(active.children)
+        changed = False
+        for point, at_s, ready in readies:
+            current = next((c for c in children if c.name.partition("@")[2] == point), None)
+            if current is not None and current.kind == "ready":
+                continue
+            if current is not None:
+                self.controller.disarm(current.name)
+                children.remove(current)
+            child = _Segment(name=f"ready@{point}", kind="ready", plan=ready, at_s=at_s)
+            branch = (
+                TrajectoryBranch(child.name, child.at_s, self._empty_hand_condition(), self._message(child))
+                if self._sends_messages else self._branch(child)
+            )
+            try:
+                self.controller.arm_branch(branch)
+            except ValueError as error:  # the decision point passed meanwhile
+                self._emit(now_s, "planner", "arm_refused", {"branch": child.name, "reason": str(error)})
+                continue
+            children.append(child)
+            changed = True
+        if changed:
+            self._active = replace(active, children=tuple(children))
 
     # ---------------------------------------------------------------- controller handoff
 
@@ -1041,8 +1471,23 @@ class PickLoop:
             "sppm": counts["successes"] / (elapsed / 60.0) if elapsed > 0.0 else 0.0,
             "success_rate": counts["successes"] / counts["attempts"] if counts["attempts"] else None,
         }
+        if self._executor is not None:
+            latencies = self._latency_log
+            self.stats.update(self._plan_counts, plan_latency_s=list(latencies),
+                              plan_latency_max_s=max(latencies) if latencies else None, plan_lead_s=self._lead())
+
+    def _bump(self, count: str) -> None:
+        buffer = getattr(self._worker, "buffer", None)
+        if buffer is not None:  # inside a planning job: counted on the control thread when its result is taken
+            buffer.append(("count", count))
+        else:
+            self._counts[count] += 1
 
     def _emit(self, t_s: float, lane: str, state: str, fields: Mapping[str, Any] | None = None) -> None:
+        buffer = getattr(self._worker, "buffer", None)
+        if buffer is not None:  # inside a planning job: the sink is the control thread's, so the event waits for it
+            buffer.append(("emit", t_s, lane, state, dict(fields or {})))
+            return
         if self._sink is not None:
             self._sink(LoopEvent(t_s=t_s, lane=lane, state=state, fields=dict(fields or {})))
 
