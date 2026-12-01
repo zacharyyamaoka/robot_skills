@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Home if needed, then run the pick loop until the tray is empty (SUCCESS) or a stop is requested (FAILURE: the loop was
+     halted). The ReactiveSequence re-checks StopRequested on every tick; when it holds, the running PickLoop is halted, and
+     its cancel places anything in hand and brings the arm to rest at ready on the loop's own clock.
+     Zach, Dec 1 2026: "the pick loop should 100% be happening within our behavior tree ... the behavior tree is still
+     ticking on the outside, the pick loop is just running as a ticking ongoing process, and the behavior tree can cancel
+     that pick loop." -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="PickUntilStopped">
+    <ReactiveSequence name="UntilStopRequested">
+      <Inverter>
+        <StopRequested/>
+      </Inverter>
+      <Sequence name="HomeThenPick">
+        <SubTree ID="EnsureHomed" _autoremap="true"/>
+        <PickLoop/>
+      </Sequence>
+    </ReactiveSequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="PickLoop" _mock_duration_ms="60000"/>
+    <Condition ID="StopRequested" _mock_duration_ms="0"/>
+    <SubTree ID="EnsureHomed"/>
+  </TreeNodesModel>
+</root>

@@ -24,6 +24,16 @@ Refine mode (`refine=True`, off by default; the END side of the two-way sync, do
   with the loop time the plan starts at; the planner meets the object where it will be (pick_loop_agent does
   it with robot_trajectories' MovingTarget + moving_pick_and_place, the B1 conveyor's recipe).
 
+Stopping (cancel and natural end; docs/DESIGN.md "Running inside the behaviour tree"):
+- `cancel(now_s)` (the behaviour tree halted the PickLoop node) stops new picks and snapshots, swaps every armed regrasp
+  branch for a ready branch, and sends the arm to ready: from `predicted_state(clock + splice_lead_s)` if nothing can be
+  in the hand yet (before the close stage), else the place finishes first (an empty jaw at a decision point still goes
+  to ready, never to the bin) and a pending splice of the next pick is replaced by a ready plan;
+- a natural end does the same wind-down: `max_picks` successes, or `empty_detections_to_stop` empty images in a row
+  (the tray is empty); both off by default, so a loop built without them runs exactly as before;
+- `finished` is true once the arm is at rest at ready (or the controller aborted); `outcome` then says how it ended:
+  "succeeded" (a natural end), "cancelled" or "aborted".
+
 Baseline mode (`pipelined=False, branches=False`): go to ready, wait to stop, snapshot, wait for the
 detection, pick, carry regardless, back to ready. It exists so the KPI difference is measurable.
 
@@ -59,6 +69,8 @@ from .grasp_rank import FailedAttempt, GraspCandidate, RankContext, RankWeights,
 MAX_PLAN_REFUSALS = 3
 # refine on a belt: a coarse move heads for where the object will be this far ahead (about one approach).
 TOWARD_LEAD_S = 1.0
+# How a finished loop ended (PickLoop.outcome), by stop reason.
+_OUTCOME = {"cancelled": "cancelled", "max_picks": "succeeded", "tray_empty": "succeeded"}
 # Stage in which a failure was detected, by decision point.
 _FAILED_STAGE = {"bottom": "close", "top": "lift"}
 
@@ -137,6 +149,11 @@ class PickLoopConfig:
     # True = coarse-to-fine: move toward a coarse target, re-splice when the refined grasps arrive (pipelined only).
     refine: bool = False
     downstream_axis: tuple[float, float, float] = (1.0, 0.0, 0.0)  # belt direction, for the rank's FIFO term
+    # Natural ends (None = never): stop after this many successful picks; stop after this many detections in a row that
+    # found nothing (the tray is empty). WHY (Zach, Dec 1 2026): the loop runs as one behaviour-tree action, which must
+    # be able to answer SUCCESS; a stop by either winds down like a cancel and ends "succeeded".
+    max_picks: int | None = None
+    empty_detections_to_stop: int | None = None
 
 
 @dataclass(frozen=True)
@@ -226,9 +243,44 @@ class PickLoop:
         self._arm_idle_s = 0.0
         self._busy_in_motion_s = 0.0
         self._bottlenecks: list[str] = []
+        self._pending_at_s: float | None = None  # when the pending splice switches, on the active clock
+        self._last_state: JointState | None = None
+        self._stop_reason: str | None = None  # cancelled | max_picks | tray_empty, once stopping
+        self._outcome: str | None = None  # set when finished: succeeded | cancelled | aborted
+        self._empty_detections = 0  # detections in a row that found nothing
         self._update_stats(0.0)
 
     # ---------------------------------------------------------------- public
+
+    @property
+    def stopping(self) -> bool:
+        """True from a cancel or a natural end on: no new pick, no new snapshot."""
+        return self._stop_reason is not None
+
+    @property
+    def stop_reason(self) -> str | None:
+        return self._stop_reason
+
+    @property
+    def finished(self) -> bool:
+        """The arm is at rest at ready after a stop (or the controller aborted): nothing more will move."""
+        return self._outcome is not None
+
+    @property
+    def outcome(self) -> str | None:
+        """None while running or winding down; then "succeeded" (max_picks / tray empty), "cancelled" or "aborted"."""
+        return self._outcome
+
+    def cancel(self, now_s: float) -> None:
+        """Stop: no new pick or snapshot; a held object is still placed; the arm ends at rest at ready (`finished`).
+
+        Call it between two ticks, from the thread that ticks the loop (it talks to the controller at once).
+        WHY the place finishes (the Dec 1 2026 brief for running the loop inside the behaviour tree): a cancelled loop must
+        never drop or keep what it holds. From the close stage on the jaw may hold the object, so it goes to its bin;
+        only an arm with nothing in hand turns back at once."""
+        if self._stop_reason is None:
+            self._begin_stop(now_s, "cancelled")
+            self._settle(now_s)
 
     def start(self, now_s: float, state: JointState) -> None:
         """Plan to ready; the first snapshot fires as soon as the arm is clear of the view."""
@@ -243,6 +295,7 @@ class PickLoop:
         controller = self.controller
         dt = max(now_s - self._last_s, 0.0)
         self._last_s = now_s
+        self._last_state = state
         moving = controller.status == "running"
         if not moving:
             self._arm_idle_s += dt
@@ -263,13 +316,145 @@ class PickLoop:
             self._emit(now_s, "detector", "busy" if self._detector_busy else "idle")
 
         self._track_arm_stage(now_s)
-        if self._grasps is not None:
-            self._schedule_next_pick(now_s, state)
-        elif self._coarse is not None:
-            self._schedule_toward(now_s, state)
-        if self._wants_fresh_image():
-            self._snapshot(now_s)
+        if self._stop_reason is None:
+            reason = self._natural_end()
+            if reason is not None:
+                self._begin_stop(now_s, reason)
+        if self._stop_reason is not None:
+            self._wind_down(now_s, state)
+        else:
+            if self._grasps is not None:
+                self._schedule_next_pick(now_s, state)
+            elif self._coarse is not None:
+                self._schedule_toward(now_s, state)
+            if self._wants_fresh_image():
+                self._snapshot(now_s)
         self._update_stats(now_s)
+        self._settle(now_s)
+
+    # ---------------------------------------------------------------- stopping
+
+    def _natural_end(self) -> str | None:
+        config = self.config
+        if config.max_picks is not None and self._counts["successes"] >= config.max_picks:
+            return "max_picks"
+        if config.empty_detections_to_stop is not None and self._empty_detections >= config.empty_detections_to_stop:
+            return "tray_empty"
+        return None
+
+    def _begin_stop(self, now_s: float, reason: str) -> None:
+        self._stop_reason = reason
+        self._grasps = None
+        self._coarse = None
+        self._awaiting_tag = None  # a frame still on its way is dropped, and so is its detection
+        self._detecting_stamp = None
+        self._emit(now_s, "loop", "stop", {"reason": reason, "segment": self._active.name if self._active else ""})
+        self._wind_down(now_s, self._last_state)
+
+    def _wind_down(self, now_s: float, state: JointState | None) -> None:
+        """Every tick while stopping (idempotent): head for ready without new picks, finishing a place in hand."""
+        controller = self.controller
+        active = self._active
+        if active is None or controller.status == "aborted":
+            return
+        pending = self._pending_splice
+        if controller.status in ("done", "idle"):
+            if pending is None and active.kind == "toward":
+                # at rest over the tray (a refine coarse move): load ready from where the arm is
+                start = state if state is not None else controller.predicted_state(float(controller.clock_s))
+                ready = self.planner.plan_ready(start, np.zeros(len(start.position)))
+                self._emit(now_s, "planner", "plan_ready", {"branch": "stop"})
+                self._load(now_s, _Segment(name=f"ready-{next(self._names)}", kind="ready", plan=ready))
+            return
+        if pending is not None and pending.kind == "ready":
+            return  # already on its way to ready
+        clock = float(controller.clock_s)
+        soonest = clock + self.config.splice_lead_s
+        if active.kind == "pick":
+            plan = active.plan
+            if soonest < _stage_start(plan, "close", plan.bottom_s) - 1e-9:
+                # Nothing in the hand yet: turn back now. The splice drops the regrasp branches; disarm them anyway so
+                # no decision point can switch to one before it lands.
+                for child in active.children:
+                    controller.disarm(child.name)
+                if self._splice_ready(soonest, now_s):
+                    self._close_attempt(now_s, "cancelled", None)
+                return
+            self._regrasps_to_ready(now_s, active, clock)
+            if pending is not None:
+                self._splice_ready(self._splice_time(active, soonest), now_s)  # the next pick, replaced
+            return
+        if active.kind == "toward" or pending is not None:
+            self._splice_ready(self._splice_time(active, soonest), now_s)
+        # else a ready plan with nothing pending: it ends at rest at ready on its own
+
+    def _splice_time(self, active: _Segment, soonest: float) -> float:
+        """A ready splice that replaces a pending one: never before it (a place in hand finishes), never past the end."""
+        at_s = max(soonest, self._pending_at_s if self._pending_at_s is not None else soonest)
+        end = _duration(active.plan.trajectory)
+        if at_s >= end - 1e-9 and self._pending_at_s is not None:
+            at_s = self._pending_at_s
+        return at_s
+
+    def _splice_ready(self, at_s: float, now_s: float) -> bool:
+        controller = self.controller
+        ready = self.planner.plan_ready(controller.predicted_state(at_s), controller.predicted_accel(at_s))
+        self._emit(now_s, "planner", "plan_ready", {"branch": "stop"})
+        segment = _Segment(name=f"ready-{next(self._names)}", kind="ready", plan=ready)
+        return self._splice(segment, at_s, now_s, keep_grasps=None)
+
+    def _regrasps_to_ready(self, now_s: float, active: _Segment, clock: float) -> None:
+        """The jaw may hold something: keep the place, but an empty jaw at a decision still ahead goes to ready
+        (never a regrasp, never an empty carry), whatever `branches` says."""
+        children = list(active.children)
+        plan = active.plan
+        wanted = [(point, at_s) for point, at_s in (("bottom", plan.bottom_s), ("top", plan.top_s)) if at_s > clock + 1e-9]
+        changed = False
+        for point, at_s in wanted:
+            current = next((c for c in children if c.name.partition("@")[2] == point), None)
+            if current is not None and current.kind == "ready":
+                continue
+            if current is not None:
+                self.controller.disarm(current.name)
+                children.remove(current)
+            start, accel = _state_on(plan.trajectory, at_s)
+            ready = self.planner.plan_ready(start, accel)
+            self._emit(now_s, "planner", "plan_ready", {"branch": f"ready@{point}"})
+            child = _Segment(name=f"ready@{point}", kind="ready", plan=ready, at_s=at_s)
+            branch = (
+                TrajectoryBranch(child.name, child.at_s, self._empty_hand_condition(), self._message(child))
+                if self._sends_messages else self._branch(child)
+            )
+            try:
+                self.controller.arm_branch(branch)
+            except ValueError as error:  # the decision point passed meanwhile
+                self._emit(now_s, "planner", "arm_refused", {"branch": child.name, "reason": str(error)})
+                continue
+            children.append(child)
+            changed = True
+        if changed:
+            self._active = replace(active, children=tuple(children))
+
+    def _settle(self, now_s: float) -> None:
+        """Latch the outcome once nothing more will move."""
+        if self._outcome is not None:
+            return
+        controller = self.controller
+        if controller.status == "aborted" and self._active is not None:
+            self._outcome = "aborted"
+        elif self._stop_reason is not None and self._active is None:
+            self._outcome = _OUTCOME[self._stop_reason]  # stopped before start(): nothing ever moved
+        elif (
+            self._stop_reason is not None
+            and self._pending_splice is None
+            and controller.status in ("done", "idle")
+            and self._active is not None
+            and self._active.kind != "toward"
+        ):
+            self._outcome = _OUTCOME[self._stop_reason]
+        else:
+            return
+        self._emit(now_s, "loop", "finished", {"outcome": self._outcome, "reason": self._stop_reason})
 
     # ---------------------------------------------------------------- controller events
 
@@ -333,6 +518,8 @@ class PickLoop:
     # ---------------------------------------------------------------- perception
 
     def _snapshot(self, now_s: float) -> None:
+        if self._stop_reason is not None:
+            return  # stopping: no new image (a clear_view trigger on the way to ready fires nothing)
         tag = f"snapshot-{next(self._snapshot_ids)}"
         self._awaiting_tag = tag
         self._detecting_stamp = None
@@ -357,6 +544,7 @@ class PickLoop:
         if self._detecting_stamp is None or abs(stamp - self._detecting_stamp) > 1e-9:
             return
         self._detecting_stamp = None
+        self._empty_detections = 0 if candidates else self._empty_detections + 1
         self._grasps = list(candidates)
         self._grasps_stamp = stamp
         self._coarse = None  # the refined list supersedes the rough one
@@ -382,6 +570,9 @@ class PickLoop:
     def _schedule_next_pick(self, now_s: float, state: JointState) -> None:
         controller = self.controller
         active = self._active
+        limit = self.config.max_picks
+        if limit is not None and self._counts["successes"] + (self._attempt is not None) >= limit:
+            return  # the pick in hand may be the last one; schedule more only if it fails
         if controller.status in ("done", "idle", "aborted"):
             how, at_s = "load", None
             start, accel = state, np.zeros(len(state.position))
@@ -527,6 +718,7 @@ class PickLoop:
             self._emit(now_s, "planner", "splice_refused", {"reason": str(error), "segment": segment.name})
             return False
         self._pending_splice = segment
+        self._pending_at_s = at_s
         self._counts["splices"] += 1
         fields = {"segment": segment.name, "at_s": at_s}
         if segment.kind == "pick":
@@ -741,8 +933,9 @@ class PickLoop:
         self._attempt = None
         row.update(outcome=outcome, t_end=now_s, stage_failed=stage_failed)
         self.picks.append(row)
-        self._counts["successes" if outcome == "success" else "failures"] += 1
-        if outcome != "success":
+        if outcome in ("success", "fail"):  # a cancelled attempt is neither
+            self._counts["successes" if outcome == "success" else "failures"] += 1
+        if outcome == "fail":
             self._failed = (*self._failed, FailedAttempt(xyz=self._xyz_of(row), object_id=row["object_id"], t_s=now_s))
             self._attempts_by_object[row["object_id"]] = self._attempts_by_object.get(row["object_id"], 0) + 1
         self._emit(now_s, "pick", outcome, {k: row[k] for k in ("object_id", "attempt", "stage_failed")})
@@ -820,6 +1013,10 @@ def _stage_at(stages: Sequence[tuple[str, float, float]], clock_s: float) -> str
         if clock_s + 1e-9 >= start:
             current = name
     return current
+
+
+def _stage_start(plan: PickPlan, stage: str, default: float) -> float:
+    return next((start for name, start, _ in plan.stages if name == stage), default)
 
 
 def _stage_end(plan: PickPlan, stage: str, default: float) -> float:
