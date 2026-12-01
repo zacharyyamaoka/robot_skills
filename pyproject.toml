@@ -18,12 +18,16 @@ dependencies = ["robot-msgs"]
 bt = ["robot-bt"]
 
 [dependency-groups]
-dev = ["pytest", "robot-bt"]
+# WHY bam-belt-background (test only): tests/test_capture_background.py drives CaptureBackground against the real world-model
+# builder on a synthetic moving belt; the skill itself imports nothing from it (a duck-typed request client). The path is
+# relative to this repo's real home, bam_ws/src/core/robot_skills (/home/bam/robot_skills is a symlink to it).
+dev = ["pytest", "robot-bt", "bam-belt-background"]
 
 [tool.uv.sources]
 # WHY path sources: local repos, not on PyPI (robot_bt's pyproject does the same)
 robot-msgs = { path = "../robot_msgs", editable = true }
 robot-bt = { path = "../robot_bt", editable = true }
+bam-belt-background = { path = "../mdp/agent/world_model/bam_belt_background", editable = true }
 
 [project.scripts]
 robot-skills = "robot_skills.__main__:main"
