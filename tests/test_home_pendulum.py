@@ -96,7 +96,7 @@ def test_same_inputs_give_a_byte_identical_sequence_under_the_cap():
 
 HARDWARE = {"HardwareInterface", "HardwareBackend", "BackendConfig", "HardwareDeployment"}
 BACKENDS = {"sim2real", "bam_rack_twin", "bam_sim", "mujoco", "moteus", "moteus_servo", "like_keras"}
-HOME_MODULES = ("skill.py", "home/base.py", "home/pendulum.py", "home/result.py")
+HOME_MODULES = ("skills/skill.py", "skills/home/base.py", "skills/home/pendulum.py", "skills/home/result.py")
 
 
 def names_in(source: str) -> tuple[list[str], list[str]]:
