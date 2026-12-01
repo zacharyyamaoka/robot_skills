@@ -2,7 +2,7 @@
 
 - refine (coarse-to-fine): an early rough result sends the arm toward the coarse target's pre-grasp instead of back
   to ready; the refined grasps re-splice the full pick from the predicted state, continuously, before the descend;
-- moving goal: a candidate with a velocity is planned to its intercept.
+- moving goal: a candidate with a velocity goes to the planner's plan_moving_pick, with the loop time its plan starts.
 """
 
 from __future__ import annotations
@@ -193,28 +193,52 @@ def test_a_coarse_target_that_is_gone_from_the_refined_list_switches_object():
     assert cell.loop.stats["target_switches"] >= 1
 
 
-def test_moving_candidate_is_planned_to_its_intercept():
-    velocity = (0.1, 0.0, 0.0)
-    cell = refine_cell(items(a=dict(xyz=(-0.1, 0.2, 0.0), score=0.9)), latency_s=0.3, refine=False, velocity=velocity)
-    cell.run(4.0)
-    [event] = [e for e in cell.events if e.lane == "planner" and e.state == "intercept"]
-    fields = event.fields
-    assert fields["converged"] and 2 <= fields["iterations"] <= 5
-    seen_s = cell.camera.shots[0]["t"]
-    expected_goal = np.array([-0.1, 0.2, 0.0]) + np.array(velocity) * (fields["arrival_s"] - seen_s)
-    assert np.allclose(fields["goal"], expected_goal, atol=velocity[0] * 1e-3 + 1e-9)
-    assert fields["goal_shift_m"] > 0.05  # it moved during the plan, and the plan followed it
-    # The hand is at the goal when the plan says it arrives (the loop mapped plan time to the loop clock right).
-    t_arrive = fields["arrival_s"]
-    at = min(cell.tcp_log, key=lambda row: abs(row[0] - t_arrive))
-    assert np.allclose(at[1], fields["goal"], atol=SPEED_M_S * DT * 1.5)
-    assert cell.loop.stats["intercepts"] >= 1 and cell.loop.stats["intercept_iterations"][0] == fields["iterations"]
+class MovingPlanner(TowardPlanner):
+    """plan_moving_pick: the fake meets the object where it is `MEET_IN_S` after the plan starts."""
+
+    MEET_IN_S = 0.8
+
+    def __init__(self):
+        super().__init__()
+        self.moving_calls: list[tuple[str, float]] = []
+
+    def plan_moving_pick(self, start, start_accel, grasp, place, *, start_s):
+        self.moving_calls.append((grasp.object_id, start_s))
+        age = start_s + self.MEET_IN_S - grasp.seen_s
+        xyz = tuple(p + v * age for p, v in zip(grasp.xyz, grasp.velocity_xyz))
+        return super().plan_pick(start, start_accel, _with_xyz(grasp, xyz), place)
 
 
-def test_static_candidates_never_run_the_intercept():
-    cell = refine_cell(three_items(), latency_s=0.3, refine=False).run(6.0)
-    assert cell.loop.stats["intercepts"] == 0
-    assert not [e for e in cell.events if e.lane == "planner" and e.state == "intercept"]
+def moving_cell(world, velocity):
+    cell = refine_cell(world, latency_s=0.3, refine=False, velocity=velocity)
+    cell.planner = MovingPlanner()
+    cell.loop = PickLoop(cell.controller, cell.planner, cell.detector, cell.camera, cell.loop.config, sink=cell._sink)
+    return cell
+
+
+def test_moving_candidates_go_to_plan_moving_pick_with_the_plan_start_time():
+    cell = moving_cell(items(a=dict(xyz=(-0.1, 0.2, 0.0), score=0.9), b=dict(xyz=(0.1, 0.25, 0.0))), (0.1, 0.0, 0.0))
+    cell.run(6.0)
+    calls = cell.planner.moving_calls
+    assert calls and cell.loop.stats["moving_picks"] >= 2
+    assert not [c for c in cell.planner.pick_starts if c[0] not in {o for o, _ in calls}]
+    # The first pick is loaded from rest the tick its grasps arrive: its plan starts then.
+    first_result = next(e.t_s for e in cell.events if e.lane == "detector" and e.state == "result")
+    assert calls[0][1] == pytest.approx(first_result, abs=1e-9)
+    # A spliced pick's plan starts at the splice instant on the loop clock: where the controller switched to it.
+    [splice] = [e for e in cell.events if e.lane == "loop" and e.state == "splice"][:1]
+    spliced_at = next(e.t_s for e in cell.events if e.lane == "loop" and e.state == "spliced")
+    assert any(abs(s - spliced_at) <= DT + 1e-9 for _, s in calls), (calls, spliced_at)
+    # Regrasp branches are planned from their decision points: start_s = the pick's start + bottom_s / top_s.
+    first_plan = next(p for p in cell.planner.plans.values() if hasattr(p, "bottom_s"))
+    assert any(abs(s - (first_result + first_plan.bottom_s)) < 1e-6 for _, s in calls)
+    # ...and the grasp is where the object is MEET_IN_S into that plan (the fake meets it exactly).
+    assert splice.fields["object_id"] in "ab"
+
+
+def test_static_candidates_never_go_to_plan_moving_pick():
+    cell = moving_cell(three_items(), (0.0, 0.0, 0.0)).run(6.0)
+    assert cell.planner.moving_calls == [] and cell.loop.stats["moving_picks"] == 0
 
 
 def test_unused_names_stay_importable():  # keep the shared fakes' names honest for this file

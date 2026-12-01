@@ -20,8 +20,9 @@ Refine mode (`refine=True`, off by default; the END side of the two-way sync, do
   `toward` motion to the pre-grasp above the coarse target; when the refined grasps arrive it re-splices
   the full pick from `predicted_state(clock + splice_lead_s)` - before the descend, never over a decision
   point - and logs a `resplice` event with the end-point shift;
-- moving goal: a candidate with a velocity is planned to its intercept (intercept.solve_intercept: the
-  arrival time sets the goal, the goal sets the arrival time; whatever `refine` says).
+- moving goal (whatever `refine` says): a candidate with a velocity goes to the planner's `plan_moving_pick`
+  with the loop time the plan starts at; the planner meets the object where it will be (pick_loop_agent does
+  it with robot_trajectories' MovingTarget + moving_pick_and_place, the B1 conveyor's recipe).
 
 Baseline mode (`pipelined=False, branches=False`): go to ready, wait to stop, snapshot, wait for the
 detection, pick, carry regardless, back to ready. It exists so the KPI difference is measurable.
@@ -53,10 +54,11 @@ from robot_msgs.trajectory import (
 )
 
 from .grasp_rank import FailedAttempt, GraspCandidate, RankContext, RankWeights, rank
-from .intercept import constant_velocity, solve_intercept
 
 # A refused plan moves on to the next candidate; after this many the arm goes to ready for a fresh image.
 MAX_PLAN_REFUSALS = 3
+# refine on a belt: a coarse move heads for where the object will be this far ahead (about one approach).
+TOWARD_LEAD_S = 1.0
 # Stage in which a failure was detected, by decision point.
 _FAILED_STAGE = {"bottom": "close", "top": "lift"}
 
@@ -101,6 +103,9 @@ class PickPlanner(Protocol):
     def reachable(self, grasp: GraspCandidate) -> bool: ...
     # Optional, used only with PickLoopConfig.refine: start -> the grasp's pre-grasp (open jaw), ending at rest
     # there; None when it cannot. def plan_toward(self, start, start_accel, grasp) -> ReadyPlan | None
+    # Optional, for candidates with a nonzero velocity_xyz (a belt): the pick on the moving object, the plan's t=0
+    # being `start_s` on the loop clock; None when it cannot be caught.
+    # def plan_moving_pick(self, start, start_accel, grasp, place, *, start_s: float) -> PickPlan | None
 
 
 class Detector(Protocol):  # async: results appear later on the loop's clock
@@ -131,8 +136,7 @@ class PickLoopConfig:
     branches: bool = True  # False = baseline: no regrasp; empty hand carried to the bin
     # True = coarse-to-fine: move toward a coarse target, re-splice when the refined grasps arrive (pipelined only).
     refine: bool = False
-    intercept_tolerance_s: float = 1e-3  # moving-goal fixed point: stop when the arrival time moves less than this
-    intercept_max_iterations: int = 5
+    downstream_axis: tuple[float, float, float] = (1.0, 0.0, 0.0)  # belt direction, for the rank's FIFO term
 
 
 @dataclass(frozen=True)
@@ -213,13 +217,12 @@ class PickLoop:
         self._counts = dict.fromkeys(
             (
                 "attempts", "successes", "failures", "empty_carries", "regrasps", "snapshots", "loads", "splices",
-                "towards", "resplices", "intercepts",
+                "towards", "resplices", "moving_picks",
             ),
             0,
         )
         self._endpoint_shifts: list[float] = []  # per resplice: coarse target -> refined grasp (m)
         self._target_switches = 0  # resplices whose refined pick is a different object than the coarse target
-        self._intercept_iterations: list[int] = []
         self._arm_idle_s = 0.0
         self._busy_in_motion_s = 0.0
         self._bottlenecks: list[str] = []
@@ -486,8 +489,8 @@ class PickLoop:
         for row in rank(coarse, context, self.config.weights):
             if row.rejected is not None:
                 continue
-            target = self._at_intercept_guess(row.candidate, now_s)
-            ready = plan_toward(start, accel, target)
+            target = row.candidate
+            ready = plan_toward(start, accel, self._ahead(target, now_s))
             if ready is None:
                 refusals += 1
                 if refusals >= MAX_PLAN_REFUSALS:
@@ -500,7 +503,7 @@ class PickLoop:
                 return
             self._counts["towards"] += 1
             self._emit(now_s, "loop", "toward", {"segment": segment.name, "at_s": at_s, "how": how,
-                                                 "object_id": target.object_id, "target_xyz": _grasp_xyz(target)})
+                                                 "object_id": target.object_id, "target_xyz": _grasp_xyz_at(target, now_s)})
             return
         self._emit(now_s, "loop", "no_toward", {"candidates": len(coarse)})
 
@@ -534,7 +537,8 @@ class PickLoop:
     def _log_resplice(self, now_s: float, toward: _Segment, segment: _Segment, how: str, at_s) -> None:
         target = toward.target
         grasp = segment.plan.grasp
-        shift = math.dist(_grasp_xyz(target), _grasp_xyz(grasp)) if target is not None else math.nan
+        # Both where they are now (a belt moves them; a static pair is unchanged).
+        shift = math.dist(_grasp_xyz_at(target, now_s), _grasp_xyz_at(grasp, now_s)) if target is not None else math.nan
         switched = target is not None and target.object_id != grasp.object_id
         self._counts["resplices"] += 1
         self._endpoint_shifts.append(shift)
@@ -554,18 +558,20 @@ class PickLoop:
             failed=tuple(failed),
             attempts_by_object=dict(attempts_by_object),
             reachable=self.planner.reachable,
+            downstream_axis=tuple(self.config.downstream_axis),
         )
 
-    def _at_intercept_guess(self, candidate: GraspCandidate, now_s: float) -> GraspCandidate:
-        """A moving coarse target, moved to where it is now (the refined pick solves the real intercept)."""
+    def _ahead(self, candidate: GraspCandidate, now_s: float) -> GraspCandidate:
+        """A moving coarse target, moved to where it will be TOWARD_LEAD_S from now (the refined pick meets it for real)."""
         if not _moving(candidate):
             return candidate
-        return _moved_to(candidate, constant_velocity(candidate.xyz, candidate.velocity_xyz, candidate.seen_s)(now_s))
+        age = now_s + TOWARD_LEAD_S - candidate.seen_s
+        return _moved_to(candidate, tuple(p + v * age for p, v in zip(candidate.xyz, candidate.velocity_xyz)))
 
     def _choose(self, candidates, start, accel, now_s, failed, attempts_by_object, exclude, start_s=None):
         """Best plannable candidate: rerank, skip filtered rows, try up to MAX_PLAN_REFUSALS plans.
 
-        `start_s` (loop clock) is when the plan starts; a moving candidate is planned to its intercept from then."""
+        `start_s` (loop clock) is when the plan starts; a moving candidate goes to planner.plan_moving_pick from then."""
         pool = [c for c in candidates if not any(c is used for used in exclude)]
         context = self._rank_context(now_s, start, failed, attempts_by_object)
         start_s = now_s if start_s is None else start_s
@@ -575,47 +581,22 @@ class PickLoop:
                 self._emit(now_s, "planner", "filtered", {"object_id": row.candidate.object_id, "reason": row.rejected})
                 continue
             place = self._place_for(row.candidate.class_id)
-            if _moving(row.candidate):
-                plan = self._plan_intercept(start, accel, row.candidate, place, start_s, now_s)
+            plan_moving = getattr(self.planner, "plan_moving_pick", None)
+            if _moving(row.candidate) and plan_moving is not None:
+                plan = plan_moving(start, accel, row.candidate, place, start_s=start_s)
+                if plan is not None:
+                    self._counts["moving_picks"] += 1
             else:
                 plan = self.planner.plan_pick(start, accel, row.candidate, place)
             if plan is not None:
                 self._emit(now_s, "planner", "plan_pick", {"object_id": row.candidate.object_id, "total": row.total})
-                # The list's own candidate (exclusion is by identity); a moving one's plan aims at its intercept.
+                # The list's own candidate (exclusion is by identity); a moving one's plan meets it where it will be.
                 return plan, row.candidate
             refusals += 1
             self._emit(now_s, "planner", "refused", {"object_id": row.candidate.object_id, "refusals": refusals})
             if refusals >= MAX_PLAN_REFUSALS:
                 break
         return None
-
-    def _plan_intercept(self, start, accel, candidate, place, start_s, now_s):
-        """Plan a moving candidate to where it will be when the hand gets there (intercept.solve_intercept).
-
-        WHY the descend's end is the arrival: that is when the jaw is around the object; it closes there."""
-
-        def plan_to(goal):
-            plan = self.planner.plan_pick(start, accel, _moved_to(candidate, goal), place)
-            if plan is None:
-                return None
-            return plan, _stage_end(plan, "descend", plan.bottom_s)
-
-        result = solve_intercept(
-            plan_to,
-            constant_velocity(candidate.xyz, candidate.velocity_xyz, candidate.seen_s),
-            start_s,
-            tolerance_s=self.config.intercept_tolerance_s,
-            max_iterations=self.config.intercept_max_iterations,
-        )
-        if result is None:
-            return None
-        self._counts["intercepts"] += 1
-        self._intercept_iterations.append(result.iterations)
-        self._emit(now_s, "planner", "intercept", {
-            "object_id": candidate.object_id, "iterations": result.iterations, "converged": result.converged,
-            "arrival_s": result.arrival_s, "goal_shift_m": result.goal_shift_m, "goal": result.goal,
-        })
-        return result.plan
 
     def _branches_for(self, plan, candidate, attempt, candidates, failed, attempts_by_object, used, now_s,
                       start_s=None):
@@ -803,7 +784,7 @@ class PickLoop:
             "regrasp_times_s": list(self._regrasp_times),
             "endpoint_shift_m": list(self._endpoint_shifts),
             "target_switches": self._target_switches,
-            "intercept_iterations": list(self._intercept_iterations),
+
             "arm_idle_s": self._arm_idle_s,
             "arm_idle_s_per_pick": self._arm_idle_s / picks_done,
             "detector_busy_during_motion_s": self._busy_in_motion_s,
@@ -852,6 +833,12 @@ def _moving(candidate: GraspCandidate) -> bool:
 def _grasp_xyz(candidate: GraspCandidate) -> tuple[float, float, float]:
     xyz = candidate.grasp.pose.to_matrix()[:3, 3]
     return (float(xyz[0]), float(xyz[1]), float(xyz[2]))
+
+
+def _grasp_xyz_at(candidate: GraspCandidate, t_s: float) -> tuple[float, float, float]:
+    """The grasp point where the object is at loop time `t_s` (it moves at velocity_xyz since seen_s)."""
+    age = t_s - candidate.seen_s
+    return tuple(p + v * age for p, v in zip(_grasp_xyz(candidate), candidate.velocity_xyz))  # type: ignore[return-value]
 
 
 def _moved_to(candidate: GraspCandidate, xyz) -> GraspCandidate:

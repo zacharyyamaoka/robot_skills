@@ -5,7 +5,6 @@ planner, detector and camera. Imports robot_msgs only. Contract: pick_loop_agent
 """
 
 from .grasp_rank import FailedAttempt, GraspCandidate, RankContext, RankedGrasp, RankWeights, rank
-from .intercept import Intercept, constant_velocity, solve_intercept
 from .loop import (
     BranchingController,
     Detector,
@@ -23,7 +22,6 @@ __all__ = [
     "Detector",
     "FailedAttempt",
     "GraspCandidate",
-    "Intercept",
     "LoopEvent",
     "PickLoop",
     "PickLoopConfig",
@@ -34,7 +32,5 @@ __all__ = [
     "RankedGrasp",
     "ReadyPlan",
     "SnapshotCamera",
-    "constant_velocity",
     "rank",
-    "solve_intercept",
 ]
