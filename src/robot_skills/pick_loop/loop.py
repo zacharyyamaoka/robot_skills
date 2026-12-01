@@ -34,6 +34,12 @@ Stopping (cancel and natural end; docs/DESIGN.md "Running inside the behaviour t
 - `finished` is true once the arm is at rest at ready (or the controller aborted); `outcome` then says how it ended:
   "succeeded" (a natural end), "cancelled" or "aborted".
 
+Drop at the lift (`place="drop_at_lift"`; the SPPM goal's pick -> lift -> open-at-top -> READY): every pick goes to the
+planner's `DROP_AT_LIFT` place slot (the planner opens the jaw at the top of the lift, no carry, then heads for ready out of
+view); the held check at the top decision point IS the pick (`branch_declined` there = success, `held_at_lift_top`),
+a regrasp or ready branch there is the miss; the release trigger only logs the open. Regrasp branches and pipelining are
+unchanged: the next pick splices at the end of the open dwell, else the arm returns to ready, whose clear_view takes the image.
+
 Baseline mode (`pipelined=False, branches=False`): go to ready, wait to stop, snapshot, wait for the
 detection, pick, carry regardless, back to ready. It exists so the KPI difference is measurable.
 
@@ -71,6 +77,9 @@ MAX_PLAN_REFUSALS = 3
 TOWARD_LEAD_S = 1.0
 # How a finished loop ended (PickLoop.outcome), by stop reason.
 _OUTCOME = {"cancelled": "cancelled", "max_picks": "succeeded", "tray_empty": "succeeded"}
+# The place slot of the drop-at-lift mode (PickLoopConfig.place): the planner opens the jaw at the top of the lift.
+DROP_AT_LIFT = "drop_at_lift"
+PLACE_MODES = ("bin", DROP_AT_LIFT)
 # Stage in which a failure was detected, by decision point.
 _FAILED_STAGE = {"bottom": "close", "top": "lift"}
 
@@ -154,6 +163,14 @@ class PickLoopConfig:
     # be able to answer SUCCESS; a stop by either winds down like a cancel and ends "succeeded".
     max_picks: int | None = None
     empty_detections_to_stop: int | None = None
+    # "bin" = carry to the class's place slot; "drop_at_lift" = open at the top of the lift, the held check there being
+    # the pick. WHY (Zach / the SPPM goal, Dec 1 2026: "pick -> lift -> drop -> READY", counted as pick-and-lift
+    # successes; SPPM e4 records it as pick_putback, putback=drop_at_lift): the loop's regrasps and pipelining stay.
+    place: str = "bin"
+
+    def __post_init__(self) -> None:
+        if self.place not in PLACE_MODES:
+            raise ValueError(f"PickLoopConfig.place {self.place!r} is not one of {PLACE_MODES}")
 
 
 @dataclass(frozen=True)
@@ -471,6 +488,10 @@ class PickLoop:
             self._on_branch_taken(name, event_s)
         elif kind == "branch_declined":
             self._emit(event_s, "gripper", "held", {"decision": name, "width": signals.get(self.config.empty_signal)})
+            if self._drops_at_lift and name.partition("@")[2] == "top" and self._attempt is not None:
+                # The held check at the top of the lift is the pick (drop-at-lift mode); the open that follows drops it.
+                self._close_attempt(event_s, "success", None, held_at_lift_top=True)
+                self._failed = ()  # the next image is a new scene: a new perception cycle
         elif kind == "trigger" and name == "clear_view":
             self._view_clear = True
             self._emit(event_s, "loop", "view_clear", {"segment": getattr(event, "segment", "")})
@@ -493,7 +514,8 @@ class PickLoop:
             return
         point = name.partition("@")[2]
         self._emit(event_s, "gripper", "empty", {"decision": point})
-        self._close_attempt(event_s, "fail", _FAILED_STAGE.get(point, point))
+        extra = {"held_at_lift_top": False} if self._drops_at_lift and point == "top" else {}
+        self._close_attempt(event_s, "fail", _FAILED_STAGE.get(point, point), **extra)
         if child.kind == "pick":
             self._counts["regrasps"] += 1
             self._regrasp_started_s = event_s
@@ -508,6 +530,13 @@ class PickLoop:
     def _score_release(self, event_s: float, signals: Mapping[str, float]) -> None:
         held = not self._hand_is_empty(signals)
         self._emit(event_s, "gripper", "open", {"held_at_release": held})
+        if self._drops_at_lift:
+            # Scored at the top decision when there is one; without one (branches off) the open at the top is the check.
+            if self._attempt is not None:
+                self._close_attempt(event_s, "success" if held else "fail", None if held else "lift", held_at_lift_top=held)
+                if held:
+                    self._failed = ()
+            return
         if held:
             self._close_attempt(event_s, "success", None)
             self._failed = ()  # the next image is a new scene: a new perception cycle
@@ -828,7 +857,13 @@ class PickLoop:
             children.append(child)
         return tuple(children)
 
+    @property
+    def _drops_at_lift(self) -> bool:
+        return self.config.place == DROP_AT_LIFT
+
     def _place_for(self, class_id: str) -> str:
+        if self._drops_at_lift:
+            return DROP_AT_LIFT
         places = self.config.place_for_class
         return places.get(class_id, places.get("", ""))
 
@@ -926,12 +961,16 @@ class PickLoop:
         }
         self._emit(now_s, "pick", "attempt", {"object_id": grasp.object_id, "attempt": segment.attempt})
 
-    def _close_attempt(self, now_s: float, outcome: str, stage_failed: str | None) -> None:
+    def _close_attempt(self, now_s: float, outcome: str, stage_failed: str | None, **extra: Any) -> None:
         row = self._attempt
         if row is None:
             return
         self._attempt = None
         row.update(outcome=outcome, t_end=now_s, stage_failed=stage_failed)
+        if self._drops_at_lift:
+            # WHY these two keys: SPPM ruler v2 counts a pick_putback cycle whose put-back is drop_at_lift by its
+            # held-at-the-lift-top check (bam_robot_activity real_picks, the e4 reader); a sim run writes the same.
+            row.update(putback=DROP_AT_LIFT, held_at_lift_top=extra.get("held_at_lift_top"))
         self.picks.append(row)
         if outcome in ("success", "fail"):  # a cancelled attempt is neither
             self._counts["successes" if outcome == "success" else "failures"] += 1
@@ -1048,6 +1087,8 @@ def _moved_to(candidate: GraspCandidate, xyz) -> GraspCandidate:
 
 
 __all__ = [
+    "DROP_AT_LIFT",
+    "PLACE_MODES",
     "BranchingController",
     "Detector",
     "LoopEvent",

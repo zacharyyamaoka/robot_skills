@@ -7,6 +7,8 @@ Imports robot_msgs only. Contract: pick_loop_agent specs/contract.md §C3.
 
 from .grasp_rank import FailedAttempt, GraspCandidate, RankContext, RankedGrasp, RankWeights, rank
 from .loop import (
+    DROP_AT_LIFT,
+    PLACE_MODES,
     BranchingController,
     Detector,
     LoopEvent,
@@ -20,6 +22,8 @@ from .loop import (
 from .skill import ControlLoop, PickLoopSkill
 
 __all__ = [
+    "DROP_AT_LIFT",
+    "PLACE_MODES",
     "BranchingController",
     "ControlLoop",
     "Detector",
