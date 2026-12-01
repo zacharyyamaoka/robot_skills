@@ -37,7 +37,7 @@ twin = pytest.mark.skipif(
 
 def acceptance_plan():
     """Build a nominal plan for independently comparing its bytes."""
-    from robot_skills.system_id.delay_probe import delay_probe_sequence
+    from robot_skills.skills.system_id.delay_probe import delay_probe_sequence
 
     description, config = copy_for("rack")
     return delay_probe_sequence(description, config), description
@@ -45,7 +45,7 @@ def acceptance_plan():
 
 def test_probe_is_a_pure_repeatable_joint_plan():
     from robot_msgs.control import JointCommandSequence
-    from robot_skills.system_id import delay_probe
+    from robot_skills.skills.system_id import delay_probe
 
     text = Path(delay_probe.__file__).read_text()
     assert names_in(text) == ([], [])
@@ -105,7 +105,7 @@ def _first_actuation(record):
 @twin
 def test_identifies_hidden_delay_and_resolves_one_period_mutation(tmp_path):
     from robot_models.results import LatencyModel
-    from robot_skills.system_id.delay_probe import identify_delay
+    from robot_skills.skills.system_id.delay_probe import identify_delay
 
     plan, description = acceptance_plan()
     fast = _play(plan, FAST_DELAY_S, tmp_path)

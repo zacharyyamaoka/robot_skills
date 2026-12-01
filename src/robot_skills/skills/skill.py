@@ -72,8 +72,16 @@ class Skill(ABC, Generic[T]):
         """The implementation of this type that fits this robot copy, configured from it (LookupError naming the ones tried)."""
         # WHY discover at selection time: a lane can add a fitting skill without editing package exports.
         package = importlib.import_module("robot_skills")
-        for module in pkgutil.walk_packages(package.__path__, prefix="robot_skills."):
-            importlib.import_module(module.name)
+        # WHY skip tasks/ and missions/ (never even their __init__): an implementation is a skill, and tasks import
+        # robot_bt (tests/test_layers.py), which a skill-only install does not have.
+        upper = ("robot_skills.tasks", "robot_skills.missions")
+        for top in pkgutil.iter_modules(package.__path__, prefix="robot_skills."):
+            if top.name in upper:
+                continue
+            module = importlib.import_module(top.name)
+            if top.ispkg:
+                for sub in pkgutil.walk_packages(module.__path__, prefix=f"{top.name}."):
+                    importlib.import_module(sub.name)
         tried = cls.implementations()
         for implementation in tried:
             if implementation.fits(description, config, parameters):

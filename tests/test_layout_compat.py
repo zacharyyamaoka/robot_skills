@@ -240,10 +240,12 @@ def test_alias_table_is_the_package_table():
 def test_every_old_path_is_the_same_module_object_as_its_new_path():
     for old, new in OLD_PATHS.items():
         old_module = importlib.import_module(f"robot_skills.{old}")
-        new_module = importlib.import_module(f"robot_skills.{new}")
+        new_module = importlib.import_module(f"robot_skills.skills.{new}")
         assert old_module is new_module, old
-        assert old_module.__name__ == f"robot_skills.{new}"
-        assert old_module.__spec__.name == f"robot_skills.{new}"
+        # the 2026-11-29 path (robot_skills.home.pendulum) is the same module too, since the skills/ move (2026-12-01)
+        assert importlib.import_module(f"robot_skills.{new}") is new_module, new
+        assert old_module.__name__ == f"robot_skills.skills.{new}"
+        assert old_module.__spec__.name == f"robot_skills.skills.{new}"
 
 
 def test_old_from_imports_and_package_modules_still_resolve():
@@ -255,6 +257,7 @@ def test_old_from_imports_and_package_modules_still_resolve():
     from robot_skills.trajectory_staging import MotionContext, run_staged_trajectory  # noqa: F401, PLC0415
 
     assert hand_eye is importlib.import_module("robot_skills.calibrate.hand_eye")
+    assert hand_eye is importlib.import_module("robot_skills.skills.calibrate.hand_eye")
     assert home_pendulum.HomePendulumBottom is robot_skills.HomePendulumBottom
     assert inputs is importlib.import_module("robot_skills.pick_place.inputs")
     assert OldHome is Home and OldRecover is Recover and homing_result is robot_skills.homing_result
@@ -282,7 +285,8 @@ def test_implementation_order_is_unchanged():
 
 def test_old_paths_import_in_a_fresh_interpreter_without_the_package_first():
     code = ("import importlib, sys; import robot_skills.home_pendulum as a, robot_skills.inputs.sighting as b; "
-            "assert a is sys.modules['robot_skills.home.pendulum'] and b is sys.modules['robot_skills.pick_place.inputs.sighting']; "
+            "assert a is sys.modules['robot_skills.skills.home.pendulum'] is sys.modules['robot_skills.home.pendulum']; "
+            "assert b is sys.modules['robot_skills.skills.pick_place.inputs.sighting'] is sys.modules['robot_skills.pick_place.inputs.sighting']; "
             "bad = sorted(m for m in sys.modules if m.split('.')[0] in ('robot_msgs', 'numpy', 'sim2real')); assert not bad, bad")
     done = subprocess.run([sys.executable, "-c", code], env={"PYTHONPATH": str(SRC)}, capture_output=True, text=True)
     assert done.returncode == 0, done.stderr

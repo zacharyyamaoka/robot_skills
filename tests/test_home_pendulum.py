@@ -35,7 +35,7 @@ from robot_msgs.control.zero_crossing import sweep_zero  # noqa: E402
 from robot_msgs.robot import RobotConfig  # noqa: E402
 
 from robot_skills import Home, HomePendulumBottom, homing_result  # noqa: E402
-from robot_skills.home.pendulum import SWEEP_DOWN, SWEEP_UP  # noqa: E402
+from robot_skills.skills.home.pendulum import SWEEP_DOWN, SWEEP_UP  # noqa: E402
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "robot_skills"
 DEG = math.pi / 180.0

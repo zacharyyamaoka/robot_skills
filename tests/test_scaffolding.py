@@ -14,9 +14,9 @@ import pytest
 from purity import names_in
 from twins import copy_for, open_devices, open_twin
 
-from robot_skills.home import homing_result
-from robot_skills.home.result import HomingResult
-from robot_skills.recover import Recover
+from robot_skills.skills.home import homing_result
+from robot_skills.skills.home.result import HomingResult
+from robot_skills.skills.recover import Recover
 
 
 def test_recover_discovers_a_lane_without_package_exports(tmp_path, monkeypatch):
@@ -25,7 +25,7 @@ def test_recover_discovers_a_lane_without_package_exports(tmp_path, monkeypatch)
 
     module_name = "robot_skills.test_recover_discovery"
     (tmp_path / "test_recover_discovery.py").write_text(
-        "from robot_skills.recover import Recover\n"
+        "from robot_skills.skills.recover import Recover\n"
         "class TestRecovery(Recover):\n"
         "    @classmethod\n"
         "    def fits(cls, description, config, parameters=None):\n"

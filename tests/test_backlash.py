@@ -30,7 +30,7 @@ TWIN = pytest.mark.skipif(
 
 def acceptance_plan():
     """The dispatcher calls this twice in separate processes to compare plan bytes."""
-    from robot_skills.system_id.backlash import backlash_sequence
+    from robot_skills.skills.system_id.backlash import backlash_sequence
 
     description, config = copy_for("rack")
     joint, = config.joints.names
@@ -40,7 +40,7 @@ def acceptance_plan():
 def test_backlash_plan_is_pure_and_repeatable():
     from robot_msgs.control import JointCommandSequence
     from robot_msgs.control.primitives import Command
-    from robot_skills.system_id import backlash
+    from robot_skills.skills.system_id import backlash
 
     first, _ = acceptance_plan()
     second, _ = acceptance_plan()
@@ -86,7 +86,7 @@ def _record(sequence, world, scene_dir):
 @pytest.mark.parametrize(("gap_deg", "bottom_deg"), [(0.19, 0.03), (0.36, -0.02)], ids=["small-gap", "large-gap"])
 def test_two_flanks_recover_hidden_dead_band(tmp_path, gap_deg, bottom_deg):
     from robot_models.results import BacklashModel
-    from robot_skills.system_id.backlash import identify_backlash
+    from robot_skills.skills.system_id.backlash import identify_backlash
 
     gap_rad = math.radians(gap_deg)
     plan, description = acceptance_plan()
@@ -105,7 +105,7 @@ def test_one_direction_sweep_reads_zero_gap(tmp_path):
     from robot_models.results import BacklashModel
     from robot_msgs.control import JointCommand, JointCommandSequence
     from robot_msgs.control.primitives import Command, Condition, Elapsed
-    from robot_skills.system_id.backlash import identify_backlash
+    from robot_skills.skills.system_id.backlash import identify_backlash
 
     description, config = copy_for("rack")
     joint, = config.joints.names

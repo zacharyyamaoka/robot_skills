@@ -132,14 +132,14 @@ def _description_and_config():
 
 def acceptance_plan():
     """Build one public plan for both private wire signs."""
-    from robot_skills.home.sign_check import sign_check_sequence
+    from robot_skills.skills.home.sign_check import sign_check_sequence
 
     rd, config = _description_and_config()
     return sign_check_sequence(rd, config, JOINT, CAMERA), rd
 
 
 def test_plan_is_pure_and_has_exactly_two_settled_captures():
-    import robot_skills.home.sign_check as sign_check
+    import robot_skills.skills.home.sign_check as sign_check
 
     plan, rd = acceptance_plan()
     assert names_in(Path(sign_check.__file__).read_text()) == ([], [])
@@ -259,7 +259,7 @@ def _measured_worlds():
 
 @pytest.mark.parametrize("sign", (1, -1))
 def test_both_hidden_wire_signs_need_agreeing_torque_and_camera(sign):
-    from robot_skills.home.sign_check import identify_sign
+    from robot_skills.skills.home.sign_check import identify_sign
 
     rd, worlds = _measured_worlds()
     recording = worlds[sign]
@@ -275,7 +275,7 @@ def test_both_hidden_wire_signs_need_agreeing_torque_and_camera(sign):
 
 
 def test_opposite_physical_camera_frame_is_refused_when_torque_still_agrees_with_truth():
-    from robot_skills.home.sign_check import identify_sign
+    from robot_skills.skills.home.sign_check import identify_sign
 
     rd, worlds = _measured_worlds()
     original, opposite = worlds[1], worlds[-1]
@@ -294,7 +294,7 @@ def test_opposite_physical_camera_frame_is_refused_when_torque_still_agrees_with
 
 
 def test_wrong_torque_sign_is_refused_even_when_camera_still_agrees_with_truth():
-    from robot_skills.home.sign_check import identify_sign
+    from robot_skills.skills.home.sign_check import identify_sign
 
     def reversed_effort(state):
         effort = state.effort.copy()

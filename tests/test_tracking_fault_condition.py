@@ -39,7 +39,7 @@ FIXTURE_DWELL_S = 0.010
 
 
 def _guard(description, config, joints):
-    from robot_skills.conditions.tracking_fault import tracking_fault
+    from robot_skills.skills.conditions.tracking_fault import tracking_fault
 
     return tracking_fault(description, config, joints, parameters={
         "path_tolerance_rad": FIXTURE_TOLERANCE_RAD,
@@ -61,7 +61,7 @@ def acceptance_plan():
 
 def test_stock_tracking_guard_is_pure_configurable_and_repeatable():
     from robot_msgs.control.primitives import FailWhen, TrackingError
-    from robot_skills.conditions import tracking_fault as module
+    from robot_skills.skills.conditions import tracking_fault as module
 
     source = Path(module.__file__).read_text()
     assert names_in(source) == ([], [])

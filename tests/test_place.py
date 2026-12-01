@@ -100,7 +100,7 @@ def _claw_case():
 
 def acceptance_plan():
     """Return both nominal plans for the dispatcher's separate-process check."""
-    from robot_skills.pick_place.claw.place import place_sequence
+    from robot_skills.skills.pick_place.claw.place import place_sequence
 
     arm, arm_config, _, target, _ = _arm_case()
     claw, claw_config, opening = _claw_case()
@@ -114,7 +114,7 @@ def test_place_plans_are_pure_and_byte_identical():
     import json
 
     from robot_msgs.control import JointCommandSequence
-    from robot_skills.pick_place.claw import place
+    from robot_skills.skills.pick_place.claw import place
 
     source = Path(place.__file__).read_text()
     assert names_in(source) == ([], [])
@@ -131,7 +131,7 @@ def test_place_plans_are_pure_and_byte_identical():
 
 
 def test_chooser_is_pure_and_refused_target_does_not_fall_through():
-    from robot_skills.pick_place.claw.place import choose_spot, place_sequence
+    from robot_skills.skills.pick_place.claw.place import choose_spot, place_sequence
 
     description, config, _, acceptable, outside = _arm_case()
     grasp = _grasp()
@@ -188,7 +188,7 @@ def _score_release_motion(run, world):
 @pytest.mark.parametrize("hidden_item_width", [None, 0.026, 0.030], ids=["gone", "retained-26mm", "retained-30mm"])
 def test_release_identifies_physical_retention_from_sensors(hidden_item_width):
     from robot_models.results import ReleaseResult
-    from robot_skills.pick_place.claw.place import identify_release, place_sequence
+    from robot_skills.skills.pick_place.claw.place import identify_release, place_sequence
 
     description, config, opening = _claw_case()
     plan = place_sequence(description, config, _grasp(), opening)
@@ -227,7 +227,7 @@ def test_opening_only_cannot_detect_the_retained_item_mutation():
 def test_fivebar_reaches_place_on_truth_inside_proven_j1_band(hidden_payload_kg):
     from robot_controllers.bench.fivebar import tool_position
     from robot_msgs.control import run_sequence
-    from robot_skills.pick_place.claw.place import place_sequence
+    from robot_skills.skills.pick_place.claw.place import place_sequence
     from sim2real.hardware import FivebarWorld
     from sim2real.hardware.fivebar_twin import BAM_JOINT_ROLES
 

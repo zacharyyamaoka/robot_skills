@@ -67,7 +67,7 @@ def _copy():
 
 def acceptance_plan():
     """The fixed nominal input for the dispatcher's separate-process check."""
-    from robot_skills.system_id.self_weigh import weigh_sequence
+    from robot_skills.skills.system_id.self_weigh import weigh_sequence
 
     description, config = _copy()
     return weigh_sequence(description, config), description
@@ -75,7 +75,7 @@ def acceptance_plan():
 
 def test_weigh_plan_is_pure_and_byte_identical():
     from robot_msgs.control import JointCommandSequence
-    from robot_skills.system_id import self_weigh
+    from robot_skills.skills.system_id import self_weigh
 
     source = Path(self_weigh.__file__).read_text()
     assert names_in(source) == ([], [])
@@ -162,7 +162,7 @@ def _single_pair_mass(description, empty_down, held_up, config):
 @pytest.mark.parametrize("hidden_mass_kg", [0.37, 0.83], ids=["lighter", "heavier"])
 def test_four_legs_recover_hidden_payload_and_two_do_not(hidden_mass_kg):
     from robot_models.results import PayloadMass
-    from robot_skills.system_id.self_weigh import identify_payload, weigh_sequence
+    from robot_skills.skills.system_id.self_weigh import identify_payload, weigh_sequence
 
     description, config = _copy()
     sequence = weigh_sequence(description, config)

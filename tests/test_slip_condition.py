@@ -31,7 +31,7 @@ twin = pytest.mark.skipif(importlib.util.find_spec("mujoco") is None, reason="th
 
 
 def _guard(description, config, joint):
-    from robot_skills.conditions.slip import slip_watch
+    from robot_skills.skills.conditions.slip import slip_watch
 
     return slip_watch(description, config, joint=joint, parameters={"slip_threshold_rad": THRESHOLD_RAD})
 
@@ -56,7 +56,7 @@ def acceptance_plan():
 
 def test_slip_watch_is_a_pure_named_stock_drift_guard():
     from robot_msgs.control.primitives import Drift, FailWhen
-    from robot_skills.conditions import slip
+    from robot_skills.skills.conditions import slip
 
     description, config = copy_for("claw")
     joint, = config.joints.names

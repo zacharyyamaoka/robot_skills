@@ -35,7 +35,7 @@ from twins import copy_for, open_twin
 
 from robot_msgs.control import JointCommandController, JointCommandSequence, helpers, run_sequence
 from robot_models.homing.types import StopMap
-from robot_skills.home import Home, homing_result
+from robot_skills.skills.home import Home, homing_result
 
 
 FRAME_GATE_DEG = 0.1
@@ -45,7 +45,7 @@ J2 = "revolute_6"
 
 
 def _skill_type():
-    from robot_skills.home.hardstops.joints import HomeHardstops
+    from robot_skills.skills.home.hardstops.joints import HomeHardstops
 
     return HomeHardstops
 

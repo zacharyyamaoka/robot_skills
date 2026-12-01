@@ -38,7 +38,7 @@ OBSERVE_S = 1.0
 
 
 def _policy_and_guards(description, config):
-    from robot_skills.conditions import arm_safety
+    from robot_skills.skills.conditions import arm_safety
 
     return arm_safety.fault_policy(description, config), arm_safety.admission_guards(description, config)
 
@@ -65,7 +65,7 @@ def acceptance_plan():
 
 
 def test_arm_policy_is_pure_and_declares_holds_on_loaded_axes():
-    from robot_skills.conditions import arm_safety
+    from robot_skills.skills.conditions import arm_safety
 
     description, config = copy_for("fivebar")
     policy, guards = _policy_and_guards(description, config)

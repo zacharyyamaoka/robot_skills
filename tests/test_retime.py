@@ -85,7 +85,7 @@ def _pilot_case(contact_path="fail"):
 
 
 def _retime(description, plan, limits):
-    from robot_skills.transforms.retime import retime
+    from robot_skills.skills.transforms.retime import retime
 
     return retime(description, plan, limits)
 
@@ -191,7 +191,7 @@ def test_retime_preserves_waypoints_limits_and_contact_steps(contact_path):
 
 
 def test_retime_is_pure_and_repeatable():
-    from robot_skills.transforms.retime import retime
+    from robot_skills.skills.transforms.retime import retime
 
     source = inspect.getsource(inspect.getmodule(retime))
     assert names_in(source) == ([], [])

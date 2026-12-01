@@ -16,7 +16,7 @@ import pytest
 from twins import copy_for, open_twin
 
 from robot_msgs.control import Command, JointCommandSequence, run_sequence
-from robot_skills.recover import Recover
+from robot_skills.skills.recover import Recover
 
 
 J2, C1 = "revolute_6", "revolute_7"
@@ -39,7 +39,7 @@ def _f08_world():
 
 
 def _skill_type():
-    from robot_skills.recover.five_bar.fold_escape import FoldEscape
+    from robot_skills.skills.recover.five_bar.fold_escape import FoldEscape
 
     return FoldEscape
 

@@ -126,7 +126,7 @@ def _fixture(which):
 
 
 def _plan(which):
-    from robot_skills.pick_place.claw.grasp import grasp_sequence
+    from robot_skills.skills.pick_place.claw.grasp import grasp_sequence
 
     description, config, sighting, grasp, parameters = _fixture(which)
     return grasp_sequence(description, config, sighting, grasp, parameters=parameters), description, grasp
@@ -144,7 +144,7 @@ def _plan_bytes(value):
 
 def test_grasp_is_pure_deterministic_and_does_not_retry():
     from robot_msgs.control import JointCommandSequence
-    from robot_skills.pick_place.claw import grasp
+    from robot_skills.skills.pick_place.claw import grasp
 
     source = inspect.getsource(grasp)
     assert names_in(source) == ([], [])
@@ -262,7 +262,7 @@ def _physical_gap_mm(angle):
 def test_claw_recovers_hidden_width_and_distinguishes_empty_and_slip(hidden_width_m, slip):
     from robot_models.results import GraspResult
     from robot_msgs.control import run_sequence
-    from robot_skills.pick_place.claw.grasp import identify_grasp
+    from robot_skills.skills.pick_place.claw.grasp import identify_grasp
     from sim2real.hardware import ClawWorld
 
     sequence, description, grasp = _plan("claw")

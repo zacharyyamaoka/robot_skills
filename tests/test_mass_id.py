@@ -89,7 +89,7 @@ def _pure_copy():
 
 def test_mass_plan_is_pure_and_reproducible():
     from robot_msgs.control import JointCommandSequence
-    from robot_skills.system_id import mass_id
+    from robot_skills.skills.system_id import mass_id
 
     rd, config = _pure_copy()
     first = mass_id.mass_id_sequence(rd, config, TRAINING)
@@ -101,7 +101,7 @@ def test_mass_plan_is_pure_and_reproducible():
 
 def test_missing_measurements_do_not_invent_masses():
     from robot_models.results import MassParameters
-    from robot_skills.system_id.mass_id import identify_masses
+    from robot_skills.skills.system_id.mass_id import identify_masses
 
     rd, _ = _pure_copy()
     result = identify_masses(rd, ())
@@ -144,7 +144,7 @@ def _fivebar_copy():
 
 def acceptance_plan():
     """Build a whole calibration plan from nominal inputs for the dispatcher."""
-    from robot_skills.system_id.mass_id import mass_id_sequence
+    from robot_skills.skills.system_id.mass_id import mass_id_sequence
 
     rd, config = _fivebar_copy()
     return mass_id_sequence(rd, config, TRAINING), rd
@@ -226,7 +226,7 @@ def _run(world, plan):
 @pytest.mark.parametrize("factors", [(1.27, 0.77, 1.29), (0.81, 1.32, 0.74)], ids=["light-forearm", "heavy-forearm"])
 def test_dithered_fit_recovers_gravity_in_ten_unseen_poses(monkeypatch, factors):
     from robot_models.results import MassParameters
-    from robot_skills.system_id.mass_id import identify_masses, mass_id_sequence
+    from robot_skills.skills.system_id.mass_id import identify_masses, mass_id_sequence
 
     rd, config = _fivebar_copy()
     plan = mass_id_sequence(rd, config, TRAINING)
@@ -274,7 +274,7 @@ def _static_plan(rd):
 @twin
 def test_holds_without_dither_leave_a_gravity_bias(monkeypatch):
     from robot_models.results import MassParameters
-    from robot_skills.system_id.mass_id import identify_masses
+    from robot_skills.skills.system_id.mass_id import identify_masses
 
     rd, _ = _fivebar_copy()
     world, model = _hidden_fivebar(monkeypatch, (1.27, 0.77, 1.29))

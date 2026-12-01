@@ -38,7 +38,7 @@ MAX_LATENCY_S = 0.040
 def acceptance_plan():
     from robot_msgs.control import JointCommandSequence
     from robot_msgs.control.primitives import Condition, Elapsed
-    from robot_skills.conditions.collision import collision_guard
+    from robot_skills.skills.conditions.collision import collision_guard
 
     description, config = copy_for("ur5e")
     joints = config.joints.names
@@ -48,7 +48,7 @@ def acceptance_plan():
 
 def test_guard_uses_stock_failures_and_settings_are_reproducible():
     from robot_msgs.control.primitives import FailWhen, InCollision
-    from robot_skills.conditions import collision
+    from robot_skills.skills.conditions import collision
 
     assert names_in(Path(collision.__file__).read_text()) == ([], [])
     for model in ("ur5e", "fivebar"):
@@ -148,7 +148,7 @@ def _run_move(monkeypatch, seed, *, obstacle, guard_enabled=True):
     from robot_controllers.bench.ur5e import UR5E_HOME_Q, Ur5ePathScript, ur5e_board_config
     from robot_msgs.control import JointCommand, JointCommandController, JointCommandSequence, run_sequence
     from robot_msgs.control.primitives import Command, Condition, Elapsed
-    from robot_skills.conditions.collision import collision_guard, detector_settings
+    from robot_skills.skills.conditions.collision import collision_guard, detector_settings
     from sim2real.hardware import Ur5eWorld
 
     random = Random(seed)

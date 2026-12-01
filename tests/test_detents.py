@@ -34,7 +34,7 @@ TWIN = pytest.mark.skipif(importlib.util.find_spec("bam_rack_twin") is None, rea
 
 def acceptance_plan():
     """Rebuild the plan from nominal priors in each dispatcher process."""
-    from robot_skills.system_id.detents import detent_sweep_sequence
+    from robot_skills.skills.system_id.detents import detent_sweep_sequence
 
     rd, config = copy_for("pendulum")
     joint, = config.joints.names
@@ -43,7 +43,7 @@ def acceptance_plan():
 
 def test_detent_sequence_is_pure_and_byte_identical():
     from robot_msgs.control import JointCommandSequence
-    from robot_skills.system_id import detents
+    from robot_skills.skills.system_id import detents
 
     assert names_in(Path(detents.__file__).read_text()) == ([], [])
     first, _ = acceptance_plan()
@@ -149,7 +149,7 @@ def _measured_world(hidden_phase_deg, hidden_amplitude, sliding_phase_deg):
 @TWIN
 def test_two_directions_recover_hidden_detent_phase_and_amplitude(measured_world):
     from robot_models.results import DetentMap
-    from robot_skills.system_id.detents import identify_detents
+    from robot_skills.skills.system_id.detents import identify_detents
 
     rd, run, hidden_phase, hidden_amplitude = _measured_world(*measured_world)
     fit = identify_detents(rd, (run,))
@@ -165,7 +165,7 @@ def test_two_directions_recover_hidden_detent_phase_and_amplitude(measured_world
 
 @TWIN
 def test_mutation_one_direction_exceeds_the_same_hidden_ruler(measured_world):
-    from robot_skills.system_id.detents import identify_detents
+    from robot_skills.skills.system_id.detents import identify_detents
 
     rd, run, hidden_phase, hidden_amplitude = _measured_world(*measured_world)
     one_way = _one_direction_only(run)

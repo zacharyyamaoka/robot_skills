@@ -158,7 +158,7 @@ def _poses(degrees):
 
 
 def _plan_for(positions, routine=CAMERA_TAG):
-    from robot_skills.calibrate.kinematic import kinematic_calibration_sequence
+    from robot_skills.skills.calibrate.kinematic import kinematic_calibration_sequence
 
     description, config = _description_and_config(positions)
     return kinematic_calibration_sequence(description, config, routine), description
@@ -174,7 +174,7 @@ def _bytes(plan):
 
 
 def test_static_camera_route_and_its_unsettled_mutant():
-    from robot_skills.calibrate import kinematic as kinematic_calibration
+    from robot_skills.skills.calibrate import kinematic as kinematic_calibration
 
     source = Path(kinematic_calibration.__file__).read_text()
     assert names_in(source) == ([], [])
@@ -301,7 +301,7 @@ def _rms_tool_error(recording, physical_poses, parameters):
 @twin
 @pytest.mark.parametrize(("hidden", "seed"), tuple(zip(HIDDEN_WORLDS, (81, 602), strict=True)), ids=("longer", "shorter"))
 def test_camera_fit_recovers_held_out_physical_tcp(hidden, seed):
-    from robot_skills.calibrate.kinematic import identify_kinematics
+    from robot_skills.skills.calibrate.kinematic import identify_kinematics
 
     training_plan, description = acceptance_plan()
     training, _ = _replay(training_plan, description, _poses(TRAINING_DEG), hidden, seed)
@@ -321,7 +321,7 @@ def test_camera_fit_recovers_held_out_physical_tcp(hidden, seed):
 
 @twin
 def test_planar_excitation_cannot_separate_the_two_link_frames():
-    from robot_skills.calibrate.kinematic import identify_kinematics
+    from robot_skills.skills.calibrate.kinematic import identify_kinematics
 
     positions = np.tile(UR5E_HOME_Q, (8, 1))
     positions[:, 1] += np.deg2rad([-15, 11, 0, 17, -9, 5, -3, 14])

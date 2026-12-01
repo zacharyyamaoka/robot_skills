@@ -31,7 +31,7 @@ TWIN = pytest.mark.skipif(importlib.util.find_spec("mujoco") is None, reason="Mu
 
 def acceptance_plan():
     """Use the same nominal joint copy in both dispatcher byte-check processes."""
-    from robot_skills.pick_place.claw.cycle import claw_cycle_sequence
+    from robot_skills.skills.pick_place.claw.cycle import claw_cycle_sequence
 
     description, config = copy_for("claw")
     return claw_cycle_sequence(description, config, CYCLES), description
@@ -49,7 +49,7 @@ def _targets(sequence, joint):
 
 def test_claw_plan_is_pure_and_has_exactly_twenty_pairs():
     from robot_msgs.control import JointCommandSequence
-    from robot_skills.pick_place.claw import cycle as claw_cycle
+    from robot_skills.skills.pick_place.claw import cycle as claw_cycle
 
     source = inspect.getsource(claw_cycle)
     assert names_in(source) == ([], [])
@@ -146,7 +146,7 @@ def _assert_physical_pairs(sequence, angles, expected):
                          ids=["healthy", "isolated-and-paired", "burst-and-isolated"])
 def test_claw_soak_counts_exact_hidden_dropped_exchanges(losses):
     from robot_models.results import StopRate
-    from robot_skills.pick_place.claw.cycle import identify_bus_stops
+    from robot_skills.skills.pick_place.claw.cycle import identify_bus_stops
 
     sequence, description = acceptance_plan()
     run, wrapper = _run(sequence, losses)
@@ -163,7 +163,7 @@ def test_claw_soak_counts_exact_hidden_dropped_exchanges(losses):
 
 @TWIN
 def test_omitting_a_pair_fails_the_same_physical_ruler():
-    from robot_skills.pick_place.claw.cycle import claw_cycle_sequence
+    from robot_skills.skills.pick_place.claw.cycle import claw_cycle_sequence
 
     description, config = copy_for("claw")
     mutant = claw_cycle_sequence(description, config, CYCLES - 1)

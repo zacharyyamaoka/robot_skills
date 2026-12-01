@@ -1,53 +1,65 @@
-"""Reusable operations callable from scripts, operators, and behavior trees."""
+"""Everything the robot can do, in three layers: skills/ (one capability each), tasks/ (a job with a done-condition,
+composed from skills, often a robot_bt tree), missions/ (a goal and when to stop, composed from tasks).
 
-from .calibrate.base import calibration_sequence, identify
-from .calibrate.result import CalibrationResult
-from .home.base import Home, homing_result
-from .home.pendulum import HomePendulumBottom
-from .home.homing import home_joints
-from .home.result import HomingResult
-from .recover.recovery import recover_to_ready
-from .recover.result import RecoveryResult
-from .skill import Skill
+WHY three layers in one package (Zach, 2026-12-01, reports/skills-tasks-missions-layout-2026-11-30.html, Proposal A):
+"robot_bt ... is the package for making the bts but shouldn't itself hold the made bts ... I put them all in robot skills
+/missions /tasks /skills". Imports only point downward (tests/test_layers.py), so `import robot_skills` and every skill
+stay light: no robot_bt, no task, no mission is imported here.
+"""
 
-from .calibrate.aruco_check import aruco_check_sequence, identify_as_built
-from .system_id.backlash import backlash_sequence, identify_backlash
-from .calibrate.belt_plane import belt_plane_sequence, identify_belt_plane
-from .pick_place.claw.cycle import claw_cycle_sequence, identify_bus_stops
-from .conditions.arm_safety import admission_guards, fault_policy
-from .conditions.collision import collision_guard
-from .conditions.slip import slip_watch
-from .conditions.tracking_fault import tracking_fault
-from .system_id.delay_probe import delay_probe_sequence, identify_delay
-from .system_id.detents import detent_sweep_sequence, identify_detents
-from .recover.five_bar.fold_escape import FoldEscape
-from .pick_place.claw.grasp import grasp_sequence, identify_grasp
-from .calibrate.hand_eye import hand_eye_sequence, identify_hand_eye
-from .home.hardstops.claw import HomeClawStops, identify_claw
-from .home.hardstops.joints import HomeHardstops
-from .pick_place.hover import aim_j2_detent, hover_sequence, identify_hover
-from .pick_place.inputs.grasp_pose import grasp_pose_input
-from .pick_place.inputs.sighting import sighting_from_look
-from .calibrate.kinematic import identify_kinematics, kinematic_calibration_sequence
-from .system_id.limit_probe import identify_limits, limit_probe_sequence
-from .system_id.mass_id import identify_masses, mass_id_sequence
-from .pick_place.claw.place import choose_spot, identify_release, place_sequence
-from .recover.base import Recover
-from .recover.return_to_ready import ReturnToReady, at_ready
-from .system_id.self_weigh import identify_payload, weigh_sequence
-from .system_id.servo_id import identify_servo, servo_id_sequences
-from .home.sign_check import identify_sign, sign_check_sequence
-from .verify.speed_ladder import identify_rung, speed_ladder_sequences
-from .system_id.thermal import identify_thermal, thermal_sequence
-from .verify.tracking_check import identify_tracking, tracking_check_sequence
-from .transforms.retime import retime
-from .home.turn_resolution import crank_probe_sequence, identify_turns
+from .skills.calibrate.base import calibration_sequence, identify
+from .skills.calibrate.result import CalibrationResult
+from .skills.home.base import Home, homing_result
+from .skills.home.pendulum import HomePendulumBottom
+from .skills.home.homing import home_joints
+from .skills.home.result import HomingResult
+from .skills.recover.recovery import recover_to_ready
+from .skills.recover.result import RecoveryResult
+from .skills.skill import Skill
+
+from .skills.calibrate.aruco_check import aruco_check_sequence, identify_as_built
+from .skills.system_id.backlash import backlash_sequence, identify_backlash
+from .skills.calibrate.belt_plane import belt_plane_sequence, identify_belt_plane
+from .skills.pick_place.claw.cycle import claw_cycle_sequence, identify_bus_stops
+from .skills.conditions.arm_safety import admission_guards, fault_policy
+from .skills.conditions.collision import collision_guard
+from .skills.conditions.slip import slip_watch
+from .skills.conditions.tracking_fault import tracking_fault
+from .skills.system_id.delay_probe import delay_probe_sequence, identify_delay
+from .skills.system_id.detents import detent_sweep_sequence, identify_detents
+from .skills.recover.five_bar.fold_escape import FoldEscape
+from .skills.pick_place.claw.grasp import grasp_sequence, identify_grasp
+from .skills.calibrate.hand_eye import hand_eye_sequence, identify_hand_eye
+from .skills.home.hardstops.claw import HomeClawStops, identify_claw
+from .skills.home.hardstops.joints import HomeHardstops
+from .skills.pick_place.hover import aim_j2_detent, hover_sequence, identify_hover
+from .skills.pick_place.inputs.grasp_pose import grasp_pose_input
+from .skills.pick_place.inputs.sighting import sighting_from_look
+from .skills.calibrate.kinematic import identify_kinematics, kinematic_calibration_sequence
+from .skills.system_id.limit_probe import identify_limits, limit_probe_sequence
+from .skills.system_id.mass_id import identify_masses, mass_id_sequence
+from .skills.pick_place.claw.place import choose_spot, identify_release, place_sequence
+from .skills.recover.base import Recover
+from .skills.recover.return_to_ready import ReturnToReady, at_ready
+from .skills.system_id.self_weigh import identify_payload, weigh_sequence
+from .skills.system_id.servo_id import identify_servo, servo_id_sequences
+from .skills.home.sign_check import identify_sign, sign_check_sequence
+from .skills.verify.speed_ladder import identify_rung, speed_ladder_sequences
+from .skills.system_id.thermal import identify_thermal, thermal_sequence
+from .skills.verify.tracking_check import identify_tracking, tracking_check_sequence
+from .skills.transforms.retime import retime
+from .skills.home.turn_resolution import crank_probe_sequence, identify_turns
 
 # WHY (Zach 2026-11-29): flat list was hard to navigate; old paths stay importable for homing_agent/robot_bt/etc. until they migrate.
 # Each old flat module path (robot_skills.home_pendulum, robot_skills.inputs.sighting, ...) is the SAME module object as its new
-# home. Eager is enough: the imports above already load every module, and nothing here loads robot_msgs or numpy.
-# `robot_skills.home` and `robot_skills.recover` were modules and are now their type packages, which re-export the old names.
+# home. `robot_skills.home` and `robot_skills.recover` were modules and are now their type packages, which re-export the old names.
 # tests/test_layout_compat.py pins this table.
+#
+# WHY (Zach 2026-12-01, Proposal A): the skill folders moved down one level, into skills/ (robot_skills.home ->
+# robot_skills.skills.home). Every module under skills/ keeps its old path too, as the same module object: the
+# packages are aliased here, and `_OldPathFinder` maps any deeper old path (robot_skills.home.pendulum) on import, so
+# nothing heavy is imported early and nothing is loaded twice. Values below are paths under skills/.
+SKILL_PACKAGES = ("calibrate", "conditions", "home", "pick_place", "recover", "system_id", "transforms", "verify", "skill")
 _OLD_PATHS = {
     "homing_result": "home.result",
     "homing": "home.homing",
@@ -87,18 +99,61 @@ _OLD_PATHS = {
 }
 
 
+def _new_name(old: str) -> str | None:
+    """The module an old path `robot_skills.<x>` now lives at (`robot_skills.skills.<x>`), or None if it never moved."""
+    prefix = f"{__name__}."
+    if not old.startswith(prefix):
+        return None
+    rest = old[len(prefix):]
+    for flat, moved in sorted(_OLD_PATHS.items(), key=lambda item: -len(item[0])):  # longest first: inputs.sighting
+        if rest == flat or rest.startswith(flat + "."):
+            return f"{__name__}.skills.{moved}{rest[len(flat):]}"
+    head = rest.split(".", 1)[0]
+    return f"{__name__}.skills.{rest}" if head in SKILL_PACKAGES else None
+
+
+class _OldPathFinder:
+    """`import robot_skills.home.pendulum` returns robot_skills.skills.home.pendulum itself (one module, two names)."""
+
+    @classmethod
+    def find_spec(cls, fullname, path=None, target=None):
+        new = _new_name(fullname)
+        if new is None:
+            return None
+        from importlib.util import spec_from_loader
+
+        return spec_from_loader(fullname, cls())
+
+    def create_module(self, spec):
+        import importlib
+
+        module = importlib.import_module(_new_name(spec.name))
+        self.real_spec = module.__spec__
+        return module
+
+    def exec_module(self, module):
+        # WHY: the import system stamped the alias spec on the real module; give it its own back (reload, pickling)
+        module.__spec__ = self.real_spec
+
+
 def _alias_old_paths() -> None:
     import sys
-    from importlib import import_module
 
-    for old, new in _OLD_PATHS.items():
-        module = import_module(f"{__name__}.{new}")
+    if not any(isinstance(finder, _OldPathFinder) or finder is _OldPathFinder for finder in sys.meta_path):
+        sys.meta_path.insert(0, _OldPathFinder)
+    moved = f"{__name__}.skills."
+    loaded = [name[len(moved):] for name in list(sys.modules) if name.startswith(moved)]
+    for old in (*SKILL_PACKAGES, *loaded, *_OLD_PATHS):
+        new = _new_name(f"{__name__}.{old}")
+        module = sys.modules.get(new)
+        if module is None:
+            continue  # not imported yet: the finder maps it on first import
         sys.modules.setdefault(f"{__name__}.{old}", module)
-        parent_name, _, leaf = f"{__name__}.{old}".rpartition(".")
-        parent = sys.modules[parent_name]
+        owner_name, _, leaf = f"{__name__}.{old}".rpartition(".")
+        owner = sys.modules.get(owner_name)
         # WHY setdefault-style: a package-level name that was a function before the move (homing_result) keeps winning.
-        if not hasattr(parent, leaf):
-            setattr(parent, leaf, module)
+        if owner is not None and not hasattr(owner, leaf):
+            setattr(owner, leaf, module)
 
 
 _alias_old_paths()

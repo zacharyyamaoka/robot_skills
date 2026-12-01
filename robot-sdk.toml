@@ -15,198 +15,198 @@ pypi = "https://pypi.org/project/robot-skills/"
 [[consumes]]
 type = "robot_msgs.control.HwCommandSequence"
 symbols = [
-  "robot_skills.pick_place.hover.aim_j2_detent",
+  "robot_skills.skills.pick_place.hover.aim_j2_detent",
 ]
 
 [[consumes]]
 type = "robot_msgs.control.JointCommandSequence"
 symbols = [
-  "robot_skills.pick_place.hover.aim_j2_detent",
-  "robot_skills.transforms.retime.retime",
+  "robot_skills.skills.pick_place.hover.aim_j2_detent",
+  "robot_skills.skills.transforms.retime.retime",
 ]
 
 [[consumes]]
 type = "robot_msgs.control.Recording"
 symbols = [
-  "robot_skills.calibrate.aruco_check.identify_as_built",
-  "robot_skills.home.sign_check.identify_sign",
-  "robot_skills.home.turn_resolution.identify_turns",
-  "robot_skills.pick_place.hover.identify_hover",
+  "robot_skills.skills.calibrate.aruco_check.identify_as_built",
+  "robot_skills.skills.home.sign_check.identify_sign",
+  "robot_skills.skills.home.turn_resolution.identify_turns",
+  "robot_skills.skills.pick_place.hover.identify_hover",
 ]
 
 [[consumes]]
 type = "robot_msgs.control.SequenceRun"
 symbols = [
-  "robot_skills.calibrate.belt_plane.identify_belt_plane",
-  "robot_skills.home.hardstops.claw.identify_claw",
-  "robot_skills.pick_place.claw.cycle.identify_bus_stops",
-  "robot_skills.pick_place.claw.grasp.identify_grasp",
-  "robot_skills.pick_place.claw.place.identify_release",
-  "robot_skills.recover.return_to_ready.at_ready",
-  "robot_skills.system_id.backlash.identify_backlash",
-  "robot_skills.system_id.delay_probe.identify_delay",
-  "robot_skills.system_id.detents.identify_detents",
-  "robot_skills.system_id.limit_probe.identify_limits",
-  "robot_skills.system_id.self_weigh.identify_payload",
-  "robot_skills.system_id.servo_id.identify_servo",
-  "robot_skills.system_id.thermal.identify_thermal",
-  "robot_skills.verify.speed_ladder.identify_rung",
-  "robot_skills.verify.tracking_check.identify_tracking",
+  "robot_skills.skills.calibrate.belt_plane.identify_belt_plane",
+  "robot_skills.skills.home.hardstops.claw.identify_claw",
+  "robot_skills.skills.pick_place.claw.cycle.identify_bus_stops",
+  "robot_skills.skills.pick_place.claw.grasp.identify_grasp",
+  "robot_skills.skills.pick_place.claw.place.identify_release",
+  "robot_skills.skills.recover.return_to_ready.at_ready",
+  "robot_skills.skills.system_id.backlash.identify_backlash",
+  "robot_skills.skills.system_id.delay_probe.identify_delay",
+  "robot_skills.skills.system_id.detents.identify_detents",
+  "robot_skills.skills.system_id.limit_probe.identify_limits",
+  "robot_skills.skills.system_id.self_weigh.identify_payload",
+  "robot_skills.skills.system_id.servo_id.identify_servo",
+  "robot_skills.skills.system_id.thermal.identify_thermal",
+  "robot_skills.skills.verify.speed_ladder.identify_rung",
+  "robot_skills.skills.verify.tracking_check.identify_tracking",
 ]
 
 [[consumes]]
 type = "robot_msgs.control.ServoCommand"
 symbols = [
-  "robot_skills.system_id.delay_probe.identify_delay",
-  "robot_skills.system_id.thermal.identify_thermal",
+  "robot_skills.skills.system_id.delay_probe.identify_delay",
+  "robot_skills.skills.system_id.thermal.identify_thermal",
 ]
 
 [[consumes]]
 type = "robot_msgs.manipulation.GraspPose"
 symbols = [
-  "robot_skills.pick_place.claw.grasp.grasp_sequence",
-  "robot_skills.pick_place.claw.place.choose_spot",
-  "robot_skills.pick_place.claw.place.place_sequence",
+  "robot_skills.skills.pick_place.claw.grasp.grasp_sequence",
+  "robot_skills.skills.pick_place.claw.place.choose_spot",
+  "robot_skills.skills.pick_place.claw.place.place_sequence",
 ]
 
 [[consumes]]
 type = "robot_msgs.manipulation.NamedPose"
 symbols = [
-  "robot_skills.pick_place.claw.place.choose_spot",
-  "robot_skills.pick_place.claw.place.place_sequence",
+  "robot_skills.skills.pick_place.claw.place.choose_spot",
+  "robot_skills.skills.pick_place.claw.place.place_sequence",
 ]
 
 [[consumes]]
 type = "robot_msgs.robot.RobotConfig"
 symbols = [
-  "robot_skills.calibrate.aruco_check.aruco_check_sequence",
-  "robot_skills.calibrate.belt_plane.belt_plane_sequence",
-  "robot_skills.calibrate.kinematic.kinematic_calibration_sequence",
-  "robot_skills.conditions.arm_safety.admission_guards",
-  "robot_skills.conditions.arm_safety.fault_policy",
-  "robot_skills.home.hardstops.claw.HomeClawStops.__call__",
-  "robot_skills.home.hardstops.claw.HomeClawStops.fits",
-  "robot_skills.home.sign_check.sign_check_sequence",
-  "robot_skills.home.turn_resolution.crank_probe_sequence",
-  "robot_skills.pick_place.claw.cycle.claw_cycle_sequence",
-  "robot_skills.pick_place.claw.grasp.grasp_sequence",
-  "robot_skills.pick_place.claw.place.choose_spot",
-  "robot_skills.pick_place.claw.place.place_sequence",
-  "robot_skills.pick_place.hover.hover_sequence",
-  "robot_skills.system_id.delay_probe.delay_probe_sequence",
-  "robot_skills.system_id.detents.detent_sweep_sequence",
-  "robot_skills.system_id.limit_probe.limit_probe_sequence",
-  "robot_skills.system_id.self_weigh.weigh_sequence",
-  "robot_skills.system_id.servo_id.servo_id_sequences",
-  "robot_skills.system_id.thermal.thermal_sequence",
-  "robot_skills.verify.speed_ladder.speed_ladder_sequences",
-  "robot_skills.verify.tracking_check.tracking_check_sequence",
+  "robot_skills.skills.calibrate.aruco_check.aruco_check_sequence",
+  "robot_skills.skills.calibrate.belt_plane.belt_plane_sequence",
+  "robot_skills.skills.calibrate.kinematic.kinematic_calibration_sequence",
+  "robot_skills.skills.conditions.arm_safety.admission_guards",
+  "robot_skills.skills.conditions.arm_safety.fault_policy",
+  "robot_skills.skills.home.hardstops.claw.HomeClawStops.__call__",
+  "robot_skills.skills.home.hardstops.claw.HomeClawStops.fits",
+  "robot_skills.skills.home.sign_check.sign_check_sequence",
+  "robot_skills.skills.home.turn_resolution.crank_probe_sequence",
+  "robot_skills.skills.pick_place.claw.cycle.claw_cycle_sequence",
+  "robot_skills.skills.pick_place.claw.grasp.grasp_sequence",
+  "robot_skills.skills.pick_place.claw.place.choose_spot",
+  "robot_skills.skills.pick_place.claw.place.place_sequence",
+  "robot_skills.skills.pick_place.hover.hover_sequence",
+  "robot_skills.skills.system_id.delay_probe.delay_probe_sequence",
+  "robot_skills.skills.system_id.detents.detent_sweep_sequence",
+  "robot_skills.skills.system_id.limit_probe.limit_probe_sequence",
+  "robot_skills.skills.system_id.self_weigh.weigh_sequence",
+  "robot_skills.skills.system_id.servo_id.servo_id_sequences",
+  "robot_skills.skills.system_id.thermal.thermal_sequence",
+  "robot_skills.skills.verify.speed_ladder.speed_ladder_sequences",
+  "robot_skills.skills.verify.tracking_check.tracking_check_sequence",
 ]
 
 [[consumes]]
 type = "robot_msgs.sensor.JointState"
 symbols = [
-  "robot_skills.recover.base.Recover.__call__",
-  "robot_skills.recover.five_bar.fold_escape.FoldEscape.__call__",
-  "robot_skills.recover.return_to_ready.ReturnToReady.__call__",
+  "robot_skills.skills.recover.base.Recover.__call__",
+  "robot_skills.skills.recover.five_bar.fold_escape.FoldEscape.__call__",
+  "robot_skills.skills.recover.return_to_ready.ReturnToReady.__call__",
 ]
 
 [[consumes]]
 type = "robot_msgs.trajectory.JointLimits"
 symbols = [
-  "robot_skills.transforms.retime.retime",
+  "robot_skills.skills.transforms.retime.retime",
 ]
 
 [[consumes]]
 type = "robot_msgs.trajectory.JointTrajectory"
 symbols = [
-  "robot_skills.verify.speed_ladder.speed_ladder_sequences",
-  "robot_skills.verify.tracking_check.identify_tracking",
+  "robot_skills.skills.verify.speed_ladder.speed_ladder_sequences",
+  "robot_skills.skills.verify.tracking_check.identify_tracking",
 ]
 
 [[consumes]]
 type = "robot_msgs.vision.Sighting"
 symbols = [
-  "robot_skills.pick_place.claw.grasp.grasp_sequence",
-  "robot_skills.pick_place.hover.hover_sequence",
+  "robot_skills.skills.pick_place.claw.grasp.grasp_sequence",
+  "robot_skills.skills.pick_place.hover.hover_sequence",
 ]
 
 [[produces]]
 type = "robot_msgs.control.Command"
 symbols = [
-  "robot_skills.system_id.mass_id.mass_id_sequence",
+  "robot_skills.skills.system_id.mass_id.mass_id_sequence",
 ]
 
 [[produces]]
 type = "robot_msgs.control.FailWhen"
 symbols = [
-  "robot_skills.conditions.arm_safety.admission_guards",
-  "robot_skills.conditions.collision.collision_guard",
-  "robot_skills.conditions.slip.slip_watch",
-  "robot_skills.conditions.tracking_fault.tracking_fault",
+  "robot_skills.skills.conditions.arm_safety.admission_guards",
+  "robot_skills.skills.conditions.collision.collision_guard",
+  "robot_skills.skills.conditions.slip.slip_watch",
+  "robot_skills.skills.conditions.tracking_fault.tracking_fault",
 ]
 
 [[produces]]
 type = "robot_msgs.control.HwCommandSequence"
 symbols = [
-  "robot_skills.calibrate.aruco_check.aruco_check_sequence",
-  "robot_skills.calibrate.kinematic.kinematic_calibration_sequence",
-  "robot_skills.home.sign_check.sign_check_sequence",
-  "robot_skills.home.turn_resolution.crank_probe_sequence",
-  "robot_skills.pick_place.hover.aim_j2_detent",
-  "robot_skills.pick_place.hover.hover_sequence",
+  "robot_skills.skills.calibrate.aruco_check.aruco_check_sequence",
+  "robot_skills.skills.calibrate.kinematic.kinematic_calibration_sequence",
+  "robot_skills.skills.home.sign_check.sign_check_sequence",
+  "robot_skills.skills.home.turn_resolution.crank_probe_sequence",
+  "robot_skills.skills.pick_place.hover.aim_j2_detent",
+  "robot_skills.skills.pick_place.hover.hover_sequence",
 ]
 
 [[produces]]
 type = "robot_msgs.control.JointCommandSequence"
 symbols = [
-  "robot_skills.calibrate.belt_plane.belt_plane_sequence",
-  "robot_skills.calibrate.kinematic.kinematic_calibration_sequence",
-  "robot_skills.home.hardstops.claw.HomeClawStops.__call__",
-  "robot_skills.home.hardstops.joints.HomeHardstops.__call__",
-  "robot_skills.home.pendulum.HomePendulumBottom.__call__",
-  "robot_skills.pick_place.claw.cycle.claw_cycle_sequence",
-  "robot_skills.pick_place.claw.grasp.grasp_sequence",
-  "robot_skills.pick_place.claw.place.place_sequence",
-  "robot_skills.pick_place.hover.aim_j2_detent",
-  "robot_skills.recover.base.Recover.__call__",
-  "robot_skills.recover.five_bar.fold_escape.FoldEscape.__call__",
-  "robot_skills.recover.return_to_ready.ReturnToReady.__call__",
-  "robot_skills.system_id.backlash.backlash_sequence",
-  "robot_skills.system_id.delay_probe.delay_probe_sequence",
-  "robot_skills.system_id.detents.detent_sweep_sequence",
-  "robot_skills.system_id.limit_probe.limit_probe_sequence",
-  "robot_skills.system_id.mass_id.mass_id_sequence",
-  "robot_skills.system_id.self_weigh.weigh_sequence",
-  "robot_skills.system_id.servo_id.servo_id_sequences",
-  "robot_skills.system_id.thermal.thermal_sequence",
-  "robot_skills.transforms.retime.retime",
-  "robot_skills.verify.speed_ladder.speed_ladder_sequences",
-  "robot_skills.verify.tracking_check.tracking_check_sequence",
+  "robot_skills.skills.calibrate.belt_plane.belt_plane_sequence",
+  "robot_skills.skills.calibrate.kinematic.kinematic_calibration_sequence",
+  "robot_skills.skills.home.hardstops.claw.HomeClawStops.__call__",
+  "robot_skills.skills.home.hardstops.joints.HomeHardstops.__call__",
+  "robot_skills.skills.home.pendulum.HomePendulumBottom.__call__",
+  "robot_skills.skills.pick_place.claw.cycle.claw_cycle_sequence",
+  "robot_skills.skills.pick_place.claw.grasp.grasp_sequence",
+  "robot_skills.skills.pick_place.claw.place.place_sequence",
+  "robot_skills.skills.pick_place.hover.aim_j2_detent",
+  "robot_skills.skills.recover.base.Recover.__call__",
+  "robot_skills.skills.recover.five_bar.fold_escape.FoldEscape.__call__",
+  "robot_skills.skills.recover.return_to_ready.ReturnToReady.__call__",
+  "robot_skills.skills.system_id.backlash.backlash_sequence",
+  "robot_skills.skills.system_id.delay_probe.delay_probe_sequence",
+  "robot_skills.skills.system_id.detents.detent_sweep_sequence",
+  "robot_skills.skills.system_id.limit_probe.limit_probe_sequence",
+  "robot_skills.skills.system_id.mass_id.mass_id_sequence",
+  "robot_skills.skills.system_id.self_weigh.weigh_sequence",
+  "robot_skills.skills.system_id.servo_id.servo_id_sequences",
+  "robot_skills.skills.system_id.thermal.thermal_sequence",
+  "robot_skills.skills.transforms.retime.retime",
+  "robot_skills.skills.verify.speed_ladder.speed_ladder_sequences",
+  "robot_skills.skills.verify.tracking_check.tracking_check_sequence",
 ]
 
 [[produces]]
 type = "robot_msgs.control.joint_command_controller.FaultPolicy"
 symbols = [
-  "robot_skills.conditions.arm_safety.fault_policy",
+  "robot_skills.skills.conditions.arm_safety.fault_policy",
 ]
 
 [[produces]]
 type = "robot_msgs.manipulation.GraspPose"
 symbols = [
-  "robot_skills.pick_place.inputs.grasp_pose.grasp_pose_input",
+  "robot_skills.skills.pick_place.inputs.grasp_pose.grasp_pose_input",
 ]
 
 [[produces]]
 type = "robot_msgs.manipulation.NamedPose"
 symbols = [
-  "robot_skills.pick_place.claw.place.choose_spot",
+  "robot_skills.skills.pick_place.claw.place.choose_spot",
 ]
 
 [[produces]]
 type = "robot_msgs.vision.Sighting"
 symbols = [
-  "robot_skills.pick_place.inputs.sighting.sighting_from_look",
+  "robot_skills.skills.pick_place.inputs.sighting.sighting_from_look",
 ]
 
 # Where this package's black boxes sit in a robot (the Black boxes page on robotsdk.dev). `place` is one of robot_sdk's
@@ -214,38 +214,38 @@ symbols = [
 [[boxes]]
 place = "mind.policy.skill.motion"
 name = "Pick and place"
-symbol = "robot_skills.pick_place"
+symbol = "robot_skills.skills.pick_place"
 note = "hover, claw grasp, place, cycle"
 
 [[boxes]]
 place = "mind.policy.skill.motion"
 name = "Pick, lift and check (a sub-tree)"
-symbol = "robot_skills.conditions.slip"
+symbol = "robot_skills.skills.conditions.slip"
 
 [[boxes]]
 place = "mind.policy.skill.motion"
 name = "Recover to ready"
-symbol = "robot_skills.recover"
+symbol = "robot_skills.skills.recover"
 
 [[boxes]]
 place = "mind.policy.skill.calibration"
 name = "Kinematic calibration"
-symbol = "robot_skills.calibrate.kinematic"
+symbol = "robot_skills.skills.calibrate.kinematic"
 
 [[boxes]]
 place = "mind.policy.skill.calibration"
 name = "Hand-eye calibration"
-symbol = "robot_skills.calibrate.hand_eye"
+symbol = "robot_skills.skills.calibrate.hand_eye"
 
 [[boxes]]
 place = "mind.policy.skill.calibration"
 name = "Homing (find zero)"
-symbol = "robot_skills.home.homing"
+symbol = "robot_skills.skills.home.homing"
 
 [[boxes]]
 place = "mind.policy.skill.calibration"
 name = "Joint limit probe"
-symbol = "robot_skills.system_id.limit_probe"
+symbol = "robot_skills.skills.system_id.limit_probe"
 
 [[boxes]]
 place = "mind.policy.task"
