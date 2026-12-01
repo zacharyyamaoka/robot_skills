@@ -22,7 +22,8 @@ deployment prerequisites for each capability.
 | [`conditions/`](src/robot_skills/skills/conditions) | Guard motion (shared by every type) | `collision_guard`, `tracking_fault`, `slip_watch`, `fault_policy`, `admission_guards` |
 | [`transforms/`](src/robot_skills/skills/transforms) | Retime a trajectory (generic) | `retime` |
 | [`tasks/acceptance/`](src/robot_skills/tasks/acceptance) | Deployment Acceptance Tests: is this deployment ready? | `run_acceptance_test`, `run_ladder`, `Gate`, `MODELS` (servo · pendulum · arm · station · cell · line · facility, typed cells/lines), `generate`; CLI `python -m robot_skills.tasks.acceptance run <id> --rung pendulum [--inject P4] [--with-children]`, `gates --rung arm`, `tree --rung arm --out f.xml`. Writes `~/.local/share/robot_acceptance/<id>/latest.json` (`robot_acceptance/1`). A mock run proves the tree, not the robot. [Report](reports/acceptance-tests-2026-11-30.html) |
-| `robot_bt` | Use a behavior tree | The `robot_bt` integration branch includes `RefreshHandEye`, `IdentifyMasses`, `ProbeJointLimits`, and `SpeedLadder`. |
+| [`tasks/`](src/robot_skills/tasks) | Pre-flight check before every script; bring-up | `preflight` (`with preflight(ARM, name, uses=..., scene_id=...)`), `flag_reassembled`, `flag_camera_moved`, `run_bringup`, `collision_scene_is_verified`; trees in `tasks/trees/` |
+| [`skills/trees/`](src/robot_skills/skills/trees) | Skills that are trees | `SpeedLadder`, `IdentifyMasses`, `ProbeJointLimits`, `RefreshHandEye`, `WarmUpSpeedRamp` (robot_bt ticks them) |
 
 Every entry point is also importable from the package root (`from robot_skills import HomeHardstops`).
 
@@ -30,31 +31,97 @@ For claw calibration, choose `HomeClawStops` explicitly or through
 `HomeHardstops.for_robot`. Its result reports the padded contact and retains the
 bare aperture reference in evidence for grasp and place geometry.
 
-## Layout
+## Layout: skills, tasks, missions
 
-Skills are grouped by what they do (their type). Inside a type folder, the type's abstract base and result sit at the root,
-generic implementations beside them, and a robot-morphology subfolder holds what only one kind of robot needs.
+Everything the robot can do, in three layers (Zach, 2026-12-01: "I put them all in robot skills /missions /tasks
+/skills"; [the proposal](reports/skills-tasks-missions-layout-2026-11-30.html), Proposal A):
+
+- **skills/** — one capability each, a pure plan in and a result out. Imports only vocabulary (robot_msgs,
+  robot_models). A skill's face in a behaviour tree is a leaf in `skills/leaves/`; a skill that is itself a tree is in
+  `skills/trees/`.
+- **tasks/** — a job with a done-condition, composed of skills: the pre-flight check, bring-up, acceptance tests. May
+  import skills and robot_bt. The state checks and flags a task asks (`IsHomed`, `ClearHomed`, `Uses`, ...) are in
+  `tasks/leaves/`, its trees in `tasks/trees/`.
+- **missions/** — a cell goal and when to stop, composed of tasks. Empty so far; [what belongs there](src/robot_skills/missions/README.md).
+
+Imports only point downward (missions → tasks → skills → vocabulary), enforced by `tests/test_layers.py` (AST,
+lazy imports included). robot_bt — the tool that loads, ticks, simulates, views and draws the trees — is the `bt`
+extra (`pip install robot-skills[bt]`); a skill-only user never installs it, and robot_bt never imports robot_skills.
 
 ```
 src/robot_skills/
-  __init__.py  __main__.py  skill.py      package re-exports, `python -m robot_skills`, the Skill base
-  home/        base.py (Home, homing_result)  result.py  homing.py  pendulum.py  turn_resolution.py  sign_check.py
-    hardstops/ joints.py (HomeHardstops)  claw.py (HomeClawStops)
-  recover/     base.py (Recover)  result.py  recovery.py  return_to_ready.py
-    five_bar/  fold_escape.py
-  calibrate/   base.py (calibration_sequence, identify)  result.py  hand_eye.py  kinematic.py  aruco_check.py  belt_plane.py
-  system_id/   mass_id.py  servo_id.py  backlash.py  detents.py  delay_probe.py  limit_probe.py  thermal.py  self_weigh.py
-  pick_place/  hover.py
-    claw/      grasp.py  place.py  cycle.py
-    inputs/    grasp_pose.py  sighting.py
-  verify/      tracking_check.py  speed_ladder.py  trajectory_staging.py
-  conditions/  arm_safety.py  collision.py  slip.py  tracking_fault.py
-  transforms/  retime.py
+  __init__.py  __main__.py          package re-exports (every skill), `python -m robot_skills`
+  skills/
+    skill.py     the Skill base
+    home/        base.py (Home, homing_result)  result.py  homing.py  pendulum.py  turn_resolution.py  sign_check.py
+      hardstops/ joints.py (HomeHardstops)  claw.py (HomeClawStops)
+    recover/     base.py (Recover)  result.py  recovery.py  return_to_ready.py
+      five_bar/  fold_escape.py
+    calibrate/   base.py (calibration_sequence, identify)  result.py  hand_eye.py  kinematic.py  aruco_check.py  belt_plane.py
+    system_id/   mass_id.py  servo_id.py  backlash.py  detents.py  delay_probe.py  limit_probe.py  thermal.py  self_weigh.py
+    pick_place/  hover.py
+      claw/      grasp.py  place.py  cycle.py
+      inputs/    grasp_pose.py  sighting.py
+    verify/      tracking_check.py  speed_ladder.py  trajectory_staging.py
+    conditions/  arm_safety.py  collision.py  slip.py  tracking_fault.py   (FailWhen guards, not BT leaves)
+    transforms/  retime.py
+    leaves/      calibrate home recover_to_ready execute_joint_trajectory check_bus_health check_tracking_error
+                 identify_masses probe_joint_limits refresh_hand_eye speed_ladder_rung scan_scene
+                 verify_collision_scene calibrate_camera
+    trees/       SpeedLadder IdentifyMasses ProbeJointLimits RefreshHandEye WarmUpSpeedRamp
+  tasks/
+    preflight.py `with preflight(ARM, name, uses=..., scene_id=...)`  (+ CLI: show / reassembled / camera-moved)
+    bringup.py   run_bringup, collision_scene_is_verified
+    leaves/      is_* clear_* set_* has_* can_scan_scene uses boards_kept_power_since_homing is_idle_longer_than
+    trees/       PreflightCheck Bringup BringupForTesting BringupAndVerifyScene WarmUp WarmUpCoverage
+                 HandlePowerCycle EnsureCalibrated EnsureHomed EnsureWarmedUp
+    scenarios/   Bringup's simulated scenarios (robot_bt `simulate` / `serve`)
+    acceptance/  gates, models, the generated trees (trees/) and their leaves (leaves/: RunGate, IsStageGreen)
+  missions/      README.md (empty so far)
+  pick_loop/     PickLoop v1 (not yet sorted into a layer)
 ```
 
-The flat module paths from before 2026-11-29 (`robot_skills.home_pendulum`, `robot_skills.inputs.sighting`,
-`robot_skills.trajectory_staging`, ...) still import, as the same module objects; the table is `_OLD_PATHS` in
-`src/robot_skills/__init__.py`, pinned by `tests/test_layout_compat.py`. New code imports the categorized path.
+Old paths still import, as the same module objects: the flat paths from before 2026-11-29 (`robot_skills.home_pendulum`,
+`robot_skills.inputs.sighting`, ...) and the category paths from before 2026-12-01 (`robot_skills.home.pendulum` is
+`robot_skills.skills.home.pendulum`). The table is `_OLD_PATHS` plus `SKILL_PACKAGES` in `src/robot_skills/__init__.py`,
+pinned by `tests/test_layout_compat.py`. New code imports the `skills.` path.
+
+## Behaviour trees: the pre-flight check before every script
+
+Copy [`examples/template.py`](examples/template.py) and put your code under the `with`:
+
+```python
+from robot_skills.tasks.preflight import preflight
+
+with preflight(ARM, "bam_fb", uses=("camera",), scene_id="bam_fb_cell@r12") as run:   # ARM=None: dry run
+    ARM.execute_joint_trajectory("warmup_pick_place", run.speed)
+```
+
+Before your block, [`PreflightCheck`](src/robot_skills/tasks/trees/PreflightCheck.xml) gets the robot ready from
+whatever state it was left in: power cycled → re-home (unless the boards prove they kept power) and re-check
+electrical; faulted → the driver's `recover_to_ready()`; not calibrated → calibrate; not homed → home; `uses=("camera",)`
+→ calibrate the camera once (a robot without one stops with `NotReady`); collision scene not verified for this revision
+→ scan (camera scripts) and verify; electrical not checked → the speed ramp. On a ready robot it runs nothing. After your
+block the state is saved stamped in `~/.local/share/robot_bt/<name>/` (`ROBOT_BT_STATE`); a block that raises is saved
+`faulted`. `python3 -m robot_skills.tasks.preflight reassembled|camera-moved|show <name>`.
+[The report](reports/preflight-2026-11-30.html) (`python3 docs/build_preflight_report.py` rebuilds it) draws the tree.
+
+Draw, list, view any tree with robot_bt, pointed at this package:
+
+```bash
+PYTHONPATH=/home/bam/robot_bt/src:/home/bam/robot_msgs/src python3 -m robot_bt svg --repo /home/bam/robot_skills/src/robot_skills --tree PreflightCheck --out /tmp/PreflightCheck.svg
+```
+
+Bring-up for hardware testing: `run_bringup(None, state, robot=arm, scene_id=...)` (`robot_skills.tasks.bringup`)
+runs BringupForTesting (Recover to Ready, then Home; after a power cycle, Home directly), and with `scene_id`
+BringupAndVerifyScene, which calls `arm.verify_collision_scene(scene_id)` after homing. The verifier must check the
+live scene that ID names; include the reference or session epoch in it, and call
+`collision_scene_is_verified(state, scene_id)` before a trajectory's speed stages. Save the returned state on failure too.
+
+Add a leaf: one `.py` per leaf (docstring, `ID`, `KIND`, `PORTS`, `MOCK_DURATION_S`, `tick(blackboard, params)`,
+imports only inside `tick`) in the layer's `leaves/`; a tree: one `<root BTCPP_format="4">` XML named after its ID in
+the layer's `trees/`. Then `python3 -m robot_bt models --repo src/robot_skills --write`; `tests/test_bt_trees.py` checks
+the shape, that every tree builds, the models and the function-leaf twins (`examples/function_leaves.py`).
 
 ## Recover to Ready
 

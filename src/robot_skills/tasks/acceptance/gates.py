@@ -6,7 +6,7 @@ the same note ("Climbing the deployment ladder"): "there could be different type
 can have their own separate models, with their own acceptance tests".
 
 A gate names the existing thing that proves it (`check`, a real symbol: a robot_skills skill, a robot_diagnostics
-catalog entry or stock function, a sim2real gate, a robot_bt leaf or subtree). `check=None` means nothing in the code
+catalog entry or stock function, a sim2real gate, a robot_skills leaf or subtree). `check=None` means nothing in the code
 proves it yet: on a robot it reports `not_run`, never `pass`.
 
 provenance: "his" (Zach said the number), "his code" (the number is already in his code), "agent" (an agent's
@@ -157,7 +157,7 @@ SERVO = _gates("servo", "servo", [
      "winding temperature < cap; thermistor within 5 degC of the model", "his code", "isolated", "auto", 900,
      "lower the winding cap below the burst's peak", QUAL),
     ("S8", "Power cycle: reboot detected, re-homed to READY", "lifecycle",
-     "robot_bt leaf BoardsKeptPowerSinceHoming (board_boot_verdict REBOOTED) + subtree PreflightCheck",
+     "robot_skills leaf BoardsKeptPowerSinceHoming (board_boot_verdict REBOOTED) + subtree PreflightCheck",
      "REBOOTED detected, READY again", "his", "isolated", "auto", 120,
      "make board_boot_verdict report SAME_BOOT after a real power cut"),
     ("S9", "30 min sweep: no faults, under the cap, homing drift within S4", "wear_in",
@@ -175,31 +175,31 @@ PENDULUM = _gates("pendulum", "pendulum", [
     ("P3", "Hanging zero camera-checked against the ArUco tags", "bringup",
      "robot_skills.skills.calibrate.aruco_check.identify_as_built", "within 1 deg", "his", "in_place", "auto", 60,
      "offset the stored hanging zero by 2 deg"),
-    ("P4", "Tracks at time factor 1.0", "performance", "robot_bt leaf CheckTrackingError",
+    ("P4", "Tracks at time factor 1.0", "performance", "robot_skills leaf CheckTrackingError",
      "peak tracking error <= max_tracking_error_deg", "his code", "in_place", "auto", 120,
      "halve the position gain (kp) so it lags"),
     ("P5", "Speed ladder 0.1 -> 1.0 completes, bus voltage under max", "performance",
-     "robot_bt subtree SpeedLadder + leaf CheckBusHealth", "every rung completes; peak bus V <= max_bus_voltage_v",
+     "robot_skills tree SpeedLadder + leaf CheckBusHealth", "every rung completes; peak bus V <= max_bus_voltage_v",
      "his code", "in_place", "auto", 300, "lower max_bus_voltage_v below the regen spike"),
     ("P6", "Twin fidelity T2 split on the station", "performance",
      "sim2real.metrics.servo_gates.evaluate T2 (robot_diagnostics servo.twin_fidelity_split)",
      "T2 split <= 1.5 x floor (moves) and hold offset", "his code", "isolated", "auto", 1800,
      "replay the twin with the wrong link mass", {"survives_install": False}),
     ("P7", "Unplug + replug: READY within 120 s, no human", "lifecycle",
-     "robot_bt subtree PreflightCheck after a power cycle", "READY <= 120 s, unattended", "his", "isolated", "auto",
+     "robot_skills tree PreflightCheck after a power cycle", "READY <= 120 s, unattended", "his", "isolated", "auto",
      180, "cut power and skip re-homing (clear the power-cycle flag)"),
     ("P8", "Software update then rollback, P2 passes after each", "lifecycle", None,
      "P2 green after update and after rollback", "his", "isolated", "auto", 600,
      "ship an update that breaks the homing import"),
     ("P9", "Injected faults (script crash, guard trip) recover on the next preflight", "lifecycle",
-     "robot_bt leaf RecoverToReady (robot_skills.skills.recover.recovery.recover_to_ready)",
+     "robot_skills leaf RecoverToReady (robot_skills.skills.recover.recovery.recover_to_ready)",
      "next PreflightCheck READY after each fault", "his", "isolated", "auto", 300,
      "make recover_to_ready return False", QUAL),
     ("P10", "2 h duty cycle: zero faults, tracking drift <= 20 %", "wear_in",
-     "robot_bt leaf CheckTrackingError over the duty cycle + robot_diagnostics fault_codes; " + WARM_UP,
+     "robot_skills leaf CheckTrackingError over the duty cycle + robot_diagnostics fault_codes; " + WARM_UP,
      "0 faults; P4 error drift <= 20 %", "his", "isolated", "auto", 2 * H, "inject a fault code at 1 h"),
     ("P11", "Own computer, in the fleet viewer, remote control, stamped state saved", "operations",
-     "robot_bt.preflight.save_state (stamped state); fleet viewer: none yet", "all four true", "his", "isolated",
+     "robot_bt.session.save_state (stamped state); fleet viewer: none yet", "all four true", "his", "isolated",
      "auto", 300, "stop the fleet heartbeat"),
 ])
 
@@ -213,7 +213,7 @@ PENDULUM_RACK = _gates("pendulum", "pendulum_rack", [
     ("R2", "Every station to READY from cold, one at a time", "bringup", COMMISSIONING,
      "every installed station READY", "his", "in_place", "auto", 600, "leave one station unhomed"),
     ("R3", "Shared bus voltage stays under max with all stations moving", "performance",
-     "robot_bt leaf CheckBusHealth", "peak bus V <= max_bus_voltage_v", "his code", "in_place", "auto", 300,
+     "robot_skills leaf CheckBusHealth", "peak bus V <= max_bus_voltage_v", "his code", "in_place", "auto", 300,
      "lower max_bus_voltage_v below the regen spike"),
 ])
 
@@ -234,12 +234,12 @@ ARM = _gates("arm", "arm", [
      "(his tool gate)", "standard", "in_place", "auto", 3600,
      "offset one joint zero by 1 deg"),
     ("A5", "Full speed ladder with tracking + bus health", "performance",
-     "robot_bt subtree SpeedLadder + leaves CheckTrackingError, CheckBusHealth", "every rung completes",
+     "robot_skills tree SpeedLadder + leaves CheckTrackingError, CheckBusHealth", "every rung completes",
      "his code", "in_place", "auto", 600, "halve one joint's kp"),
     ("A6", "Claw cycles N times, bus stops found", "performance",
      "robot_skills.skills.pick_place.claw.cycle.identify_bus_stops", "100 cycles, both stops found", "proposed", "isolated",
      "auto", 600, "block the claw half-open", "the robot has a gripper"),
-    ("A7", "Power cycle -> READY unattended", "lifecycle", "robot_bt subtree PreflightCheck after a power cycle",
+    ("A7", "Power cycle -> READY unattended", "lifecycle", "robot_skills tree PreflightCheck after a power cycle",
      "READY, no human", "his", "isolated", "auto", 600, "cut power and clear the power-cycle flag"),
     ("A8", "Recover to READY from N injected bad states (near fold, fault)", "lifecycle",
      "robot_skills.skills.recover.recovery.recover_to_ready (+ recover.five_bar.FoldEscape)", "READY from every state",
@@ -260,7 +260,7 @@ ARM = _gates("arm", "arm", [
 STATION = _gates("station", "station", [
     ("ST1", "Arm + camera + belt segment of record present", "identity", None, "every device of record answers",
      "his", "in_place", "auto", 30, "unplug the camera"),
-    ("ST2", "Comes up from cold incl. scene", "bringup", "robot_bt subtree PreflightCheck (ScanScene, VerifyCollisionScene)",
+    ("ST2", "Comes up from cold incl. scene", "bringup", "robot_skills tree PreflightCheck (ScanScene, VerifyCollisionScene)",
      "PreflightCheck SUCCESS, scene verified", "his", "in_place", "auto", 300, "move a bracket into the scene"),
     ("ST3", "Hand-eye residual within target", "performance", "robot_skills.skills.calibrate.hand_eye.identify_hand_eye",
      "residual <= 5 mm (the 5 mm tool gate)", "proposed", "in_place", "auto", 600, "bump the camera mount"),
@@ -276,14 +276,14 @@ STATION = _gates("station", "station", [
 CELL = _gates("cell", "cell", [
     ("C1", "Every device of the system/wiring description present", "identity", None,
      "cameras, belts, PCs all answer", "his", "in_place", "auto", 60, "unplug one belt drive"),
-    ("C2", "Whole cell to READY from cold", "bringup", "robot_bt subtree PreflightCheck per station + cell PLC",
+    ("C2", "Whole cell to READY from cold", "bringup", "robot_skills tree PreflightCheck per station + cell PLC",
      "READY from cold", "his", "in_place", "auto", 600, "leave one station unhomed"),
     ("C4", "Belt plane and speed within target", "performance", "robot_skills.skills.calibrate.belt_plane.identify_belt_plane",
      "plane residual <= 5 mm; speed within 5 % of set", "proposed", "in_place", "auto", 600,
      "change the belt VFD set speed by 10 %"),
     ("C6", "E-stop / interlocks stop motion", "safety", None, "all motion stops within 0.5 s", "proposed",
      "isolated", "human", 900, "bridge one interlock"),
-    ("C7", "Power AND network loss -> recovers", "lifecycle", "robot_bt subtree PreflightCheck after a power cycle",
+    ("C7", "Power AND network loss -> recovers", "lifecycle", "robot_skills tree PreflightCheck after a power cycle",
      "READY again, unattended", "his", "isolated", "auto", 1200, "pull the network cable and skip the reconnect"),
     ("C8", "Whole-cell update + rollback", "lifecycle", None, "C2 green after each", "his", "isolated", "auto", 1800,
      "ship an update that breaks a station's homing"),

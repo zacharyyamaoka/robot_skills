@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- If not warmed up, warm up, and mark the robot warmed up only when the whole warm-up succeeded. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="EnsureWarmedUp">
+    <Fallback name="WarmedUpOrWarmUp">
+      <IsWarmedUp/>
+      <Sequence name="WarmUpThenMark">
+        <SubTree ID="WarmUp" _autoremap="true"/>
+        <SetWarmedUp/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Condition ID="IsWarmedUp" _mock_duration_ms="0"/>
+    <Action ID="SetWarmedUp" _mock_duration_ms="0"/>
+    <SubTree ID="WarmUp"/>
+  </TreeNodesModel>
+</root>

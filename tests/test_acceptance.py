@@ -223,10 +223,7 @@ def test_preflight_failure_fails_the_first_bringup_gate():
 
 
 def test_committed_xml_equals_generator():
-    repo = Path(robot_bt.__file__).resolve().parents[2]
-    folder = repo / "subtrees" / "acceptance"
-    if not folder.is_dir():
-        pytest.skip("robot_bt checkout without subtrees/acceptance")
+    folder = Path(__file__).resolve().parents[1] / "src" / "robot_skills" / "tasks" / "acceptance" / "trees"
     generated = all_model_xml()
     committed = {p.name: p.read_text() for p in folder.glob("*.xml")}
     assert committed == generated, "regenerate: python -m robot_skills.tasks.acceptance tree --model <m> --out ..."
@@ -276,9 +273,9 @@ class Driver:
 
 
 def test_real_mode_never_passes_what_nothing_checks(tmp_path, monkeypatch):
-    import robot_bt.preflight as preflight
+    import robot_bt.session as session
 
-    monkeypatch.setattr(preflight, "STATE_ROOT", tmp_path / "bt")
+    monkeypatch.setattr(session, "STATE_ROOT", tmp_path / "bt")
     driver = Driver()
     result = run_acceptance_test(("s", "servo"), robot=driver, save=False)
     assert result.mode == "real"
@@ -340,9 +337,9 @@ def test_first_install_needs_a_sign_off():
 
 
 def test_real_mode_carries_measurements_and_the_unit(tmp_path, monkeypatch):
-    import robot_bt.preflight as preflight
+    import robot_bt.session as session
 
-    monkeypatch.setattr(preflight, "STATE_ROOT", tmp_path / "bt")
+    monkeypatch.setattr(session, "STATE_ROOT", tmp_path / "bt")
 
     class Measuring(Driver):
         def _run_gate(self, gate_id):

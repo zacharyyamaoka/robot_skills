@@ -1,0 +1,5 @@
+{"id": "warm_skip", "says": "Once warmed up (and calibrated, homed) the next pass runs none of the bring-up routines.",
+ "blackboard": {},
+ "steps": [{"op": "run"}, {"op": "run"}],
+ "expect": [{"step": 1, "result": "SUCCESS", "not_ran": ["Calibrate", "Home", "WarmUp"],
+             "blackboard": {"warmed_up": true}}]}

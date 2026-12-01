@@ -1,0 +1,5 @@
+{"id": "long_power_cycle", "says": "Powered off a long time (a day): re-home and warm up again; calibration still holds.",
+ "blackboard": {},
+ "steps": [{"op": "run"}, {"op": "power_cycle", "off_s": 86400}, {"op": "run"}],
+ "expect": [{"step": 2, "result": "SUCCESS", "ran": ["Home", "WarmUp"], "not_ran": ["Calibrate"],
+             "blackboard": {"power_cycle_flag": false, "warmed_up": true}}]}

@@ -1,0 +1,6 @@
+{"id": "warmup_retry", "says": "A failed warm-up leaves the robot cold; the next pass tries the warm-up again and, this time, ends ready without recalibrating or re-homing.",
+ "blackboard": {},
+ "steps": [{"op": "fail", "node": "WarmUp"}, {"op": "run"}, {"op": "run"}],
+ "expect": [{"step": 1, "result": "FAILURE", "blackboard": {"warmed_up": false}},
+            {"step": 2, "result": "SUCCESS", "ran": ["WarmUp", "SetWarmedUp"], "not_ran": ["Calibrate", "Home"],
+             "blackboard": {"warmed_up": true}}]}

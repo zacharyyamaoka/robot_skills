@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Coverage and range, slowly: sweep joint space (to and from every joint limit) and the Cartesian workspace, and
+     check after each that the joints moved freely, i.e. space that should be collision-free truly is. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="WarmUpCoverage">
+    <Sequence name="SweepSlowly">
+      <ExecuteJointTrajectory name="JointRangeSweep" trajectory="warmup_joint_range_sweep" time_factor="0.1" nominal_duration_s="12"/>
+      <CheckTrackingError name="JointsMovedFreely"/>
+      <ExecuteJointTrajectory name="WorkspaceSweep" trajectory="warmup_workspace_sweep" time_factor="0.1" nominal_duration_s="12"/>
+      <CheckTrackingError name="WorkspaceWasFree"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Condition ID="CheckTrackingError" _mock_duration_ms="0">
+      <input_port name="peak_tracking_error_deg" type="double" default="{peak_tracking_error_deg}">Largest joint tracking error during the last motion, degrees</input_port>
+      <input_port name="max_tracking_error_deg" type="double" default="{max_tracking_error_deg}">Largest tracking error that still counts as moving freely, degrees</input_port>
+    </Condition>
+    <Action ID="ExecuteJointTrajectory" _mock_duration_ms="10000">
+      <input_port name="trajectory" type="string">Name of the joint trajectory to play</input_port>
+      <input_port name="time_factor" type="double" default="1.0">Speed scale: 0.1 is ten times slower than nominal, 1.0 is full speed</input_port>
+      <input_port name="nominal_duration_s" type="double" default="10">How long the trajectory takes at time factor 1.0, seconds</input_port>
+    </Action>
+  </TreeNodesModel>
+</root>

@@ -1,0 +1,462 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Pre-flight check</title>
+<style>
+:root{--bg:#fff;--ink:#222;--muted:#666;--code:#f5f5f2;--ok:#eef7ee;--okb:#3a3;--line:#ddd}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1b;--ink:#e6e6e6;--muted:#aaa;--code:#262626;--ok:#1f2e1f;
+--okb:#5b5;--line:#333} .tree{background:#fff;border-radius:6px}}
+body{font:15px/1.5 system-ui;max-width:1120px;margin:2em auto;padding:0 16px;color:var(--ink);background:var(--bg)}
+pre{background:var(--code);padding:10px;overflow-x:auto;font-size:13px;margin:0;white-space:pre-wrap}
+h2{margin-top:1.8em} .v{background:var(--ok);border-left:4px solid var(--okb);padding:8px 12px}
+.tree{overflow-x:auto;padding:8px;border:1px solid var(--line)} .tree svg{max-width:none}
+table{border-collapse:collapse;width:100%} td{border-top:1px solid var(--line);padding:6px;vertical-align:top}
+td:first-child{width:30%;font-weight:600} .m{color:var(--muted);font-size:13px}
+</style>
+<h1>Pre-flight check before every robot script</h1>
+<p class=v><b>Every robot script starts with one <code>with preflight(ARM, name, uses=…, scene_id=…) as run:</code> line.</b>
+Whatever state the robot was left in, the PreflightCheck tree recovers, calibrates, homes, calibrates the camera
+(only when the script declares <code>uses=("camera",)</code>), verifies the collision scene and re-checks electrical
+before your code runs. The robot's state is saved with a timestamp afterwards.
+Caveat: the real BAM FB <code>RealArm</code> has no <code>recover_to_ready()</code>, <code>scan_scene()</code> or
+<code>calibrate_camera()</code> yet, so on the real arm a fault ends in <code>NotReady</code>, a camera script stops
+at HasCamera, and the scene is verified only when the deployment passes a
+<code>scene_id</code>.</p>
+
+<h2>The tree</h2>
+<p class=m>→ Sequence (all in order) · ? Fallback (first that succeeds) · ! Inverter · dashed = subtree.
+Green = condition, blue = action. The electrical ramp is drawn folded here and in full below.</p>
+<div class=tree><svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2 1495 904" width="1495" height="904" font-family="system-ui, sans-serif" font-size="12">
+<title>PreflightCheck</title>
+<path d="M141.6,446.0 H154.6 V26.0 H167.6" fill="none" stroke="#aaa"/>
+<path d="M446.0,26.0 H459.0 V11.0 H472.0" fill="none" stroke="#aaa"/>
+<path d="M584.4,11.0 H679.8 V11.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="0.0" width="145.4" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="702.8" y="15.0" fill="#123">IsPowerCycleFlagSet</text>
+<rect x="472.0" y="0.0" width="112.4" height="22" rx="4" fill="#fbefd9" stroke="#b07a20"/>
+<text x="482.0" y="15.0" fill="#222">! NoPowerCycle</text>
+<path d="M446.0,26.0 H459.0 V41.0 H472.0" fill="none" stroke="#aaa"/>
+<rect x="472.0" y="30.0" width="165.2" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="482.0" y="45.0" fill="#123">ClearElectricalChecked</text>
+<rect x="167.6" y="15.0" width="278.4" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="30.0" fill="#222" font-weight="600">? ElectricalRecheckAfterPowerCycle</text>
+<path d="M141.6,446.0 H154.6 V119.8 H167.6" fill="none" stroke="#aaa"/>
+<path d="M324.4,119.8 H459.0 V119.8 H472.0" fill="none" stroke="#aaa"/>
+<path d="M636.4,119.8 H679.8 V86.0 H692.8" fill="none" stroke="#aaa"/>
+<path d="M819.2,86.0 H931.0 V71.0 H944.0" fill="none" stroke="#aaa"/>
+<rect x="944.0" y="60.0" width="191.6" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="954.0" y="75.0" fill="#123">BoardsKeptPowerSinceHoming</text>
+<path d="M819.2,86.0 H931.0 V101.0 H944.0" fill="none" stroke="#aaa"/>
+<path d="M1030.0,101.0 H1148.6 V101.0 H1161.6" fill="none" stroke="#aaa"/>
+<rect x="1161.6" y="90.0" width="145.4" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="1171.6" y="105.0" fill="#123">IsPowerCycleFlagSet</text>
+<rect x="944.0" y="90.0" width="86.0" height="22" rx="4" fill="#fbefd9" stroke="#b07a20"/>
+<text x="954.0" y="105.0" fill="#222">! FlagDown</text>
+<rect x="692.8" y="75.0" width="126.4" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="702.8" y="90.0" fill="#222" font-weight="600">→ NoPowerCycle</text>
+<path d="M636.4,119.8 H679.8 V153.5 H692.8" fill="none" stroke="#aaa"/>
+<path d="M880.0,153.5 H931.0 V131.0 H944.0" fill="none" stroke="#aaa"/>
+<rect x="944.0" y="120.0" width="86.0" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="954.0" y="135.0" fill="#123">ClearHomed</text>
+<path d="M880.0,153.5 H931.0 V176.0 H944.0" fill="none" stroke="#aaa"/>
+<path d="M1089.4,176.0 H1148.6 V176.0 H1161.6" fill="none" stroke="#aaa"/>
+<path d="M1318.4,176.0 H1354.2 V161.0 H1367.2" fill="none" stroke="#aaa"/>
+<rect x="1367.2" y="150.0" width="125.6" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="1377.2" y="165.0" fill="#123">IsIdleLongerThan</text>
+<path d="M1318.4,176.0 H1354.2 V191.0 H1367.2" fill="none" stroke="#aaa"/>
+<rect x="1367.2" y="180.0" width="105.8" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="1377.2" y="195.0" fill="#123">ClearWarmedUp</text>
+<rect x="1161.6" y="165.0" width="156.8" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="1171.6" y="180.0" fill="#222" font-weight="600">→ LongOffMeansCold</text>
+<rect x="944.0" y="165.0" width="145.4" height="22" rx="4" fill="#fbefd9" stroke="#b07a20"/>
+<text x="954.0" y="180.0" fill="#222">✓ ColdOnlyIfLongOff</text>
+<rect x="692.8" y="142.5" width="187.2" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="702.8" y="157.5" fill="#222" font-weight="600">→ UndoWhatPowerOffLost</text>
+<rect x="472.0" y="108.8" width="164.4" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="482.0" y="123.8" fill="#222" font-weight="600">? PowerCycleHandled</text>
+<rect x="167.6" y="108.8" width="156.8" height="22" rx="4" fill="#ffffff" stroke="#7a4bb0" stroke-dasharray="4 3"/>
+<text x="177.6" y="123.8" fill="#4a2a7a" font-weight="600">⧉ HandlePowerCycle</text>
+<path d="M141.6,446.0 H154.6 V254.8 H167.6" fill="none" stroke="#aaa"/>
+<path d="M324.4,254.8 H459.0 V221.0 H472.0" fill="none" stroke="#aaa"/>
+<path d="M571.2,221.0 H679.8 V221.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="210.0" width="79.4" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="702.8" y="225.0" fill="#123">IsFaulted</text>
+<rect x="472.0" y="210.0" width="99.2" height="22" rx="4" fill="#fbefd9" stroke="#b07a20"/>
+<text x="482.0" y="225.0" fill="#222">! NotFaulted</text>
+<path d="M324.4,254.8 H459.0 V288.5 H472.0" fill="none" stroke="#aaa"/>
+<path d="M560.4,288.5 H679.8 V266.0 H692.8" fill="none" stroke="#aaa"/>
+<path d="M918.0,266.0 H931.0 V251.0 H944.0" fill="none" stroke="#aaa"/>
+<rect x="944.0" y="240.0" width="145.4" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="954.0" y="255.0" fill="#123">IsPowerCycleFlagSet</text>
+<path d="M918.0,266.0 H931.0 V281.0 H944.0" fill="none" stroke="#aaa"/>
+<rect x="944.0" y="270.0" width="112.4" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="954.0" y="285.0" fill="#123">RecoverToReady</text>
+<rect x="692.8" y="255.0" width="225.2" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="702.8" y="270.0" fill="#222" font-weight="600">? HomingRecoversAPowerCycle</text>
+<path d="M560.4,288.5 H679.8 V311.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="300.0" width="99.2" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="702.8" y="315.0" fill="#123">ClearFaulted</text>
+<rect x="472.0" y="277.5" width="88.4" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="482.0" y="292.5" fill="#222" font-weight="600">→ Recover</text>
+<rect x="167.6" y="243.8" width="156.8" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="258.8" fill="#222" font-weight="600">? RecoverIfFaulted</text>
+<path d="M141.6,446.0 H154.6 V356.0 H167.6" fill="none" stroke="#aaa"/>
+<path d="M324.4,356.0 H459.0 V356.0 H472.0" fill="none" stroke="#aaa"/>
+<path d="M666.8,356.0 H679.8 V341.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="330.0" width="99.2" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="702.8" y="345.0" fill="#123">IsCalibrated</text>
+<path d="M666.8,356.0 H679.8 V371.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="360.0" width="79.4" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="702.8" y="375.0" fill="#123">Calibrate</text>
+<rect x="472.0" y="345.0" width="194.8" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="482.0" y="360.0" fill="#222" font-weight="600">? CalibratedOrCalibrate</text>
+<rect x="167.6" y="345.0" width="156.8" height="22" rx="4" fill="#ffffff" stroke="#7a4bb0" stroke-dasharray="4 3"/>
+<text x="177.6" y="360.0" fill="#4a2a7a" font-weight="600">⧉ EnsureCalibrated</text>
+<path d="M141.6,446.0 H154.6 V416.0 H167.6" fill="none" stroke="#aaa"/>
+<path d="M286.4,416.0 H459.0 V416.0 H472.0" fill="none" stroke="#aaa"/>
+<path d="M590.8,416.0 H679.8 V401.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="390.0" width="66.2" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="702.8" y="405.0" fill="#123">IsHomed</text>
+<path d="M590.8,416.0 H679.8 V431.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="420.0" width="46.4" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="702.8" y="435.0" fill="#123">Home</text>
+<rect x="472.0" y="405.0" width="118.8" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="482.0" y="420.0" fill="#222" font-weight="600">? HomedOrHome</text>
+<rect x="167.6" y="405.0" width="118.8" height="22" rx="4" fill="#ffffff" stroke="#7a4bb0" stroke-dasharray="4 3"/>
+<text x="177.6" y="420.0" fill="#4a2a7a" font-weight="600">⧉ EnsureHomed</text>
+<path d="M141.6,446.0 H154.6 V487.2 H167.6" fill="none" stroke="#aaa"/>
+<path d="M370.0,487.2 H459.0 V461.0 H472.0" fill="none" stroke="#aaa"/>
+<path d="M617.4,461.0 H679.8 V461.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="450.0" width="105.8" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="702.8" y="465.0" fill="#123">Uses · camera</text>
+<rect x="472.0" y="450.0" width="145.4" height="22" rx="4" fill="#fbefd9" stroke="#b07a20"/>
+<text x="482.0" y="465.0" fill="#222">! ScriptSkipsCamera</text>
+<path d="M370.0,487.2 H459.0 V513.5 H472.0" fill="none" stroke="#aaa"/>
+<path d="M644.0,513.5 H679.8 V491.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="480.0" width="79.4" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="702.8" y="495.0" fill="#123">HasCamera</text>
+<path d="M644.0,513.5 H679.8 V536.0 H692.8" fill="none" stroke="#aaa"/>
+<path d="M826.8,536.0 H931.0 V521.0 H944.0" fill="none" stroke="#aaa"/>
+<rect x="944.0" y="510.0" width="138.8" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="954.0" y="525.0" fill="#123">IsCameraCalibrated</text>
+<path d="M826.8,536.0 H931.0 V551.0 H944.0" fill="none" stroke="#aaa"/>
+<rect x="944.0" y="540.0" width="119.0" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="954.0" y="555.0" fill="#123">CalibrateCamera</text>
+<rect x="692.8" y="525.0" width="134.0" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="702.8" y="540.0" fill="#222" font-weight="600">? CalibrateOnce</text>
+<rect x="472.0" y="502.5" width="172.0" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="482.0" y="517.5" fill="#222" font-weight="600">→ CalibrateTheCamera</text>
+<rect x="167.6" y="476.2" width="202.4" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="491.2" fill="#222" font-weight="600">? EnsureCameraCalibrated</text>
+<path d="M141.6,446.0 H154.6 V631.6 H167.6" fill="none" stroke="#aaa"/>
+<path d="M347.2,631.6 H459.0 V581.0 H472.0" fill="none" stroke="#aaa"/>
+<rect x="472.0" y="570.0" width="178.4" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="482.0" y="585.0" fill="#123">IsCollisionSceneVerified</text>
+<path d="M347.2,631.6 H459.0 V682.2 H472.0" fill="none" stroke="#aaa"/>
+<path d="M613.6,682.2 H679.8 V648.5 H692.8" fill="none" stroke="#aaa"/>
+<path d="M864.8,648.5 H931.0 V626.0 H944.0" fill="none" stroke="#aaa"/>
+<path d="M1056.4,626.0 H1148.6 V626.0 H1161.6" fill="none" stroke="#aaa"/>
+<path d="M1341.2,626.0 H1354.2 V611.0 H1367.2" fill="none" stroke="#aaa"/>
+<rect x="1367.2" y="600.0" width="105.8" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="1377.2" y="615.0" fill="#123">Uses · camera</text>
+<path d="M1341.2,626.0 H1354.2 V641.0 H1367.2" fill="none" stroke="#aaa"/>
+<rect x="1367.2" y="630.0" width="99.2" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="1377.2" y="645.0" fill="#123">CanScanScene</text>
+<rect x="1161.6" y="615.0" width="179.6" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="1171.6" y="630.0" fill="#222" font-weight="600">→ UsesAScanningCamera</text>
+<rect x="944.0" y="615.0" width="112.4" height="22" rx="4" fill="#fbefd9" stroke="#b07a20"/>
+<text x="954.0" y="630.0" fill="#222">! NoCameraScan</text>
+<path d="M864.8,648.5 H931.0 V671.0 H944.0" fill="none" stroke="#aaa"/>
+<rect x="944.0" y="660.0" width="79.4" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="954.0" y="675.0" fill="#123">ScanScene</text>
+<rect x="692.8" y="637.5" width="172.0" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="702.8" y="652.5" fill="#222" font-weight="600">? ScanIfUsingACamera</text>
+<path d="M613.6,682.2 H679.8 V716.0 H692.8" fill="none" stroke="#aaa"/>
+<path d="M887.6,716.0 H931.0 V701.0 H944.0" fill="none" stroke="#aaa"/>
+<path d="M1023.4,701.0 H1148.6 V701.0 H1161.6" fill="none" stroke="#aaa"/>
+<rect x="1161.6" y="690.0" width="132.2" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="1171.6" y="705.0" fill="#123">HasCollisionScene</text>
+<rect x="944.0" y="690.0" width="79.4" height="22" rx="4" fill="#fbefd9" stroke="#b07a20"/>
+<text x="954.0" y="705.0" fill="#222">! NoScene</text>
+<path d="M887.6,716.0 H931.0 V731.0 H944.0" fill="none" stroke="#aaa"/>
+<rect x="944.0" y="720.0" width="152.0" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="954.0" y="735.0" fill="#123">VerifyCollisionScene</text>
+<rect x="692.8" y="705.0" width="194.8" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="702.8" y="720.0" fill="#222" font-weight="600">? VerifyIfThereIsAScene</text>
+<rect x="472.0" y="671.2" width="141.6" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="482.0" y="686.2" fill="#222" font-weight="600">→ ScanThenVerify</text>
+<rect x="167.6" y="620.6" width="179.6" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="635.6" fill="#222" font-weight="600">? EnsureSceneVerified</text>
+<path d="M141.6,446.0 H154.6 V783.5 H167.6" fill="none" stroke="#aaa"/>
+<path d="M377.6,783.5 H459.0 V761.0 H472.0" fill="none" stroke="#aaa"/>
+<rect x="472.0" y="750.0" width="145.4" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="482.0" y="765.0" fill="#123">IsElectricalChecked</text>
+<path d="M377.6,783.5 H459.0 V806.0 H472.0" fill="none" stroke="#aaa"/>
+<path d="M628.8,806.0 H679.8 V791.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="780.0" width="149.2" height="22" rx="4" fill="#ffffff" stroke="#7a4bb0" stroke-dasharray="4 3"/>
+<text x="702.8" y="795.0" fill="#4a2a7a" font-weight="600">⧉ WarmUpSpeedRamp</text>
+<path d="M628.8,806.0 H679.8 V821.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="810.0" width="152.0" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="702.8" y="825.0" fill="#123">SetElectricalChecked</text>
+<rect x="472.0" y="795.0" width="156.8" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="482.0" y="810.0" fill="#222" font-weight="600">→ ElectricalWarmUp</text>
+<rect x="167.6" y="772.5" width="210.0" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="787.5" fill="#222" font-weight="600">? EnsureElectricalChecked</text>
+<path d="M141.6,446.0 H154.6 V866.0 H167.6" fill="none" stroke="#aaa"/>
+<path d="M362.4,866.0 H459.0 V851.0 H472.0" fill="none" stroke="#aaa"/>
+<path d="M571.2,851.0 H679.8 V851.0 H692.8" fill="none" stroke="#aaa"/>
+<rect x="692.8" y="840.0" width="145.4" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="702.8" y="855.0" fill="#123">IsPowerCycleFlagSet</text>
+<rect x="472.0" y="840.0" width="99.2" height="22" rx="4" fill="#fbefd9" stroke="#b07a20"/>
+<text x="482.0" y="855.0" fill="#222">! FlagNotSet</text>
+<path d="M362.4,866.0 H459.0 V881.0 H472.0" fill="none" stroke="#aaa"/>
+<rect x="472.0" y="870.0" width="145.4" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="482.0" y="885.0" fill="#123">ClearPowerCycleFlag</text>
+<rect x="167.6" y="855.0" width="194.8" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="870.0" fill="#222" font-weight="600">? LowerFlagOnceCaughtUp</text>
+<rect x="0.0" y="435.0" width="141.6" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="10.0" y="450.0" fill="#222" font-weight="600">→ PreflightCheck</text>
+</svg></div>
+<h3>WarmUpSpeedRamp: the electrical warm-up</h3>
+<p class=m>Same trajectory at 0.1 → 1.0 time factor, bus health checked after each; the first trip stops it.</p>
+<div class=tree><svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2 583 304" width="583" height="304" font-family="system-ui, sans-serif" font-size="12">
+<title>WarmUpSpeedRamp</title>
+<path d="M141.6,146.0 H154.6 V26.0 H167.6" fill="none" stroke="#aaa"/>
+<path d="M263.6,26.0 H284.2 V11.0 H297.2" fill="none" stroke="#aaa"/>
+<rect x="297.2" y="0.0" width="277.4" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="307.2" y="15.0" fill="#123">ExecuteJointTrajectory · PickPlaceAt0_1</text>
+<path d="M263.6,26.0 H284.2 V41.0 H297.2" fill="none" stroke="#aaa"/>
+<rect x="297.2" y="30.0" width="198.2" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="307.2" y="45.0" fill="#123">CheckBusHealth · BusOkAt0_1</text>
+<rect x="167.6" y="15.0" width="96.0" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="30.0" fill="#222" font-weight="600">→ Speed0_1</text>
+<path d="M141.6,146.0 H154.6 V86.0 H167.6" fill="none" stroke="#aaa"/>
+<path d="M271.2,86.0 H284.2 V71.0 H297.2" fill="none" stroke="#aaa"/>
+<rect x="297.2" y="60.0" width="284.0" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="307.2" y="75.0" fill="#123">ExecuteJointTrajectory · PickPlaceAt0_25</text>
+<path d="M271.2,86.0 H284.2 V101.0 H297.2" fill="none" stroke="#aaa"/>
+<rect x="297.2" y="90.0" width="204.8" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="307.2" y="105.0" fill="#123">CheckBusHealth · BusOkAt0_25</text>
+<rect x="167.6" y="75.0" width="103.6" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="90.0" fill="#222" font-weight="600">→ Speed0_25</text>
+<path d="M141.6,146.0 H154.6 V146.0 H167.6" fill="none" stroke="#aaa"/>
+<path d="M263.6,146.0 H284.2 V131.0 H297.2" fill="none" stroke="#aaa"/>
+<rect x="297.2" y="120.0" width="277.4" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="307.2" y="135.0" fill="#123">ExecuteJointTrajectory · PickPlaceAt0_5</text>
+<path d="M263.6,146.0 H284.2 V161.0 H297.2" fill="none" stroke="#aaa"/>
+<rect x="297.2" y="150.0" width="198.2" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="307.2" y="165.0" fill="#123">CheckBusHealth · BusOkAt0_5</text>
+<rect x="167.6" y="135.0" width="96.0" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="150.0" fill="#222" font-weight="600">→ Speed0_5</text>
+<path d="M141.6,146.0 H154.6 V206.0 H167.6" fill="none" stroke="#aaa"/>
+<path d="M271.2,206.0 H284.2 V191.0 H297.2" fill="none" stroke="#aaa"/>
+<rect x="297.2" y="180.0" width="284.0" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="307.2" y="195.0" fill="#123">ExecuteJointTrajectory · PickPlaceAt0_75</text>
+<path d="M271.2,206.0 H284.2 V221.0 H297.2" fill="none" stroke="#aaa"/>
+<rect x="297.2" y="210.0" width="204.8" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="307.2" y="225.0" fill="#123">CheckBusHealth · BusOkAt0_75</text>
+<rect x="167.6" y="195.0" width="103.6" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="210.0" fill="#222" font-weight="600">→ Speed0_75</text>
+<path d="M141.6,146.0 H154.6 V266.0 H167.6" fill="none" stroke="#aaa"/>
+<path d="M263.6,266.0 H284.2 V251.0 H297.2" fill="none" stroke="#aaa"/>
+<rect x="297.2" y="240.0" width="277.4" height="22" rx="4" fill="#dbeafe" stroke="#3b6fb6"/>
+<text x="307.2" y="255.0" fill="#123">ExecuteJointTrajectory · PickPlaceAt1_0</text>
+<path d="M263.6,266.0 H284.2 V281.0 H297.2" fill="none" stroke="#aaa"/>
+<rect x="297.2" y="270.0" width="198.2" height="22" rx="11.0" fill="#dcf2dc" stroke="#3a8a3a"/>
+<text x="307.2" y="285.0" fill="#123">CheckBusHealth · BusOkAt1_0</text>
+<rect x="167.6" y="255.0" width="96.0" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="177.6" y="270.0" fill="#222" font-weight="600">→ Speed1_0</text>
+<rect x="0.0" y="135.0" width="141.6" height="22" rx="4" fill="#f1f1ee" stroke="#777"/>
+<text x="10.0" y="150.0" fill="#222" font-weight="600">→ RampTimeFactor</text>
+</svg></div>
+
+<h2>Capabilities: a script says what it uses</h2>
+<p>Zach, Dec 1: "You can submit what type of capabilities you will test on the robot and that will determine like
+what type of preflight checks need to run. If you are not gonna use the camera then we don't need to do those
+things!" So <code>preflight(ARM, name, uses=("camera",))</code>. Known capabilities: <code>camera</code>. Each gates
+only its own checks; a typo raises <code>ValueError</code> so it can never silently skip one.</p>
+<table>
+<tr><td><code>uses</code> has camera?</td><td>Robot has a camera?</td></tr>
+<tr><td>no</td><td>anything → no camera calibration, no camera scene scan</td></tr>
+<tr><td>yes</td><td>yes → calibrate once (until <code>reassembled</code> / <code>camera-moved</code>), then scan the scene with it</td></tr>
+<tr><td>yes</td><td>no → <code>NotReady</code> before your code runs</td></tr>
+</table>
+
+<h2>The template agents copy</h2>
+<p class=m><code>examples/template.py</code> in robot_skills. Put your code under the <code>with</code>.</p>
+<pre>&quot;&quot;&quot;Robot script template. Copy it; put your code under `with`.
+
+    env -u VIRTUAL_ENV uv run --directory /home/bam/robot_skills --extra bt python examples/template.py
+
+`preflight` loads the robot&#x27;s last state and ticks tasks/trees/PreflightCheck.xml to completion: power cycled → re-home,
+faulted → Recover to Ready, not calibrated → calibrate, not homed → home, script uses the camera → calibrate it once
+(stops if the robot has none), scene not verified → scan (if the script uses a camera) and
+verify, electrical not checked since a power cycle or reassembly → speed ramp. Then it runs your block and saves the
+state stamped to ~/.local/share/robot_bt/&lt;name&gt;/ (a crash is saved as `faulted`, so the next launch recovers first).
+Rebuilt or rewired the robot? `python3 -m robot_skills.tasks.preflight reassembled &lt;name&gt;` makes the next check ramp again.
+&quot;&quot;&quot;
+
+from robot_skills.tasks.preflight import preflight
+
+ARM = None  # None: dry run on mocks. A driver (home, calibrate, execute_joint_trajectory, recover_to_ready) drives it.
+USES = ()  # what the script uses beyond the arm: (&quot;camera&quot;,) adds camera calibration + a camera scene scan
+SCENE = None  # the deployment&#x27;s collision-scene revision, e.g. &quot;bam_fb_cell@r12&quot;; None: the camera&#x27;s, or skip
+
+with preflight(ARM, &quot;my_arm&quot;, uses=USES, scene_id=SCENE) as run:
+    print(f&quot;ready; pre-flight ran: {&#x27;, &#x27;.join(run.ran) or &#x27;nothing&#x27;}; move at time factor &lt;= {run.speed}&quot;)
+    # ---- your code here: move no faster than run.speed; run.mark(key=value) to leave a note for the next launch ----
+</pre>
+
+<h2>Live runs on mocks (built by this report's builder, just now)</h2>
+<table><tr><td>1. Fresh robot, no scene, no camera</td><td><pre>ready; pre-flight ran: Calibrate, Home, ExecuteJointTrajectory, ExecuteJointTrajectory, ExecuteJointTrajectory, ExecuteJointTrajectory, ExecuteJointTrajectory, SetElectricalChecked; move at time factor &lt;= 1.0</pre></td></tr><tr><td>2. Run again: already ready</td><td><pre>ready; pre-flight ran: nothing; move at time factor &lt;= 1.0</pre></td></tr><tr><td>3. Deployment hands a scene revision</td><td><pre>pre-flight ran: VerifyCollisionScene</pre></td></tr><tr><td>4. Same scene again: verified once is enough</td><td><pre>pre-flight ran: nothing</pre></td></tr><tr><td>5. Scene revised (r13): verify again</td><td><pre>pre-flight ran: VerifyCollisionScene</pre></td></tr><tr><td>6. Script raises mid-move</td><td><pre>Traceback (most recent call last):
+  File &quot;&lt;string&gt;&quot;, line 4, in &lt;module&gt;
+RuntimeError: guard trip mid-move</pre></td></tr><tr><td>7. Next launch recovers first</td><td><pre>pre-flight ran: RecoverToReady, ClearFaulted</pre></td></tr><tr><td>8. Person flags a reassembly</td><td><pre>electrical re-check (and camera recalibration) flagged: /tmp/preflight-demo-a_s6hs5z/my_arm/2026-12-01T14-20-24.334520Z.json</pre></td></tr><tr><td>9. Next launch re-runs the electrical ramp</td><td><pre>pre-flight ran: ExecuteJointTrajectory, ExecuteJointTrajectory, ExecuteJointTrajectory, ExecuteJointTrajectory, ExecuteJointTrajectory, SetElectricalChecked</pre></td></tr><tr><td>10. A script that uses the camera: calibrate it once</td><td><pre>pre-flight ran: CalibrateCamera</pre></td></tr><tr><td>11. The next camera script: already calibrated</td><td><pre>pre-flight ran: nothing</pre></td></tr><tr><td>12. A script without the camera: no camera checks</td><td><pre>pre-flight ran: nothing</pre></td></tr><tr><td>13. Camera bumped, flagged</td><td><pre>camera recalibration flagged: /tmp/preflight-demo-a_s6hs5z/my_arm/2026-12-01T14-21-31.509931Z.json</pre></td></tr><tr><td>14. Next camera script recalibrates</td><td><pre>pre-flight ran: CalibrateCamera</pre></td></tr><tr><td>15. Typo in uses: refused before anything runs</td><td><pre>  File &quot;/home/bam/bam_ws/src/core/robot_skills/src/robot_skills/tasks/preflight.py&quot;, line 59, in preflight
+    raise ValueError(f&quot;unknown capabilities {unknown}; known: {list(CAPABILITIES)}&quot;)
+ValueError: unknown capabilities [&#x27;camra&#x27;]; known: [&#x27;camera&#x27;]</pre></td></tr></table>
+<p class=m>Stamped saves left behind, one per run (plus <code>latest.json</code>):</p>
+<pre>2026-12-01T14-20-15.299063Z.json
+2026-12-01T14-20-16.042411Z.json
+2026-12-01T14-20-16.794503Z.json
+2026-12-01T14-20-18.939349Z.json
+2026-12-01T14-20-19.892237Z.json
+2026-12-01T14-20-21.495286Z.json
+2026-12-01T14-20-22.299778Z.json
+2026-12-01T14-20-24.334520Z.json
+2026-12-01T14-20-25.181778Z.json
+2026-12-01T14-20-28.194890Z.json
+2026-12-01T14-20-50.856922Z.json
+2026-12-01T14-21-30.494587Z.json
+2026-12-01T14-21-31.509931Z.json
+2026-12-01T14-21-36.084456Z.json
+latest.json</pre>
+
+<h2>Tests</h2>
+<pre>.....................................                                    [100%]
+37 passed in 6.48s</pre>
+<p class=m>Mutation check: with IsCollisionSceneVerified, IsElectricalChecked or IsFaulted forced to FAILURE, and Uses,
+IsCameraCalibrated or HasCamera forced to SUCCESS, the pre-flight tests go red (10, 3 and 1 fail for the camera
+three); restored, all green (measured 2026-11-30 in robot_bt, before the tree moved here).</p>
+
+<h2>Where it lives</h2>
+<p>robot_skills, as a <b>task</b> (Zach, Dec 1: "preflight check I would call like a task as it involves many
+skills"): the tree is <code>src/robot_skills/tasks/trees/PreflightCheck.xml</code>, its runner
+<code>robot_skills.tasks.preflight</code>, its state checks in <code>tasks/leaves/</code>, the skills it calls (Home,
+Calibrate, RecoverToReady, CalibrateCamera, ScanScene, VerifyCollisionScene, the speed-ramp subtree) in
+<code>skills/leaves/</code> and <code>skills/trees/</code>. robot_bt is the tool that loads, ticks and draws it
+(<code>robot_bt.session</code> does load-tick-run-save). <code>from robot_bt.preflight import preflight</code> still
+works, with a DeprecationWarning.</p>
+
+<h2>Source: tasks/trees/PreflightCheck.xml</h2>
+<details><summary>show the XML</summary><pre>&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;!-- Pre-flight check: run before every robot script. Whatever state the robot was left in, get it ready to fly again.
+     Zach, Nov 30 2026: &quot;prior to script you can always just run the behaviour tree ... regardless of what its in it
+     can get it ready for you to run it again&quot;, &quot;if its not homed than home it. If its failed maybe in a singularity
+     than run the recovery skill&quot;, and &quot;call this pre-flight checks&quot;.
+     WHY a tree, not agent habit: the policy is explicit and the same for every agent, not soft AI context.
+     WHY recovery keeps `homed`: a fault does not lose joint references; a power cycle does (HandlePowerCycle).
+     The warm-up is the scene check, then the electrical ramp (Zach, Nov 30: &quot;verification of the collision scene&quot; and
+     &quot;verification of electrical as you go a bit faster and faster&quot;). The scene is verified once per scene identity
+     and power-on; with no scene given and no camera it is skipped. The electrical ramp runs after any power cycle or
+     a flagged reassembly. Ticking it on a ready robot runs nothing.
+     Capabilities (Zach, Dec 1 2026: &quot;You can submit what type of capabilities you will test on the robot and that will
+     determine like what type of preflight checks need to run. If you are not gonna use the camera then we don&#x27;t need
+     to do those things!&quot;): the script declares `uses`; camera calibration and the camera scene scan run only for a
+     script that uses the camera. A script that uses a camera the robot lacks stops at HasCamera. --&gt;
+&lt;root BTCPP_format=&quot;4&quot; main_tree_to_execute=&quot;PreflightCheck&quot;&gt;
+  &lt;BehaviorTree ID=&quot;PreflightCheck&quot;&gt;
+    &lt;Sequence name=&quot;PreflightCheck&quot;&gt;
+      &lt;Fallback name=&quot;ElectricalRecheckAfterPowerCycle&quot;&gt;
+        &lt;Inverter name=&quot;NoPowerCycle&quot;&gt;
+          &lt;IsPowerCycleFlagSet/&gt;
+        &lt;/Inverter&gt;
+        &lt;ClearElectricalChecked/&gt;
+      &lt;/Fallback&gt;
+      &lt;SubTree ID=&quot;HandlePowerCycle&quot; _autoremap=&quot;true&quot;/&gt;
+      &lt;Fallback name=&quot;RecoverIfFaulted&quot;&gt;
+        &lt;Inverter name=&quot;NotFaulted&quot;&gt;
+          &lt;IsFaulted/&gt;
+        &lt;/Inverter&gt;
+        &lt;Sequence name=&quot;Recover&quot;&gt;
+          &lt;Fallback name=&quot;HomingRecoversAPowerCycle&quot;&gt;
+            &lt;IsPowerCycleFlagSet/&gt;
+            &lt;RecoverToReady/&gt;
+          &lt;/Fallback&gt;
+          &lt;ClearFaulted/&gt;
+        &lt;/Sequence&gt;
+      &lt;/Fallback&gt;
+      &lt;SubTree ID=&quot;EnsureCalibrated&quot; _autoremap=&quot;true&quot;/&gt;
+      &lt;SubTree ID=&quot;EnsureHomed&quot; _autoremap=&quot;true&quot;/&gt;
+      &lt;Fallback name=&quot;EnsureCameraCalibrated&quot;&gt;
+        &lt;Inverter name=&quot;ScriptSkipsCamera&quot;&gt;
+          &lt;Uses name=&quot;camera&quot; capability=&quot;camera&quot;/&gt;
+        &lt;/Inverter&gt;
+        &lt;Sequence name=&quot;CalibrateTheCamera&quot;&gt;
+          &lt;HasCamera/&gt;
+          &lt;Fallback name=&quot;CalibrateOnce&quot;&gt;
+            &lt;IsCameraCalibrated/&gt;
+            &lt;CalibrateCamera/&gt;
+          &lt;/Fallback&gt;
+        &lt;/Sequence&gt;
+      &lt;/Fallback&gt;
+      &lt;Fallback name=&quot;EnsureSceneVerified&quot;&gt;
+        &lt;IsCollisionSceneVerified/&gt;
+        &lt;Sequence name=&quot;ScanThenVerify&quot;&gt;
+          &lt;Fallback name=&quot;ScanIfUsingACamera&quot;&gt;
+            &lt;Inverter name=&quot;NoCameraScan&quot;&gt;
+              &lt;Sequence name=&quot;UsesAScanningCamera&quot;&gt;
+                &lt;Uses name=&quot;camera&quot; capability=&quot;camera&quot;/&gt;
+                &lt;CanScanScene/&gt;
+              &lt;/Sequence&gt;
+            &lt;/Inverter&gt;
+            &lt;ScanScene/&gt;
+          &lt;/Fallback&gt;
+          &lt;Fallback name=&quot;VerifyIfThereIsAScene&quot;&gt;
+            &lt;Inverter name=&quot;NoScene&quot;&gt;
+              &lt;HasCollisionScene/&gt;
+            &lt;/Inverter&gt;
+            &lt;VerifyCollisionScene scene_id=&quot;{collision_scene_id}&quot;/&gt;
+          &lt;/Fallback&gt;
+        &lt;/Sequence&gt;
+      &lt;/Fallback&gt;
+      &lt;Fallback name=&quot;EnsureElectricalChecked&quot;&gt;
+        &lt;IsElectricalChecked/&gt;
+        &lt;Sequence name=&quot;ElectricalWarmUp&quot;&gt;
+          &lt;SubTree ID=&quot;WarmUpSpeedRamp&quot; _autoremap=&quot;true&quot;/&gt;
+          &lt;SetElectricalChecked/&gt;
+        &lt;/Sequence&gt;
+      &lt;/Fallback&gt;
+      &lt;Fallback name=&quot;LowerFlagOnceCaughtUp&quot;&gt;
+        &lt;Inverter name=&quot;FlagNotSet&quot;&gt;
+          &lt;IsPowerCycleFlagSet/&gt;
+        &lt;/Inverter&gt;
+        &lt;ClearPowerCycleFlag/&gt;
+      &lt;/Fallback&gt;
+    &lt;/Sequence&gt;
+  &lt;/BehaviorTree&gt;
+  &lt;TreeNodesModel&gt;
+    &lt;Action ID=&quot;CalibrateCamera&quot; _mock_duration_ms=&quot;60000&quot;/&gt;
+    &lt;Condition ID=&quot;CanScanScene&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Action ID=&quot;ClearElectricalChecked&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Action ID=&quot;ClearFaulted&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Action ID=&quot;ClearPowerCycleFlag&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Condition ID=&quot;HasCamera&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Condition ID=&quot;HasCollisionScene&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Condition ID=&quot;IsCameraCalibrated&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Condition ID=&quot;IsCollisionSceneVerified&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Condition ID=&quot;IsElectricalChecked&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Condition ID=&quot;IsFaulted&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Condition ID=&quot;IsPowerCycleFlagSet&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Action ID=&quot;RecoverToReady&quot; _mock_duration_ms=&quot;20000&quot;/&gt;
+    &lt;Action ID=&quot;ScanScene&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Action ID=&quot;SetElectricalChecked&quot; _mock_duration_ms=&quot;0&quot;/&gt;
+    &lt;Condition ID=&quot;Uses&quot; _mock_duration_ms=&quot;0&quot;&gt;
+      &lt;input_port name=&quot;capability&quot; type=&quot;std::string&quot;&gt;A capability the script declared, e.g. camera&lt;/input_port&gt;
+    &lt;/Condition&gt;
+    &lt;Action ID=&quot;VerifyCollisionScene&quot; _mock_duration_ms=&quot;3000&quot;&gt;
+      &lt;input_port name=&quot;scene_id&quot; type=&quot;std::string&quot;&gt;Current scene identity including its revision&lt;/input_port&gt;
+    &lt;/Action&gt;
+    &lt;SubTree ID=&quot;EnsureCalibrated&quot;/&gt;
+    &lt;SubTree ID=&quot;EnsureHomed&quot;/&gt;
+    &lt;SubTree ID=&quot;HandlePowerCycle&quot;/&gt;
+    &lt;SubTree ID=&quot;WarmUpSpeedRamp&quot;/&gt;
+  &lt;/TreeNodesModel&gt;
+&lt;/root&gt;
+</pre></details>

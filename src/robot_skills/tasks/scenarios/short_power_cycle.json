@@ -1,0 +1,6 @@
+{"id": "short_power_cycle", "says": "A brief power cycle raises the Power Cycle Flag: re-home, keep the warm-up, clear the flag.",
+ "blackboard": {},
+ "steps": [{"op": "run"}, {"op": "power_cycle", "off_s": 300}, {"op": "run"}],
+ "expect": [{"step": 1, "blackboard": {"power_cycle_flag": true}},
+            {"step": 2, "result": "SUCCESS", "ran": ["Home"], "not_ran": ["Calibrate", "WarmUp"],
+             "blackboard": {"power_cycle_flag": false, "homed": true, "warmed_up": true}}]}

@@ -9,8 +9,8 @@ TREE (stage order, a red stage stops the run, every injected fault is caught, th
 file says mode="mock" and Deployment DB shows it as "tree checked in mock, not run on the robot". On a robot, a gate
 with no check or a driver without `run_gate` reports not_run, never pass.
 
-robot_bt is imported here, lazily, only: robot_bt imports robot_skills (skill leaves), so a module-level import would be
-a cycle. deployment_db is optional: when importable it supplies a deployment's rung; nothing here needs it.
+robot_bt is imported lazily, so the gate data (gates.py, models.py) stays importable without it; tasks may import
+robot_bt (tests/test_layers.py), and robot_bt no longer imports robot_skills. deployment_db is optional: when importable it supplies a deployment's rung; nothing here needs it.
 """
 
 from __future__ import annotations
@@ -98,11 +98,11 @@ def _resolve(deployment, *, rung: str | None = None, model_name: str | None = No
 
 
 def _robot_bt_repo():
-    """robot_bt's stock repo (leaves + PreflightCheck), imported lazily (no cycle)."""
-    import robot_bt
+    """robot_skills' tree folder (skills/ tasks/ missions/: the leaves, PreflightCheck, RunGate, IsStageGreen), loaded by
+    robot_bt. WHY the old name: tests and callers knew it as robot_bt's stock repo, which it was before 2026-12-01."""
     from robot_bt.repo import Repo
 
-    return Repo.load(Path(robot_bt.__file__).resolve().parents[2])
+    return Repo.load(Path(__file__).resolve().parents[2])
 
 
 def _with_tree(repo, xml: str):
@@ -211,8 +211,8 @@ def run_acceptance_test(deployment, *, robot=None, inject: Iterable[str] = (), s
     if robot is None:
         blackboard = dict(READY)
     else:
-        from robot_bt.preflight import load_state
         from robot_bt.run import bt_state_of
+        from robot_bt.session import load_state
 
         blackboard = _thaw(bt_state_of(load_state(node.id)).blackboard)
     blackboard.update({"gates": {}, "inject_fail": list(inject)})

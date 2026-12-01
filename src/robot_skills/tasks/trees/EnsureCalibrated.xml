@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- If not calibrated, calibrate. Diagnostics may set calibrated back to false at any time; the next tick recalibrates. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="EnsureCalibrated">
+    <Fallback name="CalibratedOrCalibrate">
+      <IsCalibrated/>
+      <Calibrate/>
+    </Fallback>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="Calibrate" _mock_duration_ms="60000"/>
+    <Condition ID="IsCalibrated" _mock_duration_ms="0"/>
+  </TreeNodesModel>
+</root>

@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Pre-flight check: run before every robot script. Whatever state the robot was left in, get it ready to fly again.
+     Zach, Nov 30 2026: "prior to script you can always just run the behaviour tree ... regardless of what its in it
+     can get it ready for you to run it again", "if its not homed than home it. If its failed maybe in a singularity
+     than run the recovery skill", and "call this pre-flight checks".
+     WHY a tree, not agent habit: the policy is explicit and the same for every agent, not soft AI context.
+     WHY recovery keeps `homed`: a fault does not lose joint references; a power cycle does (HandlePowerCycle).
+     The warm-up is the scene check, then the electrical ramp (Zach, Nov 30: "verification of the collision scene" and
+     "verification of electrical as you go a bit faster and faster"). The scene is verified once per scene identity
+     and power-on; with no scene given and no camera it is skipped. The electrical ramp runs after any power cycle or
+     a flagged reassembly. Ticking it on a ready robot runs nothing.
+     Capabilities (Zach, Dec 1 2026: "You can submit what type of capabilities you will test on the robot and that will
+     determine like what type of preflight checks need to run. If you are not gonna use the camera then we don't need
+     to do those things!"): the script declares `uses`; camera calibration and the camera scene scan run only for a
+     script that uses the camera. A script that uses a camera the robot lacks stops at HasCamera. -->
+<root BTCPP_format="4" main_tree_to_execute="PreflightCheck">
+  <BehaviorTree ID="PreflightCheck">
+    <Sequence name="PreflightCheck">
+      <Fallback name="ElectricalRecheckAfterPowerCycle">
+        <Inverter name="NoPowerCycle">
+          <IsPowerCycleFlagSet/>
+        </Inverter>
+        <ClearElectricalChecked/>
+      </Fallback>
+      <SubTree ID="HandlePowerCycle" _autoremap="true"/>
+      <Fallback name="RecoverIfFaulted">
+        <Inverter name="NotFaulted">
+          <IsFaulted/>
+        </Inverter>
+        <Sequence name="Recover">
+          <Fallback name="HomingRecoversAPowerCycle">
+            <IsPowerCycleFlagSet/>
+            <RecoverToReady/>
+          </Fallback>
+          <ClearFaulted/>
+        </Sequence>
+      </Fallback>
+      <SubTree ID="EnsureCalibrated" _autoremap="true"/>
+      <SubTree ID="EnsureHomed" _autoremap="true"/>
+      <Fallback name="EnsureCameraCalibrated">
+        <Inverter name="ScriptSkipsCamera">
+          <Uses name="camera" capability="camera"/>
+        </Inverter>
+        <Sequence name="CalibrateTheCamera">
+          <HasCamera/>
+          <Fallback name="CalibrateOnce">
+            <IsCameraCalibrated/>
+            <CalibrateCamera/>
+          </Fallback>
+        </Sequence>
+      </Fallback>
+      <Fallback name="EnsureSceneVerified">
+        <IsCollisionSceneVerified/>
+        <Sequence name="ScanThenVerify">
+          <Fallback name="ScanIfUsingACamera">
+            <Inverter name="NoCameraScan">
+              <Sequence name="UsesAScanningCamera">
+                <Uses name="camera" capability="camera"/>
+                <CanScanScene/>
+              </Sequence>
+            </Inverter>
+            <ScanScene/>
+          </Fallback>
+          <Fallback name="VerifyIfThereIsAScene">
+            <Inverter name="NoScene">
+              <HasCollisionScene/>
+            </Inverter>
+            <VerifyCollisionScene scene_id="{collision_scene_id}"/>
+          </Fallback>
+        </Sequence>
+      </Fallback>
+      <Fallback name="EnsureElectricalChecked">
+        <IsElectricalChecked/>
+        <Sequence name="ElectricalWarmUp">
+          <SubTree ID="WarmUpSpeedRamp" _autoremap="true"/>
+          <SetElectricalChecked/>
+        </Sequence>
+      </Fallback>
+      <Fallback name="LowerFlagOnceCaughtUp">
+        <Inverter name="FlagNotSet">
+          <IsPowerCycleFlagSet/>
+        </Inverter>
+        <ClearPowerCycleFlag/>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="CalibrateCamera" _mock_duration_ms="60000"/>
+    <Condition ID="CanScanScene" _mock_duration_ms="0"/>
+    <Action ID="ClearElectricalChecked" _mock_duration_ms="0"/>
+    <Action ID="ClearFaulted" _mock_duration_ms="0"/>
+    <Action ID="ClearPowerCycleFlag" _mock_duration_ms="0"/>
+    <Condition ID="HasCamera" _mock_duration_ms="0"/>
+    <Condition ID="HasCollisionScene" _mock_duration_ms="0"/>
+    <Condition ID="IsCameraCalibrated" _mock_duration_ms="0"/>
+    <Condition ID="IsCollisionSceneVerified" _mock_duration_ms="0"/>
+    <Condition ID="IsElectricalChecked" _mock_duration_ms="0"/>
+    <Condition ID="IsFaulted" _mock_duration_ms="0"/>
+    <Condition ID="IsPowerCycleFlagSet" _mock_duration_ms="0"/>
+    <Action ID="RecoverToReady" _mock_duration_ms="20000"/>
+    <Action ID="ScanScene" _mock_duration_ms="0"/>
+    <Action ID="SetElectricalChecked" _mock_duration_ms="0"/>
+    <Condition ID="Uses" _mock_duration_ms="0">
+      <input_port name="capability" type="std::string">A capability the script declared, e.g. camera</input_port>
+    </Condition>
+    <Action ID="VerifyCollisionScene" _mock_duration_ms="3000">
+      <input_port name="scene_id" type="std::string">Current scene identity including its revision</input_port>
+    </Action>
+    <SubTree ID="EnsureCalibrated"/>
+    <SubTree ID="EnsureHomed"/>
+    <SubTree ID="HandlePowerCycle"/>
+    <SubTree ID="WarmUpSpeedRamp"/>
+  </TreeNodesModel>
+</root>

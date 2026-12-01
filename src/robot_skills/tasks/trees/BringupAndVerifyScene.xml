@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Verify clearance separately, using a deployment-provided verifier and current scene identity. -->
+<root BTCPP_format="4" main_tree_to_execute="BringupAndVerifyScene">
+  <BehaviorTree ID="BringupAndVerifyScene">
+    <Sequence name="BringUpThenVerifyScene">
+      <SubTree ID="BringupForTesting" _autoremap="true"/>
+      <VerifyCollisionScene scene_id="{collision_scene_id}"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="VerifyCollisionScene" _mock_duration_ms="3000">
+      <input_port name="scene_id" type="std::string">Current scene identity including its revision</input_port>
+    </Action>
+    <SubTree ID="BringupForTesting"/>
+  </TreeNodesModel>
+</root>

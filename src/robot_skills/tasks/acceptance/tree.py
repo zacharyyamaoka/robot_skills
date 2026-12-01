@@ -28,9 +28,9 @@ WHY = ('Zach, Daily Note - Nov 30 2026: "make a series of gates for each robot m
        'is not all pass stops the run.')
 
 
-# WHY spelled out here, byte for byte what `python3 -m robot_bt models --write` makes from leaves/run_gate.py and
-# leaves/is_stage_green.py: robot_skills must not import robot_bt (robot_bt imports robot_skills), and robot_bt's
-# layout test fails a file whose model block is stale, so a port change there turns that test red here too.
+# WHY spelled out here, byte for byte what `python3 -m robot_bt models --write` makes from tasks/acceptance/leaves/run_gate.py
+# and is_stage_green.py: generating a tree needs only the gate data, not robot_bt, and tests/test_bt_trees.py fails a
+# file whose model block is stale, so a port change there turns that test red here too.
 MODEL_BLOCK = """  <TreeNodesModel>
     <Condition ID="IsStageGreen" _mock_duration_ms="0">
       <input_port name="stage" type="string">The stage name (for the trace)</input_port>
@@ -110,7 +110,7 @@ def model_xml(model_name: str) -> str:
 
 
 def all_model_xml() -> dict[str, str]:
-    """{file name: XML} for every model type, as committed under robot_bt/subtrees/acceptance/."""
+    """{file name: XML} for every model type, as committed under tasks/acceptance/trees/."""
     return {f"{tree_id(name)}.xml": model_xml(name) for name in MODELS}
 
 

@@ -1,0 +1,4 @@
+{"id": "warmup_fails", "says": "A warm-up that fails exits at once: the tree fails and the robot is not marked warmed up.",
+ "blackboard": {},
+ "steps": [{"op": "fail", "node": "WarmUp"}, {"op": "run"}],
+ "expect": [{"step": 1, "result": "FAILURE", "blackboard": {"warmed_up": false}}]}

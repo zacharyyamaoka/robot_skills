@@ -1,0 +1,5 @@
+{"id": "bus_spike", "says": "The bus voltage peaks over its limit during the warm-up: the speed ramp stops at its first level (time factor 0.1), bring-up fails and the robot stays cold.",
+ "blackboard": {"max_bus_voltage_v": 52.0},
+ "steps": [{"op": "set", "key": "peak_bus_voltage_v", "value": 58.5}, {"op": "run"}],
+ "expect": [{"step": 1, "result": "FAILURE", "ran": ["Calibrate", "Home", "WarmUpCoverage"], "not_ran": ["SetWarmedUp"],
+             "blackboard": {"calibrated": true, "homed": true, "warmed_up": false}}]}

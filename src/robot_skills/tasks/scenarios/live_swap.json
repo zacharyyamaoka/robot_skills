@@ -1,0 +1,19 @@
+{"id": "live_swap",
+ "says": "The tree is data. A cold start runs Bringup; 100 s in (mid warm-up) a new tree arrives with policy now: the warm-up is halted at that tick boundary, the new tree takes over with the blackboard kept, so calibration and homing are not redone, and its sweep test runs. Then a tree with a port typo arrives mid-run and is refused (unknown_port) while the running tree carries on. Last, a when_idle update sends a new, minimal Bringup (only EnsureCalibrated): it waits for the run to end and takes over on the next run.",
+ "blackboard": {},
+ "steps": [
+  {"op": "swap", "tree": "BringupThenSweepTest", "xml_file": "scenarios/trees/BringupThenSweepTest.xml", "policy": "now", "after_s": 100},
+  {"op": "run"},
+  {"op": "swap", "tree": "FastSweep", "xml_file": "scenarios/trees/BadPortTypo.xml", "policy": "now", "after_s": 10},
+  {"op": "run"},
+  {"op": "swap", "tree": "Bringup", "xml": "<root BTCPP_format=\"4\"><BehaviorTree ID=\"Bringup\"><SubTree ID=\"EnsureCalibrated\" _autoremap=\"true\"/></BehaviorTree></root>", "policy": "when_idle", "after_s": 5},
+  {"op": "run"},
+  {"op": "run"}
+ ],
+ "expect": [
+  {"step": 1, "result": "SUCCESS", "ran": ["Calibrate", "Home", "WarmUp", "SweepTest"],
+   "blackboard": {"calibrated": true, "homed": true, "warmed_up": true, "power_cycle_flag": false}},
+  {"step": 3, "result": "SUCCESS", "ran": ["SweepTest"], "not_ran": ["Calibrate", "Home", "WarmUp"]},
+  {"step": 5, "result": "SUCCESS", "ran": ["SweepTest"], "not_ran": ["Calibrate", "Home", "WarmUp"]},
+  {"step": 6, "result": "SUCCESS", "not_ran": ["SweepTest", "Calibrate", "Home", "WarmUp"]}
+ ]}

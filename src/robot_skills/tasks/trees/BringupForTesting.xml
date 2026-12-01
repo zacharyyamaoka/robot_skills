@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Cold homing establishes its own references. Warm recovery uses the deployment’s current references. -->
+<root BTCPP_format="4" main_tree_to_execute="BringupForTesting">
+  <BehaviorTree ID="BringupForTesting">
+    <Sequence name="BringUpForTesting">
+      <ClearHomed/>
+      <ClearWarmedUp/>
+      <Fallback name="ColdStartOrWarmRecovery">
+        <IsPowerCycleFlagSet/>
+        <RecoverToReady/>
+      </Fallback>
+      <Home/>
+      <ClearPowerCycleFlag/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="ClearHomed" _mock_duration_ms="0"/>
+    <Action ID="ClearPowerCycleFlag" _mock_duration_ms="0"/>
+    <Action ID="ClearWarmedUp" _mock_duration_ms="0"/>
+    <Action ID="Home" _mock_duration_ms="15000"/>
+    <Condition ID="IsPowerCycleFlagSet" _mock_duration_ms="0"/>
+    <Action ID="RecoverToReady" _mock_duration_ms="20000"/>
+  </TreeNodesModel>
+</root>

@@ -1,0 +1,5 @@
+{"id": "diagnostics_uncalibrated", "says": "Diagnostics decide more calibration is needed and set calibrated false: the tree recalibrates, the warm-up is kept.",
+ "blackboard": {},
+ "steps": [{"op": "run"}, {"op": "set", "key": "calibrated", "value": false}, {"op": "run"}],
+ "expect": [{"step": 2, "result": "SUCCESS", "ran": ["Calibrate"], "not_ran": ["WarmUp"],
+             "blackboard": {"calibrated": true}}]}

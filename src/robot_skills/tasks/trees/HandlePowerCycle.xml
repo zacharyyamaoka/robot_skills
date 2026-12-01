@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Undo what a power cycle may have lost, keeping full context otherwise.
+     The robot remembers it was homed, but incremental joint positions may be gone, so it homes again after any
+     power cycle. The boards themselves answer first (BoardsKeptPowerSinceHoming: their uptime counters vs host time,
+     Zach 2026-11-30): a board that rebooted, was swapped, or cannot tell raises the flag; an adapter replug does not. A warm-up survives a short power cycle; after a long time off (threshold_s, an hour by default)
+     the motors may have cooled or been swapped and the scene may have changed, so the warm-up is cleared too.
+     Succeeds without doing anything when the Power Cycle Flag is down. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="HandlePowerCycle">
+    <Fallback name="PowerCycleHandled">
+      <Sequence name="NoPowerCycle">
+        <BoardsKeptPowerSinceHoming/>
+        <Inverter name="FlagDown">
+          <IsPowerCycleFlagSet/>
+        </Inverter>
+      </Sequence>
+      <Sequence name="UndoWhatPowerOffLost">
+        <ClearHomed/>
+        <ForceSuccess name="ColdOnlyIfLongOff">
+          <Sequence name="LongOffMeansCold">
+            <IsIdleLongerThan threshold_s="3600"/>
+            <ClearWarmedUp/>
+          </Sequence>
+        </ForceSuccess>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Condition ID="BoardsKeptPowerSinceHoming" _mock_duration_ms="0"/>
+    <Action ID="ClearHomed" _mock_duration_ms="0"/>
+    <Action ID="ClearWarmedUp" _mock_duration_ms="0"/>
+    <Condition ID="IsIdleLongerThan" _mock_duration_ms="0">
+      <input_port name="threshold_s" type="double" default="3600">Idle time, in seconds, after which the robot counts as cold</input_port>
+    </Condition>
+    <Condition ID="IsPowerCycleFlagSet" _mock_duration_ms="0"/>
+  </TreeNodesModel>
+</root>

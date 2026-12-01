@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- If not homed, home. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="EnsureHomed">
+    <Fallback name="HomedOrHome">
+      <IsHomed/>
+      <Home/>
+    </Fallback>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="Home" _mock_duration_ms="15000"/>
+    <Condition ID="IsHomed" _mock_duration_ms="0"/>
+  </TreeNodesModel>
+</root>

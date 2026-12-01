@@ -1,0 +1,5 @@
+{"id": "cold_start", "says": "First power-on, nothing known: calibrate, then home, then warm up, in that order, and end ready.",
+ "blackboard": {},
+ "steps": [{"op": "run"}],
+ "expect": [{"step": 0, "result": "SUCCESS", "ran": ["Calibrate", "Home", "WarmUp"],
+             "blackboard": {"calibrated": true, "homed": true, "warmed_up": true, "power_cycle_flag": false}}]}

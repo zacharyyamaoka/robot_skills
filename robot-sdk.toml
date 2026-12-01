@@ -3,14 +3,30 @@
 # (docs/graph-schema.md and the Linter page on robotsdk.dev).
 schema = "robot-sdk-declaration/1"
 role = "library"
-layer = "leaf"
-one_line = "Reusable robot skills (pick and place, homing, calibration, system id, recovery, verification) as typed plans; the deployment supplies the executor"
+# WHY outer (2026-12-01): robot_skills composes everything the robot does (skills/ tasks/ missions/), and its tasks
+# import robot_bt (the `bt` extra). skills/ stays leaf-like inside it: imports point down only (tests/test_layers.py).
+layer = "outer"
+one_line = "Everything the robot can do: skills (pick and place, homing, calibration, system id, recovery) as typed plans, and the tasks and missions that compose them as behaviour trees"
 summary = "Robot operations a script, an operator interface or a behaviour tree can call. Planners return typed plans (robot_msgs.control sequences) for run_sequence / run_hw_sequence; identifiers read the resulting recordings back into fitted values. The robot-specific executor comes from the deployment, so a skill is written once and runs on the twin and the rig."
-use_when = "Writing a robot operation that a behaviour tree or an operator calls: pick and place, homing, calibration, system identification, recovery to ready, speed and tracking checks. Grow a skill here before writing one inside a deployment."
+use_when = "Writing a robot operation that a behaviour tree or an operator calls (a skill: pick and place, homing, calibration, system identification, recovery, speed and tracking checks), or a job composed of skills (a task: PreflightCheck before every script, Bringup, acceptance tests) or a cell goal (a mission). Grow it here before writing one inside a deployment; robot_bt is only the tool that ticks the trees."
 
 [links]
 github = "https://github.com/zacharyyamaoka/robot_skills"
 pypi = "https://pypi.org/project/robot-skills/"
+
+[[consumes]]
+type = "robot_msgs.behavior.BTState"
+symbols = [
+  "robot_skills.tasks.bringup.collision_scene_is_verified",
+  "robot_skills.tasks.bringup.run_bringup",
+]
+
+[[consumes]]
+type = "robot_msgs.robot.RobotState"
+symbols = [
+  "robot_skills.tasks.bringup.collision_scene_is_verified",
+  "robot_skills.tasks.bringup.run_bringup",
+]
 
 [[consumes]]
 type = "robot_msgs.control.HwCommandSequence"
@@ -204,6 +220,12 @@ symbols = [
 ]
 
 [[produces]]
+type = "robot_msgs.sensor.JointState"
+symbols = [
+  "robot_skills.pick_loop.loop.PickPlanner.plan_pick",
+]
+
+[[produces]]
 type = "robot_msgs.vision.Sighting"
 symbols = [
   "robot_skills.skills.pick_place.inputs.sighting.sighting_from_look",
@@ -252,3 +274,25 @@ place = "mind.policy.task"
 name = "Deployment acceptance test"
 symbol = "robot_skills.tasks.acceptance"
 note = "gates per model type (servo ... facility), a generated robot_bt tree, run_acceptance_test -> robot_acceptance/1 file"
+
+[[boxes]]
+place = "mind.policy.task"
+name = "Pre-flight check (before every robot script)"
+path = "src/robot_skills/tasks/trees/PreflightCheck.xml"
+note = "with preflight(ARM, name, uses=..., scene_id=...): recover, calibrate, home, camera, scene, electrical; stamped state after"
+
+[[boxes]]
+place = "mind.policy.task"
+name = "Calibrate robot"
+path = "src/robot_skills/tasks/trees/EnsureCalibrated.xml"
+
+[[boxes]]
+place = "mind.policy.task"
+name = "Bring up robot"
+symbol = "robot_skills.tasks.bringup.run_bringup"
+note = "power-cycle handling, homing, warm up (trees/Bringup.xml, BringupForTesting.xml)"
+
+[[boxes]]
+place = "mind.policy.skill.calibration"
+name = "Warm up (is this arm safe to run fast today)"
+path = "src/robot_skills/tasks/trees/WarmUp.xml"

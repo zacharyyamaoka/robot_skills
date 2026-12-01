@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Warm the robot up like an athlete: build up safely to fast motion.
+     First coverage and range (slow), then speed (time factor 0.1 up to 1.0). Any failed check stops it at once, so
+     the robot is left cold (warmed_up false); marking it warm is the caller's job, after this succeeds. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="WarmUp">
+    <Sequence name="CoverageThenSpeed">
+      <ClearWarmedUp/>
+      <SubTree ID="WarmUpCoverage" _autoremap="true"/>
+      <SubTree ID="WarmUpSpeedRamp" _autoremap="true"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="ClearWarmedUp" _mock_duration_ms="0"/>
+    <SubTree ID="WarmUpCoverage"/>
+    <SubTree ID="WarmUpSpeedRamp"/>
+  </TreeNodesModel>
+</root>

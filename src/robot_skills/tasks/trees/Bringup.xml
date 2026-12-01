@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Bring the robot up to ready, robot-agnostic.
+     Order is Zach's (Nov 26 2026): first undo what a power cycle lost, then if not calibrated calibrate, if not homed
+     home, if not warmed up warm up. The Power Cycle Flag is lowered only once all of that has caught up
+     ("once you do the things needed then you can set that false"). Ticking it again on a ready robot runs nothing. -->
+<root BTCPP_format="4" main_tree_to_execute="Bringup">
+  <BehaviorTree ID="Bringup">
+    <Sequence name="BringUpInOrder">
+      <SubTree ID="HandlePowerCycle" _autoremap="true"/>
+      <SubTree ID="EnsureCalibrated" _autoremap="true"/>
+      <SubTree ID="EnsureHomed" _autoremap="true"/>
+      <SubTree ID="EnsureWarmedUp" _autoremap="true"/>
+      <Fallback name="LowerFlagOnceCaughtUp">
+        <Inverter name="FlagNotSet">
+          <IsPowerCycleFlagSet/>
+        </Inverter>
+        <ClearPowerCycleFlag/>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="ClearPowerCycleFlag" _mock_duration_ms="0"/>
+    <Condition ID="IsPowerCycleFlagSet" _mock_duration_ms="0"/>
+    <SubTree ID="EnsureCalibrated"/>
+    <SubTree ID="EnsureHomed"/>
+    <SubTree ID="EnsureWarmedUp"/>
+    <SubTree ID="HandlePowerCycle"/>
+  </TreeNodesModel>
+</root>
