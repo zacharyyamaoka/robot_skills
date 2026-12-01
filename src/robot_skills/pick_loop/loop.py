@@ -16,6 +16,12 @@ Pipelined mode (v1):
 
 Baseline mode (`pipelined=False, branches=False`): go to ready, wait to stop, snapshot, wait for the
 detection, pick, carry regardless, back to ready. It exists so the KPI difference is measurable.
+
+What the controller is handed (contract C6): by default every load and splice is one robot_msgs
+`ConditionalJointTrajectory` (the plain plan plus its triggers and its regrasp / ready branches, the
+empty-hand guard as `SignalCondition(empty_signal, "<", empty_below)`). A harness that still passes the
+C3 factories `make_trigger` / `make_branch` gets the old call: a plain trajectory plus factory-made
+triggers and branches with a callable guard.
 """
 
 from __future__ import annotations
@@ -27,7 +33,13 @@ from typing import Any, Literal, Protocol
 
 import numpy as np
 from robot_msgs.sensor import JointState
-from robot_msgs.trajectory import JointTrajectory
+from robot_msgs.trajectory import (
+    ConditionalJointTrajectory,
+    JointTrajectory,
+    SignalCondition,
+    TrajectoryBranch,
+    TrajectoryTrigger,
+)
 
 from .grasp_rank import FailedAttempt, GraspCandidate, RankContext, RankWeights, rank
 
@@ -133,17 +145,27 @@ class PickLoop:
         camera: SnapshotCamera,
         config: PickLoopConfig,
         *,
-        make_trigger: Callable[..., Any],
-        make_branch: Callable[..., Any],
+        make_trigger: Callable[..., Any] | None = None,
+        make_branch: Callable[..., Any] | None = None,
         sink: Callable[[LoopEvent], None] | None = None,
     ) -> None:
+        if (make_trigger is None) != (make_branch is None):
+            raise TypeError(
+                "pass both make_trigger and make_branch (the C3 factory path) or neither (the default: "
+                "the controller gets robot_msgs ConditionalJointTrajectory messages)"
+            )
         self.controller = controller
         self.planner = planner
         self.detector = detector
         self.camera = camera
         self.config = config
-        self._make_trigger = make_trigger
+        self._make_trigger = make_trigger if make_trigger is not None else TrajectoryTrigger
         self._make_branch = make_branch
+        # WHY the message is the default (Zach, Dec 1 2026, contract C6): guards are data so the plan can
+        # cross a process boundary (like_keras / dora) and run on a C++ JTC later, and the message always
+        # flattens back to the plain JointTrajectory a basic JTC runs. The factories stay so a harness that
+        # still passes them keeps working unchanged.
+        self._sends_messages = make_branch is None
         self._sink = sink
         self.picks: list[dict] = []
         self.stats: dict = {}
@@ -349,13 +371,16 @@ class PickLoop:
             self._load(now_s, segment)
             return
         try:
-            controller.splice(
-                plan.trajectory,
-                at_s=at_s,
-                name=segment.name,
-                triggers=self._triggers_for(segment.plan),
-                branches=tuple(self._branch(child) for child in segment.children),
-            )
+            if self._sends_messages:
+                controller.splice(self._message(segment), at_s=at_s, name=segment.name)
+            else:
+                controller.splice(
+                    plan.trajectory,
+                    at_s=at_s,
+                    name=segment.name,
+                    triggers=self._triggers_for(segment.plan),
+                    branches=tuple(self._branch(child) for child in segment.children),
+                )
         except ValueError as error:  # SpliceError: continuity refused; wait for the stop and load instead
             self._splice_refused = True
             self._grasps = candidates
@@ -435,16 +460,35 @@ class PickLoop:
     # ---------------------------------------------------------------- controller handoff
 
     def _load(self, now_s: float, segment: _Segment) -> None:
-        self.controller.load(
-            segment.plan.trajectory,
-            name=segment.name,
-            triggers=self._triggers_for(segment.plan),
-            branches=tuple(self._branch(child) for child in segment.children),
-        )
+        if self._sends_messages:
+            self.controller.load(self._message(segment), name=segment.name)
+        else:
+            self.controller.load(
+                segment.plan.trajectory,
+                name=segment.name,
+                triggers=self._triggers_for(segment.plan),
+                branches=tuple(self._branch(child) for child in segment.children),
+            )
         self._splice_refused = False
         self._counts["loads"] += 1
         self._emit(now_s, "loop", "load", {"segment": segment.name})
         self._enter(segment, now_s)
+
+    def _message(self, segment: _Segment) -> ConditionalJointTrajectory:
+        """The segment's plan, its triggers and its pre-armed branches (recursively) as one robot_msgs message."""
+        return ConditionalJointTrajectory(
+            trajectory=segment.plan.trajectory,
+            triggers=self._triggers_for(segment.plan),
+            branches=tuple(
+                TrajectoryBranch(child.name, child.at_s, self._empty_hand_condition(), self._message(child))
+                for child in segment.children
+            ),
+        )
+
+    def _empty_hand_condition(self) -> SignalCondition:
+        # WHY (Zach, Dec 1 2026): never carry an empty hand to the bin. The same rule as the factory path's
+        # callable guard, as data: a missing signal never holds (no sensor: assume held).
+        return SignalCondition(self.config.empty_signal, "<", self.config.empty_below)
 
     def _branch(self, segment: _Segment):
         return self._make_branch(

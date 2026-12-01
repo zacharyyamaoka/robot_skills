@@ -3,7 +3,8 @@
 The fakes are small on purpose:
 - `FakeController` implements the C1 branching-JTC semantics on piecewise-linear trajectories
   (load, splice with a continuity check, branches evaluated at their decision time, triggers fired
-  from the segment clock, nested branches, done);
+  from the segment clock, nested branches, done), and takes the C6 robot_msgs
+  `ConditionalJointTrajectory` message (the loop's default) as the real controller does;
 - the "arm" is Cartesian (joint q *is* the TCP xyz), so straight joint lines are straight tool paths
   and "out of the camera's view" is a box test;
 - the world decides grasp outcomes per object (`misses` = how many tries come back empty) and the
@@ -21,7 +22,7 @@ import pytest
 from robot_msgs.geometry import Pose
 from robot_msgs.manipulation import GraspPose
 from robot_msgs.sensor import JointState
-from robot_msgs.trajectory import JointTrajectory
+from robot_msgs.trajectory import ConditionalJointTrajectory, JointTrajectory, SignalCondition
 
 from purity import names_in
 from robot_skills.pick_loop import GraspCandidate, PickLoop, PickLoopConfig, PickPlan, ReadyPlan
@@ -77,6 +78,31 @@ class SpliceError(ValueError):
     pass
 
 
+def _unpack(trajectory, triggers, branches):
+    """A C6 message becomes the fake's own triggers and branches (its condition is the guard), as the real
+    branching JTC unpacks it; a plain trajectory with factory-made objects passes through."""
+    if not isinstance(trajectory, ConditionalJointTrajectory):
+        return trajectory, tuple(triggers), tuple(branches)
+
+    def branch(message_branch):
+        then = message_branch.then
+        _, inner_triggers, inner_branches = _unpack(then, (), ())
+        return FakeBranch(
+            message_branch.name,
+            message_branch.at_s,
+            lambda state, signals, condition=message_branch.condition: condition.holds(signals),
+            then.trajectory,
+            inner_triggers,
+            inner_branches,
+        )
+
+    return (
+        trajectory.trajectory,
+        (*(FakeTrigger(t.at_s, t.name, dict(t.payload)) for t in trajectory.triggers), *triggers),
+        (*(branch(b) for b in trajectory.branches), *branches),
+    )
+
+
 class _Seg:
     def __init__(self, name, trajectory, triggers, branches):
         self.name = name
@@ -102,6 +128,7 @@ class FakeController:
         self._events: list[FakeEvent] = []
         self.splice_log: list[tuple[str, float, tuple]] = []  # (segment, at_s, start xyz)
         self.load_log: list[tuple[str, tuple]] = []
+        self.inputs: list = []  # what load / splice were handed, as handed
 
     def _event(self, kind, name, payload=None):
         self._events.append(FakeEvent(kind, name, self.time_s, self.clock_s, self.active, payload or {}))
@@ -110,12 +137,16 @@ class FakeController:
         self.segment, self.active, self.clock_s, self.status = seg, seg.name, clock_s, "running"
 
     def load(self, trajectory, *, name="primary", triggers=(), branches=()):
+        self.inputs.append(trajectory)
+        trajectory, triggers, branches = _unpack(trajectory, triggers, branches)
         self._pending = None
         self._enter(_Seg(name, trajectory, triggers, branches), 0.0)
         self.load_log.append((name, tuple(round(float(v), 6) for v in trajectory.positions[0])))
         self._event("load", name)
 
     def splice(self, trajectory, *, at_s, name, triggers=(), branches=()):
+        self.inputs.append(trajectory)
+        trajectory, triggers, branches = _unpack(trajectory, triggers, branches)
         if at_s < self.clock_s:
             raise SpliceError(f"splice at {at_s} is in the past (clock {self.clock_s})")
         gap = np.max(np.abs(self.predicted_state(at_s).position - trajectory.positions[0]))
@@ -319,7 +350,9 @@ class FakeDetector:
 
 
 class Cell:
-    def __init__(self, items, *, latency_s=0.3, refuse=(), pipelined=True, branches=True, max_attempts=2):
+    def __init__(
+        self, items, *, latency_s=0.3, refuse=(), pipelined=True, branches=True, max_attempts=2, factories=False
+    ):
         self.items = items
         self.controller = FakeController(READY)
         self.planner = FakePlanner(refuse)
@@ -333,9 +366,10 @@ class Cell:
         config = PickLoopConfig(
             place_for_class={"": "bin_a"}, pipelined=pipelined, branches=branches, max_attempts=max_attempts
         )
+        # factories=True is the C3 path a harness that still passes make_trigger/make_branch keeps using.
+        made = dict(make_trigger=FakeTrigger, make_branch=FakeBranch) if factories else {}
         self.loop = PickLoop(
-            self.controller, self.planner, self.detector, self.camera, config,
-            make_trigger=FakeTrigger, make_branch=FakeBranch, sink=self._sink,
+            self.controller, self.planner, self.detector, self.camera, config, sink=self._sink, **made
         )
 
     def _sink(self, event):
@@ -452,8 +486,12 @@ def test_slow_detection_splices_into_the_return_from_the_predicted_state():
     assert "idle" not in arm[arm.index("release"):arm.index("approach", arm.index("release"))]
 
 
-def test_empty_at_bottom_takes_the_regrasp_branch_and_never_carries_an_empty_hand():
-    cell = Cell(items(a=dict(xyz=(0.0, 0.2, 0.0), score=0.9, misses=1), b=dict(xyz=(-0.2, 0.25, 0.0), score=0.5))).run(6.0)
+@pytest.mark.parametrize("factories", [False, True], ids=["message", "factories"])
+def test_empty_at_bottom_takes_the_regrasp_branch_and_never_carries_an_empty_hand(factories):
+    cell = Cell(
+        items(a=dict(xyz=(0.0, 0.2, 0.0), score=0.9, misses=1), b=dict(xyz=(-0.2, 0.25, 0.0), score=0.5)),
+        factories=factories,
+    ).run(6.0)
     rows = cell.loop.picks
     assert rows[0] | {} and (rows[0]["object_id"], rows[0]["outcome"], rows[0]["attempt"], rows[0]["stage_failed"]) == (
         "a", "fail", 1, "close"
@@ -565,3 +603,45 @@ def _intervals(lane_states, state):
         if s0 == state:
             out.append((t0, t1))
     return out
+
+
+# ------------------------------------------------------------------ C6: the plan is a robot_msgs message
+
+
+def test_by_default_the_controller_gets_conditional_joint_trajectory_messages():
+    cell = Cell(
+        items(a=dict(xyz=(0.0, 0.2, 0.0), score=0.9, misses=1), b=dict(xyz=(-0.2, 0.25, 0.0), score=0.5))
+    ).run(6.0)
+    messages = cell.controller.inputs
+    assert messages and all(isinstance(message, ConditionalJointTrajectory) for message in messages)
+    pick = next(message for message in messages if message.branches)
+    config = cell.loop.config
+    empty_hand = SignalCondition(config.empty_signal, "<", config.empty_below)
+    assert [branch.name for branch in pick.branches] == ["regrasp@bottom", "regrasp@top"]
+    assert all(branch.condition == empty_hand for branch in pick.branches)
+    # the regrasp carries its own second-failure decision points: ready@bottom / ready@top
+    assert pick.branch_names() == (
+        "regrasp@bottom", "ready@bottom", "ready@top", "regrasp@top", "ready@bottom", "ready@top"
+    )
+    assert {trigger.name for trigger in pick.triggers} == {"clear_view", "release"}
+    pick.validate()  # every branch starts at its owner's state at its decision point
+    # data, not callables: the plan crosses a process boundary and comes back equal
+    assert ConditionalJointTrajectory.from_dict(pick.to_dict()) == pick
+    # and any outcome flattens to a plain trajectory the basic JTC can run
+    assert isinstance(pick.flatten(["regrasp@bottom"]), JointTrajectory)
+    assert pick.nominal() is pick.trajectory
+
+
+def test_the_factory_path_hands_over_plain_trajectories_and_factory_objects():
+    cell = Cell(items(a=dict(xyz=(0.0, 0.2, 0.0), score=0.9, misses=1), b=dict(xyz=(-0.2, 0.25, 0.0))), factories=True)
+    cell.run(6.0)
+    assert cell.controller.inputs and all(type(item) is JointTrajectory for item in cell.controller.inputs)
+    assert [row["outcome"] for row in cell.loop.picks][:2] == ["fail", "success"]
+
+
+def test_one_factory_without_the_other_is_refused():
+    cell = Cell(items())
+    with pytest.raises(TypeError, match="make_trigger and make_branch"):
+        PickLoop(
+            cell.controller, cell.planner, cell.detector, cell.camera, cell.loop.config, make_branch=FakeBranch
+        )
