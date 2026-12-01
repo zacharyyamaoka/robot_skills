@@ -1,14 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- If not homed, home. -->
+<!-- If not homed, home; then compare the homing with the robot's earlier ones. A homing that moved (a pin shifted, a
+     coupling slipped) clears the camera calibration, so a script that uses the camera redoes the hand-eye first.
+     Zach, Dec 1 2026: "if you rehome the robot and you notice that the homing location is very different from where you
+     thought it was, your robot may have shifted and you may need to redo the hand-eye calibration".
+     WHY it never blocks: the new zero is still the best zero there is; what it invalidates is the camera's frame. -->
 <root BTCPP_format="4">
   <BehaviorTree ID="EnsureHomed">
     <Fallback name="HomedOrHome">
       <IsHomed/>
-      <Home/>
+      <Sequence name="HomeThenCompare">
+        <Home/>
+        <Fallback name="HandEyeStillValid">
+          <HomingRepeated/>
+          <ClearCameraCalibration/>
+        </Fallback>
+      </Sequence>
     </Fallback>
   </BehaviorTree>
   <TreeNodesModel>
+    <Action ID="ClearCameraCalibration" _mock_duration_ms="0"/>
     <Action ID="Home" _mock_duration_ms="15000"/>
+    <Condition ID="HomingRepeated" _mock_duration_ms="0"/>
     <Condition ID="IsHomed" _mock_duration_ms="0"/>
   </TreeNodesModel>
 </root>
