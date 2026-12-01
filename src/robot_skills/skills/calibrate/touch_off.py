@@ -86,10 +86,19 @@ class TouchOffSpec:
     retract_m: float = 0.006                        # back off this far above the last contact between samples (it must
                                                     # cover the breakaway lurch and the tare: 3 mm tared on the belt, twin)
     max_travel_m: float = 0.015                     # a miss: measured travel past this from the start
-    max_lead_m: float = 0.012                       # the command never leads the measured tool by more (the push bound)
+    max_lead_m: float = 0.020                       # the command never leads the measured tool by more (absolute bound)
+    push_lead_m: float = 0.008                      # ... nor, once tared, by more than the free-air lead plus this (the
+                                                    # push bound: on a PD + FF drive the push is the gain times the extra lead)
     dwell_ticks: int = 2                            # consecutive exchanges over the measurement trip
     filter_ticks: int = 5                           # the measurement trip judges the residual's causal mean over these
     sample_timeout_s: float = 20.0                  # a sample that neither trips nor travels out in this long: "timeout"
+    stall_fraction: float | None = 0.3              # the trip also needs the tool stalled: measured speed over the filter
+                                                    # window under this fraction of the commanded speed (None: residual only)
+    max_step_s: float = 0.05                        # an exchange gap longer than this is a lapse: the command advances by
+                                                    # at most this much time, and the tare and the trip skip lapse_hold_s
+    lapse_hold_s: float = 0.1
+    capture_hold_s: float = 0.0                     # hold still at the contact this long after each trip, for a camera
+                                                    # (the hand-eye campaign: 1.5 s settle); a "capture" event marks it
     tare_after_m: float = 0.0005                    # the tare starts once the tool has moved this far (broken away)
     tare_s: float = 0.5                             # free-air residual tare, while descending at speed
     settle_s: float = 0.4                           # hold at the start before descending
@@ -392,6 +401,9 @@ class TouchOffController:
     def _begin_sample(self, t, s_from) -> None:
         spec = self.spec
         self._prev_baseline = getattr(self, "_baseline", None) if self._samples else None
+        self._prev_lead_free = getattr(self, "_lead_free", None) if self._samples else None
+        self._lead_free = None
+        self._tare_lead: list[float] = []
         first = not self._samples
         self._speed = spec.speed_m_s if first or spec.repeat_speed_m_s is None else spec.repeat_speed_m_s
         self._t_last = t
@@ -442,6 +454,13 @@ class TouchOffController:
         spec = self.spec
         dt = max(0.0, t - self._t_last)
         self._t_last = t
+        # WHY a lapse rule (the five-bar owner's review, 2026-12-01; the rig's exchange has stalled 268-593 ms): after a gap
+        # the command must not jump by speed x gap, and the torque of the exchanges around a stall is not a contact
+        if dt > spec.max_step_s:
+            self._lapse_until = t + spec.lapse_hold_s
+            self._emit("lapse", t, gap_s=dt)
+            dt = spec.max_step_s
+        lapsed = t < getattr(self, "_lapse_until", -math.inf)
         s_meas = _dot([here[i] - self._start[i] for i in range(3)], self._dir)
         model = self.rd.gravity_effort(positions)
         residual = {j: float(efforts[j]) - float(model[j]) for j in self.watch}
@@ -456,24 +475,31 @@ class TouchOffController:
             # once the tool moves, the command advances at the slow speed with that lead kept
             rate = self._speed if (moved or self._broke) else max(self._speed, spec.approach_speed_m_s)
             self._broke = self._broke or moved
-            self._s_cmd = min(self._s_cmd + rate * dt, s_meas + spec.max_lead_m)
+            # WHY the push bound is relative to the free-air lead (the owner's review; a repeat in the cogging twin tared with
+            # a 10 mm friction lead and an absolute 12 mm bound left 2 mm to push with: no trip in 20 s): friction takes the
+            # tare's lead, the belt gets only what is added to it
+            cap = spec.max_lead_m if self._lead_free is None else min(spec.max_lead_m, self._lead_free + spec.push_lead_m)
+            self._s_cmd = min(self._s_cmd + rate * dt, s_meas + cap)
             # WHY wait for the speed to settle: after breakaway the tool catches up on the friction lead (a lurch); a
             # tare taken then reads the catch-up, not the steady free-air residual
             if moved and self._tare_t0 is None and speed_now <= 1.5 * self._speed:
                 self._tare_t0 = t
-            if self._tare_t0 is not None and self._baseline is None:
+            if self._tare_t0 is not None and self._baseline is None and not lapsed:
                 if t - self._tare_t0 < spec.tare_s:
                     for j in self.watch:
                         self._tare[j].append(residual[j])
+                    self._tare_lead.append(self._s_cmd - s_meas)
                     tared_now = True
                 else:
                     self._baseline = {j: _median(v) for j, v in self._tare.items()}
-                    self._emit("tared", t, baseline_nm=dict(self._baseline), s_m=s_meas)
+                    self._lead_free = _median(self._tare_lead)
+                    self._emit("tared", t, baseline_nm=dict(self._baseline), s_m=s_meas, lead_free_m=self._lead_free)
             # WHY fall back to the last sample's tare: a repeat whose tare would run into the surface it just found
             # (within 1 mm of the last contact) is tared with the previous descent's, taken the same way
             if (self._baseline is None and self._prev_baseline is not None and self._contacts
                     and s_meas >= self._contacts[-1] - 0.001):
                 self._baseline = dict(self._prev_baseline)
+                self._lead_free = self._prev_lead_free
                 self._emit("tared", t, baseline_nm=dict(self._baseline), s_m=s_meas, reused=True)
         base = self._baseline or {j: (_median(v) if v else residual[j]) for j, v in self._tare.items()}
         delta = {j: residual[j] - base[j] for j in self.watch}
@@ -482,7 +508,12 @@ class TouchOffController:
         smooth = {j: sum(d[j] for d in recent) / len(recent) for j in self.watch}
         force = normal_force(self.rd, positions, delta, [-v for v in self._dir])
         if self._phase == "descend":
-            over = (spec.measure and self._baseline is not None
+            # WHY a stall gate (the owner's review: J2 cogging is +-0.45 N.m, C1 +-0.23, against a 0.35 trip): the tare
+            # removes the ripple's value where it was taken, and the ripple's period at the tool (~7 deg of J2, ~55 mm) is
+            # long against a touch, but what a contact does and a ripple never does is STOP the tool while the command runs
+            # on. The trip needs both: the tared residual over the line and the tool stalled.
+            stalled = spec.stall_fraction is None or speed_now < spec.stall_fraction * self._speed
+            over = (spec.measure and self._baseline is not None and not lapsed and stalled
                     and any(abs(smooth[j]) > spec.stop_residual_nm[j] for j in self.watch))
             self._over = self._over + 1 if over else 0
             stop = ("force" if self._over >= spec.dwell_ticks else "travel" if s_meas >= spec.max_travel_m
@@ -503,7 +534,13 @@ class TouchOffController:
             q_cmd = self._ik([self._start[i] + self._s_cmd * self._dir[i] for i in range(3)])
         if self._phase in ("descend", "hold"):
             self._record(t, s_meas, here, positions, q_cmd, efforts, residual, delta, force, tared_now)
-        if self._phase == "hold" and t - self._t_stop >= spec.stop_hold_s:
+        if (self._phase == "hold" and spec.capture_hold_s > 0 and self._stopped_by == "force"
+                and not getattr(self, "_captured", False) and t - self._t_stop >= spec.stop_hold_s):
+            self._captured = True
+            self._emit("capture", t, hold_s=spec.capture_hold_s, sample=len(self._samples))
+        if self._phase == "hold" and t - self._t_stop >= spec.stop_hold_s + (
+                spec.capture_hold_s if self._stopped_by == "force" else 0.0):
+            self._captured = False
             self._close_sample(t, positions, here, efforts, self._stopped_by)
             again = self._decide_next(t)
             if again:

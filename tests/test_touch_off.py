@@ -6,7 +6,7 @@ Two plants, the controller told neither's truth:
   press-ramp intercept, Klipper-style repeats, the push bound, and that the always-armed safety trip stops a crash
   without ever being read as the contact.
 - the sim2real full-arm contact twin of bam_fb_v2 (MuJoCo, the stock belt; skipped without its stack): one touch with
-  two samples on a hidden belt with the measured J2 / C1 torque noise. Bed Level's tools/fivebar_touch_sim.py sweeps it.
+  two samples on a hidden belt with the measured J2 / C1 torque noise and the fitted JMC cogging on J2 / C1. Bed Level's tools/fivebar_touch_sim.py sweeps it.
 
 Run the twin test with the full-arm stack (tests/twins.py's recipe), e.g.
     env BAM_LANE_NO_DEVICES=1 PYTHONPATH=src:tests:../robot_msgs/src:../robot_models/src:../sim2real/src:../robot_controllers/src:\
@@ -59,11 +59,12 @@ class _Slide:
     """Quasi-static z slide on a PD + FF drive: it stays put until |kp (cmd - z)| exceeds the friction, then follows with
     that lag; on the belt (stiffness k, hidden height) the spring takes the push. Torque readings carry noise."""
 
-    def __init__(self, belt_m, k_n_m=2.0e5, noise_n=0.08, seed=0, crash_at_s=None):
+    def __init__(self, belt_m, k_n_m=2.0e5, noise_n=0.08, seed=0, crash_at_s=None, ripple_n=0.0, ripple_period_m=0.004):
         self.belt, self.k, self.noise = belt_m, k_n_m, noise_n
         self.z, self.cmd, self.ff = 0.012, 0.012, G_N
         self.rng = np.random.default_rng(seed)
         self.crash_at_s = crash_at_s
+        self.ripple_n, self.ripple_period_m = ripple_n, ripple_period_m
         self.peak_n, self.first_contact_s = 0.0, None
 
     def step(self, t, cmd_z, ff):
@@ -78,10 +79,12 @@ class _Slide:
 
     def effort(self, t):
         crash = 40.0 if self.crash_at_s is not None and t >= self.crash_at_s else 0.0
-        return self.ff + KP_N_M * (self.cmd - self.z) + crash + self.noise * self.rng.standard_normal()
+        # a cogging-like ripple locked to position: the PD answers it, so the measured torque carries it
+        ripple = self.ripple_n * math.sin(2 * math.pi * self.z / self.ripple_period_m)
+        return self.ff + KP_N_M * (self.cmd - self.z) + crash + ripple + self.noise * self.rng.standard_normal()
 
 
-def _run(spec, plant, max_s=120.0, dt=0.02):
+def _run(spec, plant, max_s=120.0, dt=0.02, gap_at_s=None, gap_s=0.0):
     from robot_skills.skills.calibrate.touch_off import TouchOffController
 
     c = TouchOffController(_copy(), spec, NAMES)
@@ -92,6 +95,8 @@ def _run(spec, plant, max_s=120.0, dt=0.02):
             break
         effort = plant.effort(t)       # WHY read before the step: a reply carries the torque of the PREVIOUS command
         t += dt
+        if gap_at_s is not None and gap_at_s <= t < gap_at_s + dt:
+            t += gap_s                 # an exchange stall: the next reply comes gap_s late
         plant.step(t, cmd.position["z_slide"], cmd.feedforward["z_slide"])
     return c
 
@@ -157,7 +162,7 @@ twin = pytest.mark.skipif(
 @twin
 def test_fivebar_twin_touch_recovers_a_hidden_belt():
     """bam_fb_v2 on the stock contact twin: a hidden belt 1.2 mm off nominal and softer than the stock stiff belt, the
-    rig's measured J2 / C1 torque noise, a 50 Hz exchange with the boards' one-exchange torque lag."""
+    rig's measured J2 / C1 torque noise and the JMC cogging, a 50 Hz exchange with the boards' one-exchange torque lag."""
     from robot_msgs.control import ServoCommand  # noqa: F401  (the run's command type; imported for a clear skip)
     from robot_skills.skills.calibrate.touch_off import SafetyTrip, Touch, TouchOffSpec, run_touch_off
     from sim2real.hardware import FullArmContactWorld
@@ -174,7 +179,7 @@ def test_fivebar_twin_touch_recovers_a_hidden_belt():
     rd._orientation = rd._point_and_orientation(q0)[1]
     j1, j2, c1, w1, w2, w3, claw = np.degrees(q0)
     arm = stock.ArmStart("touch start", j2 + 90.0, c1 + 137.45861811322, (w1, w2, w3), claw, knee=-1, j1_deg=j1)
-    world = FullArmContactWorld(start=arm, belt_top_m=belt, start_held=True, settle_s=0.0, cogging=False,
+    world = FullArmContactWorld(start=arm, belt_top_m=belt, start_held=True, settle_s=0.0, cogging=True,
                                 encoder_offset=dict.fromkeys(names, 0.0))
     watch = ("revolute_6", "revolute_7")
     load = {"revolute_3": 3.139, "revolute_6": 1.598, "revolute_7": 1.619}       # fullarm_jtc LOAD_NM_SLOW, CAN 11-13
@@ -222,3 +227,39 @@ def test_fivebar_twin_touch_recovers_a_hidden_belt():
           f"spread {call['spread_m'] * 1000:.4f} mm")
     assert abs(error_mm) < 0.1
     assert any(contact_seen), "the touch must have physically touched the belt"
+
+
+def test_a_position_ripple_over_the_trip_line_does_not_trip_a_stall_gated_touch():
+    """The owner's review: J2 cogging +-0.45 N.m against a 0.35 trip. Here a +-0.45 ripple with a 4 mm period at the tool
+    (the real JMC period there is ~55 mm: this is the adversarial case) against a 0.6 trip. Residual alone trips in free
+    air (the mutation); gated by the stall, the touch reads the hidden belt."""
+    belt = -0.0021
+    gated = _run(_spec(samples=1), _Slide(belt, ripple_n=0.45, seed=4))
+    call = gated.calls[0]
+    assert call["out"]["stopped_by"] == "force" and abs(0.010 - call["contact_s_m"] - belt) < 5e-5
+    plant = _Slide(belt, ripple_n=0.45, seed=4)
+    ungated = _run(_spec(samples=1, stall_fraction=None), plant)
+    trace = ungated.calls[0]["out"]["traces"][0]
+    trip_t = trace["t_s"][trace["trip_index"]]
+    assert plant.first_contact_s is None or trip_t < plant.first_contact_s, "without the stall gate the ripple must trip first"
+
+
+def test_an_exchange_lapse_neither_jumps_the_command_nor_trips():
+    spec = _spec(samples=1)
+    plant = _Slide(-0.0015)
+    c = _run(spec, plant, gap_at_s=2.0, gap_s=0.4)
+    lapses = [e for e in c.events if e["kind"] == "lapse"]
+    assert lapses and lapses[0]["gap_s"] > 0.4
+    trace = c.calls[0]["out"]["traces"][0]
+    jumps = np.diff(np.asarray(trace["s_cmd_m"]))
+    assert jumps.max() <= max(spec.speed_m_s, spec.approach_speed_m_s) * spec.max_step_s + 1e-12
+    assert abs(0.010 - c.calls[0]["contact_s_m"] - plant.belt) < 5e-5
+
+
+def test_a_capture_hold_keeps_the_tool_on_the_contact_for_the_camera():
+    c = _run(_spec(samples=2, capture_hold_s=1.5), _Slide(0.0008))
+    captures = [e for e in c.events if e["kind"] == "capture"]
+    assert len(captures) == 2
+    for trace in c.calls[0]["out"]["traces"]:
+        held = np.asarray(trace["t_s"])[trace["trip_index"]:]
+        assert held[-1] - held[0] >= 1.5 + 0.2 - 0.021
