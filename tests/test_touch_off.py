@@ -42,6 +42,8 @@ def _spec(**overrides):
         stop_residual_nm={"z_slide": 0.6},
         safety=SafetyTrip(load_nm={"z_slide": 6.0}, short_nm={"z_slide": 15.0}),
         speed_m_s=0.002, samples=3, max_travel_m=0.02, max_lead_m=0.012,
+        breakaway_lead_m=0.007,     # the slide's friction takes 5 mm of lead: the breakaway bound must exceed it
+        leg_residual_nm=3.0,        # ... and 2 N of drive effort: the legs' bound must exceed it
     )
     base.update(overrides)
     return TouchOffSpec(**base)
@@ -162,7 +164,8 @@ twin = pytest.mark.skipif(
 @twin
 def test_fivebar_twin_touch_recovers_a_hidden_belt():
     """bam_fb_v2 on the stock contact twin: a hidden belt 1.2 mm off nominal and softer than the stock stiff belt, the
-    rig's measured J2 / C1 torque noise and the JMC cogging, a 50 Hz exchange with the boards' one-exchange torque lag."""
+    rig's measured J2 / C1 torque noise and the JMC cogging, the runner's J2 / C1 gains (kp x2.5, kd x4), a 50 Hz exchange
+    with the boards' one-exchange torque lag, starting 20 mm above the nominal plane."""
     from robot_msgs.control import ServoCommand  # noqa: F401  (the run's command type; imported for a clear skip)
     from robot_skills.skills.calibrate.touch_off import SafetyTrip, Touch, TouchOffSpec, run_touch_off
     from sim2real.hardware import FullArmContactWorld
@@ -173,7 +176,7 @@ def test_fivebar_twin_touch_recovers_a_hidden_belt():
     belt, xy = 0.0832, (0.205, 0.01)
     rd = _FullArmProbe()
     names = rd.joint_names
-    start = (xy[0], xy[1], 0.082 + 0.008)
+    start = (xy[0], xy[1], 0.082 + 0.020)          # 20 mm above the nominal plane (the owner's review)
     q0 = np.array([rd.inverse_kinematics(start)[n] for n in names])
     rd.home = tuple(q0)
     rd._orientation = rd._point_and_orientation(q0)[1]
@@ -184,8 +187,21 @@ def test_fivebar_twin_touch_recovers_a_hidden_belt():
     watch = ("revolute_6", "revolute_7")
     load = {"revolute_3": 3.139, "revolute_6": 1.598, "revolute_7": 1.619}       # fullarm_jtc LOAD_NM_SLOW, CAN 11-13
     short = {"revolute_3": 7.263, "revolute_6": 1.954, "revolute_7": 1.798}      # fullarm_jtc SHORT_LOAD_NM
+    # the runner's gains: kp x2.5 (tview_run MOVE_KP_SCALE) on the boards' record kp 144 / 200 N.m/rev, kd x4; its vertical
+    # stiffness with the tool held sideways, pinv(J)^T Kq pinv(J) zz, ~0.9 N/mm here
+    kp = {"revolute_6": 144.0 * 2.5, "revolute_7": 200.0 * 2.5}
+    base = np.asarray(rd.tool_position(dict(zip(names, q0))), float)
+    J = np.zeros((3, 2))
+    for c, j in enumerate(watch):
+        moved = dict(zip(names, q0))
+        moved[j] += 1e-6
+        J[:, c] = (np.asarray(rd.tool_position(moved), float) - base) / 1e-6
+    Jp = np.linalg.pinv(J)
+    stiffness = float((Jp.T @ np.diag([kp[j] / (2 * math.pi) for j in watch]) @ Jp)[2, 2])
     spec = TouchOffSpec(touches=(Touch("t000", start),), stop_residual_nm=dict.fromkeys(watch, 0.35),
-                        safety=SafetyTrip(load_nm=load, short_nm=short), speed_m_s=0.002, samples=2, max_travel_m=0.014)
+                        ungated_stop_nm={"revolute_6": 1.0, "revolute_7": 0.55},
+                        safety=SafetyTrip(load_nm=load, short_nm=short), speed_m_s=0.002, samples=2, max_travel_m=0.028,
+                        servo_stiffness_n_m=stiffness)
     rng = np.random.default_rng(3)
     index = {j: names.index(j) for j in names}
     previous = {}
@@ -213,12 +229,18 @@ def test_fivebar_twin_touch_recovers_a_hidden_belt():
             self.hw.read()
             self.hw.write(command)
 
+    from dataclasses import replace
     with open_twin("fullarm_contact", world) as hw:
         model = hw.backend.plant.rig.model
         model.geom_solref[model.geom(stock.BELT).id] = (0.006, 1.0)
+        for role in ("J2", "C1"):
+            state = hw.backend.plant.sim.states[role]
+            cfg = state.drive.config
+            state.drive = replace(state.drive, config=replace(cfg, kp=cfg.kp * 2.5, kd=cfg.kd * 4.0))
         contact_seen = []
-        c = run_touch_off(FiftyHz(hw), rd, spec, effort_filter=bus, max_s=60.0,
+        c = run_touch_off(FiftyHz(hw), rd, spec, effort_filter=bus, max_s=150.0,
                           on_tick=lambda t, s, ctl: contact_seen.append(f"{stock.BELT}/hard_stop_3" in hw.backend.plant.belt_contacts()))
+    assert c.calls, [(round(e["t_s"], 2), e["kind"]) for e in c.events]
     call = c.calls[0]
     assert c.safety_tripped is None, c.safety_tripped
     assert call["samples"] == 2, [e for e in c.events if e["kind"] in ("no_contact", "trip")]
@@ -237,7 +259,8 @@ def test_a_position_ripple_over_the_trip_line_does_not_trip_a_stall_gated_touch(
     gated = _run(_spec(samples=1), _Slide(belt, ripple_n=0.45, seed=4))
     call = gated.calls[0]
     assert call["out"]["stopped_by"] == "force" and abs(0.010 - call["contact_s_m"] - belt) < 5e-5
-    plant = _Slide(belt, ripple_n=0.45, seed=4)
+    # the mutation: no stall gate, a ripple the running tare cannot follow (+-0.9 over 4 mm)
+    plant = _Slide(belt, ripple_n=0.9, seed=4)
     ungated = _run(_spec(samples=1, stall_fraction=None), plant)
     trace = ungated.calls[0]["out"]["traces"][0]
     trip_t = trace["t_s"][trace["trip_index"]]
@@ -263,3 +286,113 @@ def test_a_capture_hold_keeps_the_tool_on_the_contact_for_the_camera():
     for trace in c.calls[0]["out"]["traces"]:
         held = np.asarray(trace["t_s"])[trace["trip_index"]:]
         assert held[-1] - held[0] >= 1.5 + 0.2 - 0.021
+
+
+
+# ---- the five-bar owner's review of 410ce00 (2026-12-01): each a failing-first test, from the reviewer's repros ----
+
+def _run_rows(spec, plant, max_s=120.0, dt=0.02):
+    """_run, also returning (t, phase, cmd z, tool z, belt force) per exchange."""
+    from robot_skills.skills.calibrate.touch_off import TouchOffController
+
+    c = TouchOffController(_copy(), spec, NAMES)
+    t, effort, rows = 0.0, plant.effort(0.0), []
+    while not c.done and t < max_s:
+        cmd = c.step(t, {"x_slide": 0.2, "y_slide": 0.0, "z_slide": plant.z}, {"x_slide": 0.0, "y_slide": 0.0, "z_slide": effort})
+        if cmd is None:
+            break
+        effort = plant.effort(t)
+        t += dt
+        plant.step(t, cmd.position["z_slide"], cmd.feedforward["z_slide"])
+        rows.append((t, cmd.phase, cmd.position["z_slide"], plant.z, plant.k * max(0.0, plant.belt - plant.z), cmd.follow))
+        if cmd.follow:
+            break
+    return c, rows
+
+
+@pytest.mark.parametrize("samples", (1, 3))
+def test_the_lift_starts_from_the_measured_tool_and_never_presses_again(samples):
+    """Review 1 (lift_bug.py): the final lift started from the last COMMANDED point, 6.4 mm below the tool."""
+    c, rows = _run_rows(_spec(samples=samples), _Slide(0.0004, seed=1))
+    lift = [r for r in rows if r[1] == "lift"]
+    assert lift, "the touch must lift"
+    assert lift[0][2] >= lift[0][3] - 1e-4, f"first lift command {lift[0][2]*1e3:.2f} mm under the tool {lift[0][3]*1e3:.2f} mm"
+    assert max(r[4] for r in lift) < 0.05, "the lift must not press the belt"
+
+
+@pytest.mark.parametrize("ratio", (1.5, 1.0, 0.5))
+def test_a_surface_softer_than_the_servo_trips_on_the_ungated_line(ratio):
+    """Review 2 (soft_belt.py): belt stiffness <= 1.5x the servo's never stalls the tool; the stall-gated line alone timed
+    out after 20 s holding 1.4-2.5 N. The ungated line above the ripple trips it, and the press ramp reports the belt's
+    stiffness."""
+    k = ratio * KP_N_M
+    spec = _spec(samples=1, speed_m_s=0.001, max_travel_m=0.02, ungated_stop_nm={"z_slide": 1.0}, sample_timeout_s=60.0)
+    plant = _Slide(0.0, k_n_m=k, seed=1)
+    c, _ = _run_rows(spec, plant)
+    call = c.calls[0]
+    assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
+    assert call["contact_stiffness_n_m"] is not None and call["contact_stiffness_n_m"] < 3 * k
+    # a belt this soft (0.2-0.6 N/mm) blurs the intercept: the review's ask is that it trips at all and says how soft
+    assert abs(0.010 - call["contact_s_m"]) < 0.0015, f"soft belt contact {0.010 - call['contact_s_m']:.5f} m"
+
+
+def test_force_bounds_are_newtons_over_the_servo_stiffness():
+    """Review 3: the lead bounds are set in newtons; with the servo's stiffness given, push_force_n / k etc."""
+    spec = _spec(servo_stiffness_n_m=930.0, push_force_n=2.5, max_force_n=6.0, breakaway_force_n=3.0)
+    assert spec.lead("push") == pytest.approx(2.5 / 930.0)
+    assert spec.lead("max") == pytest.approx(6.0 / 930.0)
+    assert spec.lead("breakaway") == pytest.approx(3.0 / 930.0)
+
+
+def test_a_tool_blocked_at_the_start_is_pushed_no_harder_than_the_breakaway_bound():
+    """Review 4: before the tare the lead was 20 mm at 20 mm/s (~18.6 N blocked at the start). Now the breakaway bound."""
+    spec = _spec(samples=1, servo_stiffness_n_m=KP_N_M, breakaway_force_n=3.0, max_force_n=3.0, sample_timeout_s=5.0)
+    plant = _Slide(0.0100, seed=2)          # the belt right at the start: blocked from the first millimetre
+    c, rows = _run_rows(spec, plant)
+    assert plant.peak_n <= 3.0 + FRICTION_N + 0.2, f"peak {plant.peak_n:.2f} N"
+
+
+def test_a_safety_trip_holds_the_measured_pose_and_asks_to_follow():
+    """Review 5: the safety trip kept the last command; it must hold where the arm IS and enter the follower."""
+    plant = _Slide(-0.050, crash_at_s=3.0)
+    c, rows = _run_rows(_spec(samples=1), plant)
+    last = rows[-1]
+    assert last[1] == "safety" and last[5] is True
+    assert abs(last[2] - c.safety_tripped["positions"]["z_slide"]) < 1e-12
+
+
+def test_a_tick_runs_no_inverse_kinematics():
+    """Review 6: scipy IK in step() took 9.8 ms median, 77 ms max, against a 10 ms tick. Paths are tabled up front."""
+    from robot_skills.skills.calibrate.touch_off import TouchOffController
+
+    copy = _copy()
+    calls = {"n": 0}
+    ik = copy.inverse_kinematics
+
+    def counted(point, seed=None):
+        calls["n"] += 1
+        return ik(point, seed=seed)
+
+    copy.inverse_kinematics = counted
+    c = TouchOffController(copy, _spec(samples=1), NAMES)
+    built = calls["n"]
+    assert built > 0
+    plant = _Slide(0.0004)
+    t, effort = 0.0, plant.effort(0.0)
+    while not c.done and t < 60:
+        cmd = c.step(t, {"x_slide": 0.2, "y_slide": 0.0, "z_slide": plant.z}, {"x_slide": 0.0, "y_slide": 0.0, "z_slide": effort})
+        if cmd is None:
+            break
+        effort = plant.effort(t)
+        t += 0.02
+        plant.step(t, cmd.position["z_slide"], cmd.feedforward["z_slide"])
+    assert c.calls and calls["n"] == built, f"{calls['n'] - built} IK calls inside ticks"
+
+
+def test_a_belt_touch_must_move_against_the_frames_up():
+    """Review 8: the rig's belt frame is y-down; (0, 0, -1) there would move along the belt."""
+    from robot_skills.skills.calibrate.touch_off import Touch, TouchOffController
+
+    with pytest.raises(ValueError, match="against up_axis"):
+        TouchOffController(_copy(), _spec(up_axis=(0.0, -1.0, 0.0)), NAMES)
+    TouchOffController(_copy(), _spec(up_axis=(0.0, -1.0, 0.0), touches=(Touch("t", (0.2, 0.010, 0.0), (0.0, 1.0, 0.0)),)), NAMES)
