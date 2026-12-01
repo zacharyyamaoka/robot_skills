@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skills, Tasks, Missions</title>
+<style>
+:root{--bg:#fff;--ink:#1f1f1f;--muted:#666;--line:#ddd;--code:#f5f5f2;--ok:#eef7ee;--okb:#3a3;--warn:#fff6e5;--warnb:#d90;
+--skill:#e3efff;--skillb:#4a7fd0;--task:#e8f6e8;--taskb:#3f9a3f;--mission:#f3e8fb;--missionb:#8a4fc0;--tool:#f1f1ee;--toolb:#888}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1a1a;--ink:#e8e8e8;--muted:#aaa;--line:#333;--code:#252525;
+--ok:#1e2c1e;--okb:#5b5;--warn:#2e2614;--warnb:#c90;--skill:#1c2a40;--skillb:#6a9ae0;--task:#1d301d;--taskb:#5fb55f;--mission:#2c2038;
+--missionb:#a878d8;--tool:#262624;--toolb:#888}}
+body{font:15px/1.55 system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 16px;color:var(--ink);background:var(--bg)}
+h1{font-size:1.6em;margin-bottom:.2em} h2{margin-top:2em;border-bottom:1px solid var(--line);padding-bottom:.2em}
+.v{background:var(--ok);border-left:4px solid var(--okb);padding:10px 14px} .w{background:var(--warn);border-left:4px solid var(--warnb);padding:10px 14px}
+pre{background:var(--code);padding:12px;overflow-x:auto;font-size:13px;line-height:1.4}
+code{background:var(--code);padding:1px 4px;border-radius:3px;font-size:.92em}
+table{border-collapse:collapse;width:100%;font-size:14px;display:block;overflow-x:auto} th,td{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{font-weight:600} .m{color:var(--muted);font-size:13px} .pick{background:var(--ok)}
+.fig{overflow-x:auto;border:1px solid var(--line);border-radius:6px;padding:8px;margin:1em 0}
+svg text{fill:var(--ink);font-family:system-ui,sans-serif}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:6px;padding:10px 14px} .card.rec{border:2px solid var(--okb)}
+.card h3{margin:.2em 0 .4em;font-size:1.05em}
+</style>
+</head>
+<body>
+<h1>Where missions, tasks and skills live</h1>
+<p class=m>Proposal, 2026-11-30 · robot_bt @ 41ad990 · robot_skills @ 50766e0 · nothing moved yet</p>
+
+<p class=v><b>Recommendation: your idea. One package, <code>robot_skills</code>, with <code>skills/ tasks/ missions/</code>.
+<code>robot_bt</code> shrinks to the tool that ticks, simulates, views and draws trees, and holds no robot behaviour.</b>
+One guard keeps it from turning into a ball of mud: imports only point downward.
+<code>skills/</code> may import only robot_msgs and robot_models (as today, so a skill stays a pure plan).
+<code>tasks/</code> may also import skills and robot_bt, and <code>missions/</code> may import tasks.
+A test enforces this. A mission tied to one cell (the North Shore sort) lives in that deployment's RobotMind, not here.</p>
+
+<h2>The picture</h2>
+<div class=fig>
+<svg viewBox="0 0 940 400" width="940" height="400" role="img" aria-label="Package layering after the move">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#888"/></marker></defs>
+  <!-- deployment -->
+  <rect x="20" y="14" width="900" height="60" rx="6" fill="var(--tool)" stroke="var(--toolb)" stroke-dasharray="5 4"/>
+  <text x="36" y="40" font-weight="600">Deployment · RobotMind (bam_ws, per cell)</text>
+  <text x="36" y="60" font-size="13">picks which mission to run; binds RobotDescription + SceneDescription + hardware; cell-only missions (SortNorthShoreBatch)</text>
+  <!-- robot_skills box -->
+  <rect x="20" y="96" width="600" height="230" rx="8" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+  <text x="34" y="118" font-weight="700">robot_skills — everything the robot can do (composer)</text>
+  <rect x="40" y="132" width="560" height="48" rx="6" fill="var(--mission)" stroke="var(--missionb)"/>
+  <text x="54" y="153" font-weight="600">missions/</text><text x="140" y="153" font-size="13">goal + scope + when to stop · imports tasks</text>
+  <text x="54" y="171" font-size="12">e.g. SortUntilBeltEmpty · MaximizeValueExtraction</text>
+  <rect x="40" y="192" width="560" height="56" rx="6" fill="var(--task)" stroke="var(--taskb)"/>
+  <text x="54" y="213" font-weight="600">tasks/</text><text x="140" y="213" font-size="13">a job with a done-condition · imports skills + robot_bt</text>
+  <text x="54" y="232" font-size="12">PreflightCheck · Bringup · WarmUp · CalibrateRobot · RemoveItemsFromConveyor</text>
+  <rect x="40" y="260" width="560" height="52" rx="6" fill="var(--skill)" stroke="var(--skillb)"/>
+  <text x="54" y="281" font-weight="600">skills/</text><text x="140" y="281" font-size="13">one capability, pure plan in → result out · imports vocabulary only</text>
+  <text x="54" y="299" font-size="12">home · recover · calibrate · system_id · pick_place · verify (+ each one's BT leaf)</text>
+  <!-- robot_bt -->
+  <rect x="680" y="160" width="240" height="96" rx="6" fill="var(--tool)" stroke="var(--toolb)"/>
+  <text x="694" y="184" font-weight="700">robot_bt — the tool</text>
+  <text x="694" y="204" font-size="12">tick · simulate on mocks · trace</text>
+  <text x="694" y="221" font-size="12">viewer · tree SVG · leaf protocol</text>
+  <text x="694" y="238" font-size="12">run-tree-then-script + stamped state</text>
+  <!-- vocab -->
+  <rect x="20" y="346" width="900" height="40" rx="6" fill="var(--tool)" stroke="var(--toolb)"/>
+  <text x="36" y="371" font-weight="600">robot_msgs · robot_models</text><text x="250" y="371" font-size="13">(vocabulary: types, models; every package imports these)</text>
+  <!-- arrows: importer -> imported -->
+  <path d="M600,220 L680,208" stroke="#888" fill="none" marker-end="url(#a)"/>
+  <path d="M800,256 L800,346" stroke="#888" fill="none" marker-end="url(#a)"/>
+  <path d="M320,312 L320,346" stroke="#888" fill="none" marker-end="url(#a)"/>
+  <path d="M320,74 L320,96" stroke="#888" fill="none" marker-end="url(#a)"/>
+  <text x="612" y="200" font-size="11" fill="var(--muted)">imports</text>
+</svg>
+</div>
+<p class=m>Arrows point from importer to imported. Inside robot_skills, imports point only downward (missions → tasks → skills).
+Nothing points into robot_skills except the deployment.
+Today robot_bt imports robot_skills (4 leaves) and like_keras/sim2real (<code>lk/</code>, <code>rerun_view</code>). The move removes that arrow,
+so robot_bt goes back to being a plain library and there's no cycle once tasks import robot_bt.</p>
+
+<h2>What I weighed</h2>
+<table>
+<tr><th>Criterion</th><th>Weight</th><th>Why it matters to you</th></tr>
+<tr><td>One place to find everything the robot can do</td><td>30</td><td>Your Nov 28 line: "Everything we want to have the robot do is basically a robot skill." Agents look in one place, not three.</td></tr>
+<tr><td>Skills stay pure and light</td><td>25</td><td>Nov 28: skills return a plan, and one runner executes it. robot_skills' README rule: "Nothing in this package imports a HardwareInterface". A homing agent shouldn't have to pull in a BT engine.</td></tr>
+<tr><td>robot_bt is the tool, not the content</td><td>20</td><td>Today's message, and its own Nov 26 pitch: a stock, robot-agnostic BT library.</td></tr>
+<tr><td>Migration cost / nothing breaks</td><td>15</td><td>homing_agent, hardware_interface_agent, collision_scene_agent and robot_bt_agent import these today.</td></tr>
+<tr><td>Release overhead</td><td>10</td><td>Each extra package means another robot-sdk.toml, landing page, CI and version.</td></tr>
+</table>
+
+<h2>The four proposals</h2>
+<div class=cards>
+<div class="card rec"><h3>A · One robot_skills: skills/ tasks/ missions/ ✓</h3>
+<p>Your idea, plus the downward-import test. Trees (XML) sit next to the Python they call. robot_bt keeps the engine.</p>
+<p class=m>Score 92/100. Finding things ✓✓ · skills light ✓ (thanks to the test) · robot_bt as a tool ✓ · migration: one lane with shims · one package.</p></div>
+<div class=card><h3>B · Three packages: robot_skills / robot_tasks / robot_missions</h3>
+<p>The boundaries are hard, but the three move together on every change: a new task almost always needs a new skill. That's your "they are all very very related".</p>
+<p class=m>Score 61. Three of everything to release, and finding things gets worse.</p></div>
+<div class=card><h3>C · Status quo: tasks and their trees in robot_bt</h3>
+<p>The Nov 27/28 suggestion ("robot_bt composes skills"). The library you'd hand anyone would then carry BAM's Bringup and its like_keras wiring.</p>
+<p class=m>Score 48. It fails your point today.</p></div>
+<div class=card><h3>D · Tasks and missions in each deployment's RobotMind</h3>
+<p>Right for cell-specific missions. Wrong for PreflightCheck or Bringup, which every robot needs: they'd be copied into every deployment.</p>
+<p class=m>Score 55 on its own. I'm folding it into A for the cell-only missions.</p></div>
+</div>
+
+<h2>Challenging the brief: three things the frame hides</h2>
+<ul>
+<li><b>"Composes everything" changes robot_skills' layer.</b> It's declared <code>layer = "leaf"</code>. Once tasks import robot_bt it's a composer. robot_sdk's <code>check_layers</code> would flag it, so the declaration becomes <code>outer</code>. The downward-import test is what keeps <code>skills/</code> usable as a light, leaf-like core inside it. Optional deps go behind an extra (<code>robot_skills[bt]</code>), so a skill-only user doesn't install robot_bt.</li>
+<li><b>Leaves aren't a fourth level.</b> A BT leaf is a skill's face in a tree (<code>Home</code>, <code>RecoverToReady</code>) or a state check a task asks (<code>IsHomed</code>, <code>IsFaulted</code>). So skill leaves sit with their skill, and state checks sit under <code>tasks/conditions/</code>. robot_bt keeps a few mock leaves only for its own tests.</li>
+<li><b>A skill can itself be a tree</b> (your "Pick lift and check (this is a sub tree)"). SpeedLadder, IdentifyMasses, ProbeJointLimits, RefreshHandEye and WarmUpSpeedRamp are subtree skills. Being a tree doesn't make something a task; having a done-condition for a job does.</li>
+</ul>
+
+<h2>The layout</h2>
+<pre>robot_skills/src/robot_skills/
+  skills/                       one capability each; imports robot_msgs/robot_models only
+    home/  recover/  calibrate/  system_id/  pick_place/  verify/  conditions/  transforms/   (today's folders, moved down one level)
+    leaves/                     the BT face of each skill: home.py calibrate.py recover_to_ready.py execute_joint_trajectory.py …
+    trees/                      subtree skills: SpeedLadder.xml IdentifyMasses.xml ProbeJointLimits.xml RefreshHandEye.xml WarmUpSpeedRamp.xml
+  tasks/                        a job with a done-condition; imports skills + robot_bt
+    preflight.py                `with preflight(ARM, name, scene_id=…)` (the template's one line)
+    conditions/                 is_homed.py is_faulted.py is_electrical_checked.py clear_*.py set_*.py boards_kept_power_since_homing.py …
+    PreflightCheck.xml  Bringup.xml  BringupAndVerifyScene.xml  BringupForTesting.xml  WarmUp.xml  WarmUpCoverage.xml
+    HandlePowerCycle.xml  EnsureCalibrated.xml  EnsureHomed.xml  EnsureWarmedUp.xml
+    scenarios/                  the Bringup scenario JSONs
+  missions/                     goal + scope + stop policy; imports tasks
+    (empty at first: SortUntilBeltEmpty is the first candidate)
+  examples/template.py          the one script agents copy
+
+robot_bt/src/robot_bt/          engine.py run.py repo.py function_leaf.py skill_leaf.py viewer.py serve.py tree_svg.py cli.py
+                                session.py   generic "tick a tree, run the block, save stamped state" that preflight.py calls
+                                lk/ and rerun_view.py behind extras ([lk], [rerun]), not core imports</pre>
+
+<h2>Where each file goes today</h2>
+<table>
+<tr><th>Now in robot_bt</th><th>Goes to</th><th>Level</th></tr>
+<tr><td>PreflightCheck, Bringup, BringupAndVerifyScene, BringupForTesting, WarmUp, WarmUpCoverage, HandlePowerCycle, EnsureCalibrated, EnsureHomed, EnsureWarmedUp</td><td><code>robot_skills/tasks/</code></td><td>Task</td></tr>
+<tr><td>SpeedLadder, IdentifyMasses, ProbeJointLimits, RefreshHandEye, WarmUpSpeedRamp</td><td><code>robot_skills/skills/trees/</code></td><td>Skill (subtree)</td></tr>
+<tr><td>Leaves: calibrate, home, recover_to_ready, execute_joint_trajectory, identify_masses, probe_joint_limits, refresh_hand_eye, speed_ladder_rung, scan_scene, verify_collision_scene, check_bus_health, check_tracking_error</td><td><code>robot_skills/skills/leaves/</code></td><td>Skill (leaf)</td></tr>
+<tr><td>Leaves: is_* · clear_* · set_* · has_collision_scene · can_scan_scene · boards_kept_power_since_homing · is_idle_longer_than</td><td><code>robot_skills/tasks/conditions/</code></td><td>Task state check</td></tr>
+<tr><td><code>preflight.py</code>, <code>examples/template.py</code>, <code>bringup.py</code>, scenarios/</td><td><code>robot_skills/tasks/</code> (generic runner half → <code>robot_bt/session.py</code>)</td><td>Task</td></tr>
+<tr><td><code>examples/bam_fb/</code> (SimArm, RealArm, compose)</td><td>the BAM FB deployment in bam_ws</td><td>Deployment</td></tr>
+<tr><td>engine, run, repo, viewer, serve, tree_svg, function_leaf, skill_leaf, cli, models</td><td>stays in <code>robot_bt</code></td><td>Tool</td></tr>
+</table>
+
+<h2>How the move would go (one lane, nothing breaks)</h2>
+<ol>
+<li>robot_bt's loader reads any folder of leaves and trees, so it can load robot_skills' <code>skills/ tasks/ missions/</code>. Today it only knows <code>leaves/</code> and <code>subtrees/</code>.</li>
+<li><code>git mv</code> the files in the table, keeping their history. Old import paths stay importable (<code>robot_bt.preflight</code> re-exports, and robot_skills' existing <code>_OLD_PATHS</code> table grows). The homing, hardware-interface and collision-scene agents keep working unchanged.</li>
+<li>Add the downward-import test (AST, like robot_skills' existing HardwareInterface test). Set robot_skills to <code>layer = "outer"</code> in robot-sdk.toml, and run robot_sdk's check.</li>
+<li>Run both test suites and the template's dry run, and redraw the PreflightCheck picture from its new home.</li>
+</ol>
+<p class=w><b>Before moving:</b> robot_bt and robot_skills each have their own agent track (Robot BT Agent, homing/recovery). The move rewrites paths both of them use. It should land as one barrier commit while neither lane is mid-edit, and the AGENT notes' pointers need updating in the same pass.</p>
+
+<h2>Grounding</h2>
+<ul class=m>
+<li>Your Nov 27 hierarchy, <i>"Skill, Tasks, Objectives/Mission/Goal"</i>: Daily Note Nov 27 2026 <code>^skill-task-mission</code>.</li>
+<li>Nov 28 layers (robot_skills = everything the robot does; robot_bt composes; RobotMind picks the mission): Daily Note Nov 28 2026.</li>
+<li>Nov 30, "A behavior tree at different levels: Mission, Task, Skills", with your examples (missions: value extraction; tasks: calibrate, bring up, remove items; skills: pick and place, pick-lift-check): Daily Note Nov 30 2026.</li>
+<li>Prior art: MoveIt Pro (Objective = a runnable tree that's also insertable as a subtree; Behavior = a leaf), RobMoSys (skill/task levels), Nav2 (BT as the orchestration layer).</li>
+</ul>
+</body>
+</html>
