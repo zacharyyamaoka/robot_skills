@@ -378,7 +378,7 @@ class PickLoop:
         if controller.status in ("done", "idle"):
             if pending is None and active.kind == "toward":
                 # at rest over the tray (a refine coarse move): load ready from where the arm is
-                start = state if state is not None else controller.predicted_state(float(controller.clock_s))
+                start = self._rest_start(state)
                 ready = self.planner.plan_ready(start, np.zeros(len(start.position)))
                 self._emit(now_s, "planner", "plan_ready", {"branch": "stop"})
                 self._load(now_s, _Segment(name=f"ready-{next(self._names)}", kind="ready", plan=ready))
@@ -604,7 +604,8 @@ class PickLoop:
             return  # the pick in hand may be the last one; schedule more only if it fails
         if controller.status in ("done", "idle", "aborted"):
             how, at_s = "load", None
-            start, accel = state, np.zeros(len(state.position))
+            start = self._rest_start(state)
+            accel = np.zeros(len(start.position))
             start_s = now_s
             bottleneck = "perception"  # the arm stopped and waited for grasps
         elif not self.config.pipelined or self._pending_splice is not None or self._splice_refused:
@@ -685,7 +686,8 @@ class PickLoop:
             return
         if controller.status in ("done", "idle", "aborted"):
             how, at_s = "load", None
-            start, accel = state, np.zeros(len(state.position))
+            start = self._rest_start(state)
+            accel = np.zeros(len(start.position))
         else:
             clock = float(controller.clock_s)
             soonest = clock + self.config.splice_lead_s
@@ -726,6 +728,20 @@ class PickLoop:
                                                  "object_id": target.object_id, "target_xyz": _grasp_xyz_at(target, now_s)})
             return
         self._emit(now_s, "loop", "no_toward", {"candidates": len(coarse)})
+
+    def _rest_start(self, state: JointState | None) -> JointState:
+        """Where a load from rest starts: the controller's hold.
+
+        WHY (Dec 1 2026): after a segment ends ("done") the controller holds its last point, while a servoed arm under
+        gravity sits a few mrad off it; a plan started from the measured state made the command jump by that sag in one
+        tick (6.78 mrad on the five-bar's joint 1 in MuJoCo, a 3.4 rad/s step from rest: the splice-continuity miss).
+        Idle or aborted, the controller holds where the arm is measured, so the plan starts there."""
+        controller = self.controller
+        if controller.status == "done" or state is None:
+            held = controller.predicted_state(float(controller.clock_s))
+            return JointState(name=held.name, position=np.asarray(held.position, dtype=float),
+                              velocity=np.zeros(len(held.position)))
+        return state
 
     def _splice(self, segment: _Segment, at_s: float, now_s: float, *, keep_grasps) -> bool:
         controller = self.controller
