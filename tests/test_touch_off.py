@@ -396,3 +396,25 @@ def test_a_belt_touch_must_move_against_the_frames_up():
     with pytest.raises(ValueError, match="against up_axis"):
         TouchOffController(_copy(), _spec(up_axis=(0.0, -1.0, 0.0)), NAMES)
     TouchOffController(_copy(), _spec(up_axis=(0.0, -1.0, 0.0), touches=(Touch("t", (0.2, 0.010, 0.0), (0.0, 1.0, 0.0)),)), NAMES)
+
+
+
+def test_a_touch_that_cannot_read_lifts_after_the_press_timeout_and_aborts():
+    """[ba1256], 2026-12-01: the hold is capped short (default 5 s), then lift and abort. A start already on the surface
+    (the belt 1 mm over the start) never tares, so it never trips: it must stop within press_timeout_s of pressing, lift
+    from the measured travel, and skip the touches after it."""
+    from robot_skills.skills.calibrate.touch_off import Touch
+
+    spec = _spec(samples=1, touches=(Touch("t000", (0.2, 0.0, 0.010)), Touch("t001", (0.2, 0.0, 0.010))),
+                 travel_z_m=0.0005)      # cross 0.5 mm above the start: the tool reaches the belt before any free air
+    assert spec.press_timeout_s == 5.0
+    plant = _Slide(0.0103, seed=3)
+    c, rows = _run_rows(spec, plant)
+    call = c.calls[0]
+    assert call["out"]["stopped_by"] == "press_timeout"
+    assert len(c.calls) == 1 and any(e["kind"] == "abort" for e in c.events)
+    descent = [r for r in rows if r[1] == "descend"]
+    pressing = [r for r in descent if r[4] > 0.05]
+    assert pressing and pressing[-1][0] - pressing[0][0] <= 5.0 + 0.5, "pressed longer than the press timeout"
+    lift = [r for r in rows if r[1] == "lift"]
+    assert lift and max(r[4] for r in lift) <= max(r[4] for r in descent) + 1e-9

@@ -94,7 +94,10 @@ class TouchOffSpec:
                                                     # repeat needs breakaway + tare_s + tare_gap_s of steady descent)
     max_travel_m: float = 0.030                     # a miss: measured travel past this from the start
     servo_stiffness_n_m: float | None = None        # vertical PD stiffness at the runner's gains: bounds become newtons
-    push_force_n: float = 2.5                       # once tared: lead <= free-air lead + push_force_n / k
+    push_force_n: float = 4.0                       # once tared: lead <= free-air lead + push_force_n / k. WHY 4, not
+                                                    # 2.5: through the five-bar's J the trip's 0.35 N.m on J2 / C1 needs
+                                                    # ~2.7 N at the tool (~0.13 N.m per N), so a 2.5 N push could not
+                                                    # reach it; seed 4 at kp x5 pressed 5 s without a trip (twin)
     max_force_n: float = 6.0                        # lead <= max_force_n / k, always
     breakaway_force_n: float = 6.0                  # before the tare: lead <= breakaway_force_n / k. It must exceed the
                                                     # friction's lead or the tool never moves: the cogging twin at kp x2.5
@@ -120,6 +123,9 @@ class TouchOffSpec:
     stop_hold_s: float = 0.2                        # after a trip: hold where measured, still logging
     capture_hold_s: float = 0.0                     # hold still on the contact this long for a camera; a "capture" event
     lift_speed_m_s: float = 0.01                    # retracts and the lift back to the start
+    press_timeout_s: float = 5.0                    # pressing (stalled, or at the lead bound) this long without a trip:
+                                                    # stop, lift, and abort the run if abort_on_press_timeout ([ba1256])
+    abort_on_press_timeout: bool = True
     sample_timeout_s: float = 60.0                  # a sample that neither trips nor travels out in this long (20 mm
                                                     # at 1 mm/s is 20 s of free air before the surface)
     max_step_s: float = 0.05                        # an exchange gap longer than this is a lapse
@@ -562,6 +568,7 @@ class TouchOffController:
         self._baseline: dict[str, float] | None = None
         self._over = 0
         self._over_ungated = 0
+        self._press_since: float | None = None
         self._recent: deque = deque(maxlen=64)
         self._s_hist: deque = deque(maxlen=6)
         self._broke = False
@@ -687,8 +694,18 @@ class TouchOffController:
                 abs(smooth[j]) > spec.ungated_stop_nm[j] for j in self.watch)
             self._over = self._over + 1 if over else 0
             self._over_ungated = self._over_ungated + 1 if over_ungated else 0
+            # the press timeout ([ba1256], 2026-12-01: "capped short, default 5 s, then lift and abort"): the clock runs
+            # while the drives are pressing without a trip - the tool stalled, or the command held at its lead bound - so
+            # a touch that cannot read (a start already on the surface, a surface the lines never see) lifts after
+            # press_timeout_s instead of holding its bounded push for the whole sample
+            # (at the lead bound counts only before breakaway - a tool blocked from the start; once moving, a command at
+            # its bound is friction's lead, not a press: seed 4 at kp x5 in the twin rode it in free air for 5 s)
+            pressing = (spec.stall_fraction is not None and speed_now < spec.stall_fraction * self._speed) or (
+                not self._broke and self._s_cmd - s_meas >= cap - 1e-5)
+            self._press_since = (self._press_since if self._press_since is not None else t) if pressing else None
             stop = ("force" if max(self._over, self._over_ungated) >= spec.dwell_ticks
                     else "travel" if s_meas >= spec.max_travel_m
+                    else "press_timeout" if (self._press_since is not None and t - self._press_since >= spec.press_timeout_s)
                     else "timeout" if t - self._t_sample > spec.sample_timeout_s else None)
             if stop is not None:
                 # WHY trip_index only for a force stop (the viewer lane): a timeout or a miss has a stop, not a trip
@@ -794,6 +811,9 @@ class TouchOffController:
                            "contact_stiffness_n_m": _median(stiff) if stiff else None,
                            "out": {"stopped_by": stopped, "traces": list(self._samples)}})
         self._emit("touch_done", t, contact_s_m=contact, spread_m=spread, samples=len(contacts))
+        if stopped == "press_timeout" and spec.abort_on_press_timeout and self._queue:
+            self._emit("abort", t, reason="press_timeout", skipped=[q.name for q in self._queue])
+            self._queue.clear()       # lift from the measured travel, then done
         if not self.done:
             # WHY from the MEASURED travel (the owner's review: a lift from the last command sat 6.4 mm below the tool and
             # pressed the belt again, ~6 N on the rig)
