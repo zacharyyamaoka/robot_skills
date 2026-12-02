@@ -257,7 +257,7 @@ def test_plan_faces_the_marker_to_the_camera_and_covers_the_grid(plan):
         assert np.all(q >= lower - 1e-9) and np.all(q <= upper + 1e-9), stop.name
         marker = tool_frames(q)[0] @ MOUNT_POSE
         to_camera = camera - marker[:3, 3]
-        facing = math.degrees(math.acos(marker[:3, 2] @ to_camera / np.linalg.norm(to_camera)))
+        facing = math.degrees(math.acos(min(1.0, marker[:3, 2] @ to_camera / np.linalg.norm(to_camera))))
         assert abs(facing - stop.facing_deg) < 0.05, stop.name           # the plan reports what the model gives
         assert stop.floor_mm >= 15.0 - 1e-6 and float(_belt_height(floor_points(q)[0]).min()) >= 0.015 - 1e-6
         if stop.kind == "grid":
