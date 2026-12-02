@@ -412,6 +412,38 @@ def test_the_planning_loop_s_lead_reaches_view_clears_at_through_prepare_and_ref
                                if tree == root_id and name in ("PrepareProposals", "RefreshProposals")])
 
 
+def view_clears_at_leads(root_id: str, lead_s: float) -> dict[str, object]:
+    """{node path: the `within_s` it reads} for every ViewClearsAt the planning tree of `root_id` reaches, built over
+    a root blackboard that holds `planning_lead_s = lead_s` (the key the planning period writes, TWO_LOOPS 2.3), with
+    the port values the engine itself gives the leaf on a tick."""
+    from robot_bt.blackboard import Blackboard
+    from robot_bt.engine import resolve_params
+
+    board = Blackboard({"planning_lead_s": lead_s})
+    found: dict[str, object] = {}
+
+    def walk(node) -> None:
+        if node.leaf is not None and node.leaf.id == "ViewClearsAt":
+            found[node.path] = resolve_params(node, node.board, 0.0)["within_s"]
+        for child in node.children:
+            walk(child)
+
+    walk(TreeBuilder(two_loops.planning_repo(repo(), root_id), board).build(root_id))
+    return found
+
+
+@pytest.mark.parametrize("root_id", ROOTS)
+def test_every_view_clears_at_a_root_reaches_reads_the_lead_the_planning_period_writes(root_id):
+    """Ruling C9 ("so Sequential and Concurrent get the lead too"), held on every path and not only on the call sites
+    in the root files: each ViewClearsAt the planning tree reaches, GetGrasp's look included, reads the root's
+    {planning_lead_s}. A subtree call that leaves the port unconnected reads that subtree's own unset entry, a lead of
+    0, so at a planning rate of 5 Hz the photo would be triggered up to T_p + T_c after the view clears (checker
+    defect 1 of the stage-1 fix)."""
+    leads = view_clears_at_leads(root_id, 0.2)
+    assert leads, f"{root_id} reaches no ViewClearsAt"
+    assert {path: lead for path, lead in leads.items() if lead != 0.2} == {}, "these read another lead than the root's"
+
+
 # ------------------------------------------------------------------------------------------------ the planning folder
 
 
