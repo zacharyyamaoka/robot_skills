@@ -4,10 +4,12 @@
      the behavior tree just keeps on ticking"; the hand-rolled loop: never drop or keep what the hand holds). Ticked by
      thread control (ruling R18: every submit comes from the small tree). The place goes from the controller's hold on
      the next tick, also after an abort (the one form the controller takes then); once it is accepted the stranded pick
-     is scored settled. -->
+     is scored settled. No `_profile` on this file (the pick trees' rule: ExecuteGraspMotion's alone, dispatcher
+     ruling C1, 2026-12-02): ControlTree's Commands row, in the reactive profile, refuses at load anything slow
+     beneath it on the control thread. -->
 <root BTCPP_format="4">
   <BehaviorTree ID="SettleHand">
-    <ReactiveSequence name="SettleHand" _profile="reactive">
+    <ReactiveSequence name="SettleHand">
       <SubmitTrajectory motion="{motion}" jtc="{jtc}" state="{state}" from_rest="true" after_abort="true"
                         executing="{executing}" submission="{submission}"/>
       <ScoreAttempt plan="{attempt}" point="settled" grasp_status="{grasp_status}" submission="{submission}"

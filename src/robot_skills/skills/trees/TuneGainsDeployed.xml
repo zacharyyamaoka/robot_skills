@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Deployment: better gains from the motion the robot already made; the robot never moves for it.
+     A proposal is live (a canary is pending): judge it on the logs made since. Kept: record it (tier deployed). Not kept: the backup
+     goes back on the boards exactly. No proposal is live: propose from the logs (pidtuna fine_tune on a twin of the GIVEN model); when
+     it changes a joint, back the boards up and write it, and the canary is then pending until the next deployed run.
+     WHY the guard on the second branch: a pending canary must never be followed by a new proposal, even when judging it fails. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="TuneGainsDeployed">
+    <Fallback name="TuneGainsDeployed">
+      <Sequence name="JudgeTheLiveProposal">
+        <IsCanaryPending/>
+        <JudgeCanary keep="{pid_canary_keep}"/>
+        <Fallback name="KeepOrRollBack">
+          <Sequence name="Keep">
+            <IsTrue name="CanaryKept" value="{pid_canary_keep}"/>
+            <RecordTuning name="RecordTheKeptProposal" tier="deployed"/>
+          </Sequence>
+          <WriteBoardGains name="RollBackToTheBackup" source="backup"/>
+        </Fallback>
+      </Sequence>
+      <Sequence name="ProposeFromTheLogs">
+        <Inverter name="NoProposalLive">
+          <IsCanaryPending/>
+        </Inverter>
+        <ProposeFromLogs changes="{pid_proposal_changes}"/>
+        <Fallback name="ApplyAChange">
+          <Inverter name="NothingToChange">
+            <IsTrue name="ProposalChangesGains" value="{pid_proposal_changes}"/>
+          </Inverter>
+          <Sequence name="ApplyTheProposal">
+            <BackupBoardGains name="BackUpBeforeTheProposal"/>
+            <WriteBoardGains name="WriteTheProposal" source="proposal"/>
+          </Sequence>
+        </Fallback>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="BackupBoardGains" _mock_duration_ms="0">
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: which joints are in scope</input_port>
+      <input_port name="pid_joints" type="" default="{pid_joints}">only these joints (unset: every joint of the targets the robot drives)</input_port>
+      <inout_port name="pid_board_backup" type="" default="{pid_board_backup}">memory: the boards' gains before the latest write</inout_port>
+    </Action>
+    <Condition ID="IsCanaryPending" _mock_duration_ms="0">
+      <input_port name="pid_canary" type="" default="{pid_canary}">memory: the live proposal per joint, empty when none</input_port>
+    </Condition>
+    <Condition ID="IsTrue" _mock_duration_ms="0">
+      <input_port name="value" type="">the flag: true, 1 or True pass; anything else, or no value, fails</input_port>
+    </Condition>
+    <Action ID="JudgeCanary" _mock_duration_ms="0">
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: the calibrated model (read-only)</input_port>
+      <input_port name="pid_deployment_logs" type="" default="{pid_deployment_logs}">the logs since the proposal went in</input_port>
+      <input_port name="pid_objective" type="" default="{pid_objective}">pidtuna Objective fields (unset: Objective())</input_port>
+      <inout_port name="pid_canary" type="" default="{pid_canary}">memory: the live proposal; its verdict is added</inout_port>
+      <output_port name="keep" type="bool">true when every joint's live logs confirm the proposal</output_port>
+      <inout_port name="pid_tuning_report" type="" default="{pid_tuning_report}">this run's report</inout_port>
+    </Action>
+    <Action ID="ProposeFromLogs" _mock_duration_ms="0">
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: the calibrated model (read-only)</input_port>
+      <input_port name="pid_deployment_logs" type="" default="{pid_deployment_logs}">the logs folder (tune_gains.deployed.save_logs)</input_port>
+      <input_port name="pid_objective" type="" default="{pid_objective}">pidtuna Objective fields (unset: Objective())</input_port>
+      <input_port name="pid_joints" type="" default="{pid_joints}">only these joints (unset: every joint of the targets the robot drives)</input_port>
+      <output_port name="pid_proposal" type="">{joint: proposal} until it is applied</output_port>
+      <output_port name="changes" type="bool">true when the proposal changes a joint's gains</output_port>
+      <inout_port name="pid_tuning_report" type="" default="{pid_tuning_report}">this run's report</inout_port>
+    </Action>
+    <Action ID="RecordTuning" _mock_duration_ms="0">
+      <input_port name="tier" type="string">bench | deployed</input_port>
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: its digest is the record's model version</input_port>
+      <input_port name="pid_tuned" type="" default="{pid_tuned}">tier bench: the result to record</input_port>
+      <input_port name="pid_deployment_logs" type="" default="{pid_deployment_logs}">tier deployed: the logs the canary was judged on</input_port>
+      <inout_port name="pid_canary" type="" default="{pid_canary}">tier deployed: the kept proposal; cleared</inout_port>
+      <inout_port name="pid_gains" type="" default="{pid_gains}">memory: the gains per joint, updated</inout_port>
+      <inout_port name="pid_tuning_ledger" type="" default="{pid_tuning_ledger}">the ledger (JSON lines), created if missing</inout_port>
+      <inout_port name="pid_tuning_report" type="" default="{pid_tuning_report}">this run's report</inout_port>
+    </Action>
+    <Action ID="WriteBoardGains" _mock_duration_ms="0">
+      <input_port name="source" type="string">tuned | memory | proposal | backup</input_port>
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: the model's digest and the joints in scope</input_port>
+      <input_port name="pid_joints" type="" default="{pid_joints}">only these joints (unset: every joint of the targets the robot drives)</input_port>
+      <input_port name="pid_allow_board_write" type="" default="{pid_allow_board_write}">a real board may be written (unset: false)</input_port>
+      <input_port name="pid_tuned" type="" default="{pid_tuned}">source tuned: the bench's result</input_port>
+      <input_port name="pid_gains" type="" default="{pid_gains}">source memory: memory's gains</input_port>
+      <input_port name="pid_proposal" type="" default="{pid_proposal}">source proposal: the deployed proposal per joint</input_port>
+      <input_port name="pid_board_backup" type="" default="{pid_board_backup}">source backup: the gains to put back</input_port>
+      <inout_port name="pid_canary" type="" default="{pid_canary}">memory: set by a proposal, cleared by a roll back</inout_port>
+      <inout_port name="pid_tuning_report" type="" default="{pid_tuning_report}">this run's report</inout_port>
+    </Action>
+  </TreeNodesModel>
+</root>

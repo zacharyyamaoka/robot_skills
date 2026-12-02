@@ -7,11 +7,14 @@
      the carry ports is used.
      The detection has a deadline, not a Timeout (rulings R1 and R11): PhotoStillFresh is re-checked every tick in
      front of the detector call and halts it once the photo is 10 s old, the age at which PrepareProposals takes a
-     new one. -->
+     new one.
+     {planning_lead_s} is passed through to PrepareProposals' ViewClearsAt, so a slower planning loop arms the photo
+     for the instant the view clears (dispatcher ruling C9, 2026-12-02; TWO_LOOPS.md 3.4). -->
 <root BTCPP_format="4">
   <BehaviorTree ID="RefreshProposals">
     <Sequence name="RefreshProposals">
-      <SubTree ID="PrepareProposals" jtc="{jtc}" executing="{executing}" request="{request}" sample="{sample}"/>
+      <SubTree ID="PrepareProposals" jtc="{jtc}" executing="{executing}" planning_lead_s="{planning_lead_s}"
+               request="{request}" sample="{sample}"/>
       <ReactiveSequence name="DetectWhileThePhotoIsFresh">
         <IsFresh name="PhotoStillFresh" value="{sample}" max_age_s="10.0"/>
         <DetectGrasps photo="{sample}" proposals="{proposals}" empty_looks="{empty_looks}"/>
@@ -31,12 +34,14 @@
     <SubTree ID="PrepareProposals">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">how far ahead of now the photo may be armed: the planning loop's lead (0 at one rate; unset reads as 0)</input_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
     </SubTree>
     <SubTree ID="RefreshProposals">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">the planning loop's lead, passed to PrepareProposals: how far ahead of now the photo may be armed</input_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
       <inout_port name="empty_looks" type="int">looks in a row that found no grasp</inout_port>

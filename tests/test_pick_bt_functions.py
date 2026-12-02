@@ -729,6 +729,46 @@ def test_the_controller_status_carries_one_frozen_prediction_that_never_decides_
     assert {"aborted", "tripped", "settled"} <= set(DECISION_POINTS)
 
 
+def test_the_published_status_carries_a_prediction_of_the_real_controller_never_the_controller_itself():
+    """TWO_LOOPS P4 (critique 34): `jtc_status` over a real JointTrajectoryController. The planning thread asks
+    `status.prediction` while the control thread ticks, submits to and cancels the controller, so the value must be
+    the controller's answers at the instant the status was taken, bit for bit, and must not be the controller (whose
+    state `tick` replaces: the torn read the split exists to remove)."""
+    joint_trajectory = pytest.importorskip("robot_controllers.controllers.joint_trajectory",
+                                           reason="the real controller (robot_skills[contact])")
+    from robot_skills.pick_loop.bt_parts import jtc_status
+
+    move, _ = rest_to_rest((("approach", 0.4, (0.3, 0.1)), ("lift", 0.3, (0.2, 0.3))))
+    controller = joint_trajectory.JointTrajectoryController(
+        move, joint_trajectory.JointTrajectoryConfig(path_tolerance_rad=1.0))
+
+    def run(periods: int) -> None:
+        for _ in range(periods):
+            position = controller.predicted_state(controller.clock_s)[0]
+            controller.tick(JointState(name=JOINTS, position=np.array(position), velocity=np.zeros(2)), DT)
+
+    def answers(query) -> list[tuple[bytes, ...]]:
+        return [tuple(np.ascontiguousarray(np.asarray(value, dtype=np.float64)).tobytes() for value in query(float(at_s)))
+                for at_s in times]
+
+    run(60)
+    published = jtc_status(controller, dt_s=DT, now_s=10.0)
+    assert published.prediction is not None and published.prediction is not controller
+    assert not hasattr(published.prediction, "tick") and not hasattr(published.prediction, "submit")
+    times = np.linspace(controller.clock_s - 0.1, controller.clock_s + 1.0, 200)
+    before = answers(published.prediction.predicted_state)
+    assert before == answers(controller.predicted_state)
+    switch_s = controller.clock_s + 0.2
+    back, _ = rest_to_rest((("return", 0.4, (0.0, 0.0)),), start=tuple(controller.predicted_state(switch_s)[0]))
+    assert controller.submit(back, at_s=switch_s, name="back").accepted
+    run(5)
+    assert controller.cancel_pending()
+    assert controller.submit(back, at_s=switch_s, name="back-again").accepted
+    run(200)
+    assert answers(controller.predicted_state) != before, "the controller moved on: the check can fail"
+    assert answers(published.prediction.predicted_state) == before
+
+
 def test_view_clear_at_s_is_the_loop_time_the_view_clears_and_agrees_with_view_is_clear_at_zero_lead():
     """TWO_LOOPS 3.4: `jtc.stamp_s + view_clear_s - jtc.clock_s` on the active segment, now when done at ready, None
     when a switch is pending (the arm is about to move again). At a lead of 0 it answers exactly what

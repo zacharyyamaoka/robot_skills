@@ -6,7 +6,7 @@
      SUCCESS = the controller accepted it ({executing} names it pending); FAILURE = refused, with why on
      {submission}. It answers in the tick it is ticked; the control loop ticks it under ControlTree's Commands row,
      which is in the reactive profile and refuses anything slow beneath it. WHY no `_profile` on this file's own root
-     (unlike the other four): GoToReady calls it, and the two-engine replay ticks GoToReady's own scenarios with
+     (dispatcher rulings C1 and C5, 2026-12-02; the pick trees' rule keeps it ExecuteGraspMotion's alone): GoToReady calls it, and the two-engine replay ticks GoToReady's own scenarios with
      tree_controller's scripted stand-ins, which drop REACTIVE (tests/test_bt_trees_two_engines.py names the gap
      with a strict xfail for the profiled trees only); the profile is enforced where thread control ticks it. -->
 <root BTCPP_format="4">

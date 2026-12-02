@@ -38,7 +38,7 @@ SEEN_TAGS = 64
 
 def down_key(subtree: str, port: str) -> str:
     """The control blackboard key of a handed-down port: `ExecuteGraspMotion_plan`. The ONE name rule: the control
-    period writes these keys, ControlTree.xml remaps its call sites to them, and `two_loops.check` ties the two."""
+    period writes these keys, ControlTree (tasks/two_loops/ControlTree.xml) remaps its call sites to them, and `two_loops.check` ties the two."""
     return f"{subtree}_{port}"
 
 

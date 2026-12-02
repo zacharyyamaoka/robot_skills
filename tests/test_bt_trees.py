@@ -26,8 +26,8 @@ PICK_SUBTREES = ("GetGrasp", "PlanGraspMotion", "ExecuteGraspMotion", "GoToReady
                  "PrepareProposals",
                  # the controller commands other trees made, extracted for the two-loop split (TWO_LOOPS.md 1.1)
                  "SubmitMotion", "TurnBack", "CancelQueuedPick", "SettleHand")
-#: The subtrees the control loop ticks (ruling R18, TWO_LOOPS.md 1.1): each is in the reactive profile, and every call
-#: site of one in the pick trees carries `_thread="control"`.
+#: The subtrees the control loop ticks (ruling R18, TWO_LOOPS.md 1.1): every call site of one in the pick trees carries
+#: `_thread="control"`; ControlTree's Commands row gives them the reactive profile there.
 CONTROL_SUBTREES = ("ExecuteGraspMotion", "SubmitMotion", "TurnBack", "CancelQueuedPick", "SettleHand")
 #: The call-site attributes that give a subtree its address (robot_bt.lk.address.ATTRIBUTES; ruling R18: "These three
 #: underscore attributes are allowed in the pick trees beside `_profile`").
@@ -55,8 +55,7 @@ def test_one_tree_per_file_named_after_its_id():
         assert root.tag == "root" and root.get("BTCPP_format") == "4", path.name
         trees = root.findall("BehaviorTree")
         assert len(trees) == 1 and trees[0].get("ID") == path.stem, path.name
-        if path.stem in (*PICK_TREES, "ControlTree"):
-            # (ControlTree: the control loop's root, scoped too; its rules are tests/test_two_loops_split.py's)
+        if path.stem in PICK_TREES:
             # WHY not these (Zach, 2026-12-02, pick stack redo: "all data moves through ports; subtrees are scoped"):
             # the pick trees connect every port at the call site; their rule is test_the_pick_trees_are_scoped below
             continue
@@ -171,7 +170,7 @@ def test_the_pick_trees_stay_inside_what_both_engines_agree_on():
                     # on the control loop's subtrees, and it names that thread
                     assert (node.get("ID"), name, value) in {(sub, "_thread", "control") for sub in CONTROL_SUBTREES}, where
                 elif name.startswith("_"):
-                    assert (name, value, node) == ("_profile", "reactive", body) and tree_id in CONTROL_SUBTREES, where
+                    assert (tree_id, name, value, node) == ("ExecuteGraspMotion", "_profile", "reactive", body), where
                 if value.startswith("{"):
                     assert value.endswith("}") and not value[1:].startswith("_") and value != "{=}", f"{where} {name}={value}"
             if node.tag == "SubTree":
@@ -253,11 +252,7 @@ def test_clearing_is_the_stock_node_on_an_entry_the_tree_owns():
                 unsets += 1
                 assert node.get("key") not in ports, f"{path.name}: {node.get('key')} is the caller's entry"
             if node.tag == "SetBlackboard":
-                # WHY a literal on a declared output (TWO_LOOPS.md 3.3, 4.4): a flag the tree hands its caller, as
-                # WindDown's {winding_down}; anything else copies an entry
-                literal_flag = ports.get(node.get("output_key", ""), {}).get("direction") in ("output", "inout")
-                assert node.get("value", "").startswith("{") or literal_flag, (
-                    f"{path.name}: SetBlackboard copies an entry here, or sets a flag the tree outputs")
+                assert node.get("value", "").startswith("{"), f"{path.name}: SetBlackboard copies an entry here"
     assert unsets >= 12
     assert "TakeValue" not in repo.leaves
 

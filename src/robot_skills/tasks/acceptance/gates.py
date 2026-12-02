@@ -161,7 +161,8 @@ SERVO = _gates("servo", "servo", [
      "winding temperature < cap; thermistor within 5 degC of the model", "his code", "isolated", "auto", 900,
      "lower the winding cap below the burst's peak", QUAL),
     ("S8", "Power cycle: reboot detected, re-homed to READY", "lifecycle",
-     "robot_skills leaf BoardsKeptPowerSinceHoming (board_boot_verdict REBOOTED) + subtree PreflightCheck",
+     "robot_skills leaf BoardsKeptPowerSinceHoming (board_boot_verdict REBOOTED) + subtree PreflightCheck (on the rack: "
+     "moteus_servo.boot_stamp around moteus_servo.diagnostics act reboot, robot_diagnostics classify_boot)",
      "REBOOTED detected, READY again", "his", "isolated", "auto", 120,
      "make board_boot_verdict report SAME_BOOT after a real power cut"),
     ("S9", "30 min sweep: no faults, under the cap, homing drift within S4", "wear_in",
@@ -171,8 +172,12 @@ SERVO = _gates("servo", "servo", [
 
 # ---- pendulum (child: its servo) ------------------------------------------------------------------------------------
 PENDULUM = _gates("pendulum", "pendulum", [
+    # WHY the CAD as the reference (2026-12-02, the rack's DAT push): the old target quoted "4.66 N.m measured" (the 10-23 sweep) with no
+    # source in the gate; the description's mass is the independent number, and 5 % of it holds both sweeps' spread (4.42 on 11-15)
     ("P1", "Gravity torque m*g*r within 5 % of the description", "identity",
-     "robot_skills.skills.system_id.mass_id.identify_masses", "|m*g*r - model| <= 5 % (pendulum_can11: 4.66 N.m measured)",
+     "robot_skills.skills.system_id.mass_id.identify_masses (on the rack: the runner's staircase holds, both sides paired)",
+     "|m*g*r - description| <= 5 % (pendulum_can11: CAD v1 one_dof_arm 1.99 kg x 9.81 x 0.217 m = 4.24 N.m; pendulum_can15: no CAD "
+     "mass, its twin of record's 0.117 N.m)",
      "his", "in_place", "auto", 120, "add a 10 % mass to the link"),
     ("P2", "Comes up from cold on its own", "bringup", COMMISSIONING + " (calibrate, home, electrical ramp)",
      "PreflightCheck SUCCESS from cold", "his", "in_place", "auto", 120, "make Home fail (unplug the encoder)"),
@@ -211,7 +216,8 @@ PENDULUM = _gates("pendulum", "pendulum", [
      "robot_skills leaf CheckTrackingError over the duty cycle + robot_diagnostics fault_codes; " + WARM_UP,
      "0 faults; P4 error drift <= 20 %", "his", "isolated", "auto", 2 * H, "inject a fault code at 1 h"),
     ("P11", "Own computer, in the fleet viewer, remote control, stamped state saved", "operations",
-     "robot_bt.session.save_state (stamped state); fleet viewer: none yet", "all four true", "his", "isolated",
+     "robot_bt.session.save_state (stamped state) + Robot Activity (the fleet's sampler heartbeat, its registry's brain = this host); "
+     "remote control: nothing yet for a pendulum station", "all four true", "his", "isolated",
      "auto", 300, "stop the fleet heartbeat"),
 ])
 

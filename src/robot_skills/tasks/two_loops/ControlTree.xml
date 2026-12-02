@@ -19,7 +19,10 @@
      control loop publishes itself ({jtc}, {state}, {grasp_status}, {executing}, {outcome}, {attempt},
      {submission}) keep their names. `tasks/two_loops.py` `check` refuses a row whose remaps differ from that rule.
      KeepRunningUntilFailure: the tree never answers on its own (it is not a pick root; R15's "a root that answers ends
-     the tree" stays true for those). -->
+     the tree" stays true for those).
+     Its home is tasks/two_loops/, beside the hand-down bodies and outside every trees/ folder (dispatcher ruling C3,
+     2026-12-02): it is no repo tree, tasks/two_loops.py loads it (`control_repo`), and its own rules are pinned in
+     tests/test_two_loops_split.py. Its TreeNodesModel is written by tasks/two_loops.py (its write command). -->
 <root BTCPP_format="4">
   <BehaviorTree ID="ControlTree">
     <KeepRunningUntilFailure name="EveryControlPeriod">

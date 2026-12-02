@@ -9,13 +9,17 @@ contract TWO_LOOPS.md 1-2):
 - `planning_repo(repo, root)`: the repo thread `planning` ticks, in which each of those five subtrees has its committed
   hand-down body (`tasks/two_loops/handdown/<S>.xml`, one `HandDown<S>` leaf, every port 1:1). The call sites are
   untouched; only the bodies are swapped. Every address is read through robot_bt.lk.address (no second reader);
-- `control_repo(repo)`: the repo as it is; thread control ticks `tasks/trees/ControlTree.xml`, which calls the five;
+- `control_repo(repo)`: the repo plus `tasks/two_loops/ControlTree.xml`, the root thread control ticks, which calls the
+  five. It lives beside the hand-down bodies, outside every `trees/` folder, so `Repo.load` never scans it and the
+  repo's tree-file rules never apply to it (dispatcher ruling C3, 2026-12-02); its own rules are pinned in
+  tests/test_two_loops_split.py, and `--write` keeps its TreeNodesModel in sync;
 - `check(repo, root)`: one writer per key, one name rule, the bodies in step with the subtrees' models, and no
   planning-thread leaf that reaches the controller. Run in the tests on all three roots and at every cell build;
 - `manifest(repo)`: the hand-off as data, `tasks/two_loops.json`, generated, never hand-kept (the wiring view draws
   the hand-off from it).
 
-Regenerate the hand-down bodies and the data file after changing a subtree's ports or a record type:
+Regenerate the hand-down bodies, ControlTree's model and the data file after changing a subtree's ports or a record
+type:
 `python -m robot_skills.tasks.two_loops --write`.
 """
 
@@ -32,6 +36,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from robot_bt.blackboard import Blackboard, key_of
 from robot_bt.engine import TreeBuilder
+from robot_bt.models import synced_text
 from robot_bt.repo import Repo, Subtree, subtree_ports
 
 from robot_skills.pick_loop import bt_types
@@ -41,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 HANDDOWN_DIR = HERE / "two_loops" / "handdown"
 MANIFEST = HERE / "two_loops.json"
 CONTROL_TREE = "ControlTree"
+CONTROL_TREE_FILE = HERE / "two_loops" / f"{CONTROL_TREE}.xml"
 PLANNING, CONTROL = "planning", "control"
 #: What the planning period writes on the planning blackboard from ONE up record before every planning tick
 #: (TWO_LOOPS.md 2.3): the only writers of these keys on that thread.
@@ -59,9 +65,8 @@ class SplitRefused(ValueError):
 # ------------------------------------------------------------------------------------------------ the two repos
 
 
-def handdown_subtree(repo: Repo, name: str, handdown: str | Path = HANDDOWN_DIR) -> Subtree:
-    """The committed hand-down body of addressed subtree `name`, as a Subtree of `repo` (its ports: its own model)."""
-    path = Path(handdown) / f"{name}.xml"
+def _subtree_file(repo: Repo, path: Path, name: str) -> Subtree:
+    """The one tree `name` of the file at `path` (outside the repo's `trees/` folders) as a Subtree of `repo`."""
     document = ET.parse(path).getroot()
     trees = document.findall("BehaviorTree")
     if len(trees) != 1 or trees[0].get("ID") != name or len(trees[0]) != 1:
@@ -71,6 +76,11 @@ def handdown_subtree(repo: Repo, name: str, handdown: str | Path = HANDDOWN_DIR)
     except ValueError:
         file = path.resolve().relative_to(HERE.parent).as_posix()
     return Subtree(id=name, file=file, element=trees[0][0], ports=subtree_ports(document, name))
+
+
+def handdown_subtree(repo: Repo, name: str, handdown: str | Path = HANDDOWN_DIR) -> Subtree:
+    """The committed hand-down body of addressed subtree `name`, as a Subtree of `repo` (its ports: its own model)."""
+    return _subtree_file(repo, Path(handdown) / f"{name}.xml", name)
 
 
 def threads(repo: Repo, root_id: str, address: dict | None = None) -> tuple[str, dict[str, str | None]]:
@@ -93,9 +103,12 @@ def planning_repo(repo: Repo, root_id: str, address: dict | None = None, *,
     return Repo(root=repo.root, leaves=repo.leaves, subtrees={**repo.subtrees, **swapped})
 
 
-def control_repo(repo: Repo) -> Repo:
-    """The repo thread control ticks ControlTree from: the description as it is (ControlTree loads the real five)."""
-    return repo
+def control_repo(repo: Repo, control_tree: str | Path = CONTROL_TREE_FILE) -> Repo:
+    """The repo thread control ticks ControlTree from: the description as it is (ControlTree calls the real five),
+    plus ControlTree itself, read from its own home (ruling C3: not a repo tree). Pure: every other subtree is the
+    same object."""
+    control = _subtree_file(repo, Path(control_tree), CONTROL_TREE)
+    return Repo(root=repo.root, leaves=repo.leaves, subtrees={**repo.subtrees, CONTROL_TREE: control})
 
 
 def planning_folder(repo_root: str | Path, root_id: str, out_dir: str | Path, address: dict | None = None, *,
@@ -195,6 +208,11 @@ def _flow(root, board: Blackboard) -> tuple[dict, dict, list]:
             if key_of(target) is None:
                 note(writes, at_root(node, target), f"SetBlackboard at {node.path}")
             note(reads, at_root(node, key_of(node.attrs.get("value"))), f"SetBlackboard at {node.path}")
+        elif node.tag == "UnsetBlackboard":
+            # an erase writes the entry, and only the node's OWN blackboard's (robot_bt engine.py: never through a
+            # remap), so it counts when the node sits in the root's own tree
+            if node.board is board:
+                note(writes, node.attrs.get("key"), f"UnsetBlackboard at {node.path}")
         for child in node.children:
             walk(child)
 
@@ -203,7 +221,7 @@ def _flow(root, board: Blackboard) -> tuple[dict, dict, list]:
 
 
 def problems(repo: Repo, root_id: str, address: dict | None = None, wiring=None, *,
-             handdown: str | Path = HANDDOWN_DIR) -> list[str]:
+             handdown: str | Path = HANDDOWN_DIR, control_tree: str | Path = CONTROL_TREE_FILE) -> list[str]:
     """Every reason the split of `root_id` does not fit (empty: it fits). TWO_LOOPS.md 2.4."""
     found: list[str] = []
     regenerate = "run python -m robot_skills.tasks.two_loops --write"
@@ -224,10 +242,12 @@ def problems(repo: Repo, root_id: str, address: dict | None = None, wiring=None,
         if leaf is None or list(leaf.ports) != list(model):
             found.append(f"the leaf HandDown{name} must have {name}'s ports in its order: {list(model)}")
     # 2. ControlTree: one row per addressed subtree, every port by the one name rule
-    control = repo.subtrees.get(CONTROL_TREE)
-    if control is None:
-        found.append(f"there is no {CONTROL_TREE}: thread control has nothing to tick")
+    try:
+        control_side = control_repo(repo, control_tree)
+    except (OSError, ET.ParseError, SplitRefused) as error:
+        found.append(f"there is no {CONTROL_TREE} to read at {control_tree} ({error}): thread control has nothing to tick")
         return found
+    control = control_side.subtrees[CONTROL_TREE]
     calls = {node.get("ID"): node for node in control.element.iter("SubTree")}
     for name in ADDRESSED:
         call = calls.get(name)
@@ -249,7 +269,8 @@ def problems(repo: Repo, root_id: str, address: dict | None = None, wiring=None,
     try:
         planning_writes, planning_reads, planning_leaves = _flow(
             TreeBuilder(planning, planning_board).build(root_id), planning_board)
-        control_writes, control_reads, _ = _flow(TreeBuilder(repo, control_board).build(CONTROL_TREE), control_board)
+        control_writes, control_reads, _ = _flow(TreeBuilder(control_side, control_board).build(CONTROL_TREE),
+                                                 control_board)
     except Exception as error:  # a tree that does not build cannot be split
         found.append(f"a tree does not build: {type(error).__name__}: {error}")
         return found
@@ -270,7 +291,10 @@ def problems(repo: Repo, root_id: str, address: dict | None = None, wiring=None,
     mirrored = {f"HandDown{name}" for name in ADDRESSED}
     crossing = {key: [who for who in readers if who.split(" at ")[0] not in mirrored]
                 for key, readers in planning_reads.items()}
-    for key in sorted(key for key, readers in crossing.items() if readers and key in control_writes
+    # the control blackboard's own keys: what its nodes write, what the control period writes, what is handed down
+    # to it; the planning thread reads only what the up record carries (TWO_LOOPS 2.4: read across the cut by nobody)
+    control_side_keys = set(control_writes) | set(CONTROL_OWN) | handed
+    for key in sorted(key for key, readers in crossing.items() if readers and key in control_side_keys
                       and key not in UP_KEYS and key not in planning_writes):
         found.append(f"{crossing[key][0]} reads {key!r} on thread planning, which only thread control writes and the "
                      f"up record does not carry")
@@ -286,9 +310,9 @@ def problems(repo: Repo, root_id: str, address: dict | None = None, wiring=None,
 
 
 def check(repo: Repo, root_id: str, address: dict | None = None, wiring=None, *,
-          handdown: str | Path = HANDDOWN_DIR) -> None:
+          handdown: str | Path = HANDDOWN_DIR, control_tree: str | Path = CONTROL_TREE_FILE) -> None:
     """Refuse a split that does not fit (TWO_LOOPS.md 2.4): every reason in one SplitRefused."""
-    found = problems(repo, root_id, address, wiring, handdown=handdown)
+    found = problems(repo, root_id, address, wiring, handdown=handdown, control_tree=control_tree)
     if found:
         raise SplitRefused(f"the two-loop split of {root_id} does not fit:\n- " + "\n- ".join(found))
 
@@ -336,9 +360,10 @@ def manifest(repo: Repo) -> dict:
     """The hand-off as data: the five control-addressed subtrees (call sites, ports by direction, which go down), and
     the DOWN (HandedDown) and UP (ReportedUp) fields with their types, each a call-site port or the loop's own value."""
     subtrees = {}
+    with_control_tree = control_repo(repo)
     for name in ADDRESSED:
         ports = repo.subtrees[name].ports
-        sites, row = _call_sites(repo, name)
+        sites, row = _call_sites(with_control_tree, name)
         by_direction = {direction: [port for port, spec in ports.items() if spec.get("direction") == direction]
                         for direction in ("input", "inout", "output")}
         subtrees[name] = {
@@ -366,13 +391,21 @@ def manifest(repo: Repo) -> dict:
     }
 
 
+def generated(repo: Repo) -> dict[Path, str]:
+    """{file: the text the code generates for it}: the hand-down bodies, ControlTree with its model in sync (robot_bt's
+    model writer; `robot_bt models` does not see ControlTree, which is not a repo tree), and the data file."""
+    outputs = {HANDDOWN_DIR / f"{name}.xml": handdown_text(repo, name) for name in ADDRESSED}
+    outputs[CONTROL_TREE_FILE] = synced_text(control_repo(repo), CONTROL_TREE)
+    outputs[MANIFEST] = json.dumps(manifest(repo), indent=2) + "\n"
+    return outputs
+
+
 def write(repo: Repo) -> list[Path]:
-    """Write the hand-down bodies and the data file from the code; returns the files that changed."""
+    """Write the hand-down bodies, ControlTree's model and the data file from the code; returns the files that
+    changed."""
     changed = []
     HANDDOWN_DIR.mkdir(parents=True, exist_ok=True)
-    outputs = {HANDDOWN_DIR / f"{name}.xml": handdown_text(repo, name) for name in ADDRESSED}
-    outputs[MANIFEST] = json.dumps(manifest(repo), indent=2) + "\n"
-    for path, text in outputs.items():
+    for path, text in generated(repo).items():
         if not path.exists() or path.read_text() != text:
             path.write_text(text)
             changed.append(path)
@@ -386,9 +419,7 @@ def main(argv: list[str] | None = None) -> int:
         for path in write(repo):
             print(f"updated {path.relative_to(HERE.parent)}")
         return 0
-    stale = [path for path, text in {**{HANDDOWN_DIR / f"{name}.xml": handdown_text(repo, name) for name in ADDRESSED},
-                                    MANIFEST: json.dumps(manifest(repo), indent=2) + "\n"}.items()
-             if not path.exists() or path.read_text() != text]
+    stale = [path for path, text in generated(repo).items() if not path.exists() or path.read_text() != text]
     for path in stale:
         print(f"stale: {path.relative_to(HERE.parent)}")
     return 1 if stale else 0
@@ -398,6 +429,6 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["ADDRESSED", "CONTROL_TREE", "HANDDOWN_DIR", "MANIFEST", "SplitRefused", "UP_KEYS", "check", "control_repo",
-           "handdown_subtree", "handdown_text", "manifest", "planning_folder", "planning_repo", "problems", "threads",
-           "write"]
+__all__ = ["ADDRESSED", "CONTROL_TREE", "CONTROL_TREE_FILE", "HANDDOWN_DIR", "MANIFEST", "SplitRefused", "UP_KEYS",
+           "check", "control_repo", "generated", "handdown_subtree", "handdown_text", "manifest", "planning_folder",
+           "planning_repo", "problems", "threads", "write"]

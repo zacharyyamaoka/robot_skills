@@ -4,10 +4,12 @@
      WindDown's turn-back is this subtree, ticked by thread control; the deciding (may it still turn back, the plan)
      stays in WindDown on thread planning. The turn-back is sent for its own start time; the open attempt is scored
      cancelled when the controller took it. A Sequence in WindDown, a ReactiveSequence here: every child answers in its
-     tick, so the two behave the same, and the reactive profile refuses at load anything slow on the control thread. -->
+     tick, so the two behave the same. No `_profile` on this file (the pick trees' rule: ExecuteGraspMotion's alone,
+     dispatcher ruling C1, 2026-12-02): ControlTree's Commands row, in the reactive profile, refuses at load anything
+     slow beneath it on the control thread. -->
 <root BTCPP_format="4">
   <BehaviorTree ID="TurnBack">
-    <ReactiveSequence name="TurnBack" _profile="reactive">
+    <ReactiveSequence name="TurnBack">
       <SubmitTrajectory motion="{motion}" jtc="{jtc}" state="{state}" from_rest="false"
                         executing="{executing}" submission="{submission}"/>
       <ScoreAttempt plan="{attempt}" point="cancel" grasp_status="{grasp_status}" submission="{submission}"

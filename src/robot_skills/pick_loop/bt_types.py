@@ -380,21 +380,35 @@ class PickOutcome:
 # ------------------------------------------------------------------------------------------------ the two loops
 
 
+def _own_mapping(given: Mapping[str, Any]) -> MappingProxyType:
+    """A read-only copy of `given`. WHY a copy even of a read-only view (TWO_LOOPS.md 3.1, "values inside
+    immutable"): a view over the writer's live dict still changes when the writer replaces an entry, and the record is
+    read on the other thread (Zach, 2026-12-02, ruling R18: two loops, one record each way, replaced whole)."""
+    return MappingProxyType(dict(given))
+
+
+def _freeze(record: Any, **containers: Any) -> None:
+    """Set each named field of a frozen `record` to its own immutable copy: a mapping to a read-only copy, any other
+    sequence to a tuple, so a later change by the writer never shows through to the other thread's reader."""
+    for name, value in containers.items():
+        own = _own_mapping(value) if isinstance(value, Mapping) else tuple(value)
+        object.__setattr__(record, name, own)
+
+
 @dataclass(frozen=True)
 class Request:
     """One addressed call site in one planning tick: what the planning loop hands the control loop to run.
 
     `id` is the bundle id for ExecuteGraspMotion (re-staged every tick: the control loop ignores an id it holds), and
     `"<subtree>-<planning tick>-<n>"` for a one-shot (run once per id). `inputs` are the call site's handed-down
-    ports only, as they are (no copy)."""
+    ports only: the mapping is the request's own read-only copy, the values in it are the ports' values as they are."""
 
     subtree: str
     id: str
     inputs: Mapping[str, Any]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.inputs, MappingProxyType):
-            object.__setattr__(self, "inputs", MappingProxyType(dict(self.inputs)))
+        _freeze(self, inputs=self.inputs)
 
 
 @dataclass(frozen=True)
@@ -408,6 +422,9 @@ class HandedDown:
     stopping: bool  # winding down, recovering, or a fault open
     camera_trigger: PhotoRequest | None  # a photo the planning tree asked for (the camera is the control thread's)
     cleared_faults: tuple[str, ...]  # LoopFault ids the planning tree has cleared: the control side drops them
+
+    def __post_init__(self) -> None:
+        _freeze(self, one_shots=self.one_shots, cleared_faults=self.cleared_faults)
 
 
 @dataclass(frozen=True)
@@ -436,7 +453,9 @@ class LoopFault:
 
 @dataclass(frozen=True)
 class ReportedUp:
-    """UP: written by thread `control` only, replaced whole once per control period (TWO_LOOPS.md 3.1)."""
+    """UP: written by thread `control` only, replaced whole once per control period (TWO_LOOPS.md 3.1). It holds its
+    own copies of `answers`, `faults` and `photos`: the control period goes on replacing entries of its own answers
+    while the planning tick reads this record on the other thread."""
 
     period: int
     stamp_s: float
@@ -453,6 +472,9 @@ class ReportedUp:
     stop_reason: str
     photos: tuple[Any, ...]  # the last 8 tagged frames the control period polled
     planning_stalled: bool
+
+    def __post_init__(self) -> None:
+        _freeze(self, answers=self.answers, faults=self.faults, photos=self.photos)
 
 
 @dataclass(frozen=True)
