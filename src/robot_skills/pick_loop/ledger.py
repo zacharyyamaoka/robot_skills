@@ -28,6 +28,8 @@ Row and count rules are the hand-rolled loop's: `_enter` (loop.py:1386), `_close
 from __future__ import annotations
 
 import functools
+import traceback
+from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -64,9 +66,16 @@ def _never_raises(method: Callable) -> Callable:
 
 class PickLedger:
     def __init__(self, sink: Callable[[LoopEvent], None] | None = None, *, start_s: float = 0.0, max_picks: int = 0,
-                 empty_looks_to_stop: int = 0) -> None:
+                 empty_looks_to_stop: int = 0, abort_ends_run: bool = True) -> None:
         """`sink` gets every `LoopEvent`. `max_picks` / `empty_looks_to_stop` are the cell's two natural ends (0 = no
-        limit), used only to name the stop reason when a stop is reported without one."""
+        limit), used only to name the stop reason when a stop is reported without one.
+
+        `abort_ends_run`: True for the single-tree run (DESIGN 4.2: an abort fails the root). A two-loop cell sets it
+        False: WHY (Zach, 2026-12-02, ruling R20: "whenever there is a failure or something, that's fine. You just deal
+        with it, and then the behavior tree just keeps on ticking") an abort there closes the open attempt
+        (`decision(..., "aborted", ...)`) and Recover picks on; only the run's own "finished" ends it."""
+        self.abort_ends_run = abort_ends_run
+        self.errors: dict[str, int] = {}  # "<side> <type> <file>:<line>" -> how often; the first one's traceback is an event
         self._sink = sink
         self.max_picks = max_picks
         self.empty_looks_to_stop = empty_looks_to_stop
@@ -213,6 +222,18 @@ class PickLedger:
         elif point in ("cancel", "lost"):
             if self._row is not None and self._row["segment"] == plan.primary.name:
                 self._close_row(now_s, "cancelled", None, drops)
+        elif point in ("aborted", "tripped"):
+            # R20 (TWO_LOOPS.md 4.3): the control loop closed the open attempt. Held after the bottom verdict: the
+            # object is stranded in the jaw and the row stays open until Recover settles it; else a failure there.
+            if self._row is not None and held and (plan.id, "bottom") in self._recorded:
+                self._row["stranded"] = True
+                self._event(now_s, "loop", "stranded", {"object_id": self._row["object_id"], "point": point})
+            else:
+                self._close_row(now_s, "fail", point, drops)
+        elif point == "settled":
+            # Recover placed what the stranded pick held: a failure at stage "fault" (score_attempt "settled")
+            if self._row is not None:
+                self._close_row(now_s, "fail", "fault", drops)
         self._update_stats(now_s)
 
     @_never_raises
@@ -254,11 +275,29 @@ class PickLedger:
         if self._active is not None:
             seen.setdefault(self._active.name, self._active)
         self._segments = seen
-        if jtc.status == "aborted" and self._outcome is None:
+        if jtc.status == "aborted" and self._outcome is None and self.abort_ends_run:
             self._stop_reason = self._stop_reason or "aborted"
             self._outcome = "aborted"
             self._event(now_s, "loop", "finished", {"outcome": self._outcome, "reason": self._stop_reason})
         self._track_arm_stage(now_s, jtc)
+        self._update_stats(now_s)
+
+    @_never_raises
+    def error(self, side: str, error: BaseException | None, message: str, now_s: float) -> None:
+        """An exception out of a tree tick on thread `side` (control | planning), caught by its period (R20). The
+        first of each distinct error (type, file, line) goes out with its traceback; after that it is only counted.
+        WHY (TWO_LOOPS.md 4.3, critique 10): a tree that raises every period would otherwise write a traceback every
+        period."""
+        if error is not None and error.__traceback__ is not None:
+            frame = traceback.extract_tb(error.__traceback__)[-1]
+            key = f"{side} {type(error).__name__} {frame.filename}:{frame.lineno}"
+        else:
+            key = f"{side} {message}"
+        first = key not in self.errors
+        self.errors[key] = self.errors.get(key, 0) + 1
+        if first:
+            text = "".join(traceback.format_exception(error)) if error is not None else message
+            self._event(now_s, "loop", "error", {"side": side, "error": message, "traceback": text})
         self._update_stats(now_s)
 
     # ------------------------------------------------------------------------------------------------ bookkeeping
@@ -354,6 +393,7 @@ class PickLedger:
             "success_rate": counts["successes"] / counts["attempts"] if counts["attempts"] else None,
             "refused_submits": dict(self._refused),
             "write_errors": self.write_errors,
+            "errors": dict(self.errors),
         }
 
     def _event(self, t_s: float, lane: str, state: str, fields: Mapping[str, Any] | None = None) -> None:
@@ -373,4 +413,38 @@ class PickLedger:
         self.stats["write_errors"] = self.write_errors
 
 
-__all__ = ["OUTCOME_OF", "PickLedger"]
+class QueuedEvents:
+    """The planning loop's `events` part when it runs on its own thread (the rig): every call is queued, and thread
+    control hands at most `limit` of them to the real ledger per period (`drain`), the rest the next period.
+
+    WHY (TWO_LOOPS.md 6, critique 12): the ledger is written by one thread only, and a burst of planning records must
+    not stretch one control period. The queue only ever holds what the planning loop wrote and control has not
+    drained yet."""
+
+    METHODS = ("emit", "submitted", "decision", "loop", "observe", "error")
+
+    def __init__(self, target) -> None:
+        self.target = target
+        self._queue: deque = deque()
+        for name in self.METHODS:
+            setattr(self, name, functools.partial(self._put, name))
+
+    def _put(self, name: str, *args, **kwargs) -> None:
+        self._queue.append((name, args, kwargs))
+
+    def __len__(self) -> int:
+        return len(self._queue)
+
+    def drain(self, limit: int = 64) -> int:
+        """Hand at most `limit` queued calls to the target, oldest first. Returns how many were handed on."""
+        count = 0
+        while self._queue and count < limit:
+            name, args, kwargs = self._queue.popleft()
+            method = getattr(self.target, name, None)
+            if callable(method):
+                method(*args, **kwargs)
+            count += 1
+        return count
+
+
+__all__ = ["OUTCOME_OF", "PickLedger", "QueuedEvents"]
