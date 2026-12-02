@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Send the arm to ready, unless it is already on its way there or resting there.
+     Zach, 2026-12-02: "If robot in camera view, Go to ready (and move out of view as fast as possible on the way)".
+     Idempotent, so every level may ask for it. The ready trajectory is planned from the controller's hold when it is at
+     rest, else from the predicted state at the active clock + the plan lead, and ends at rest at ready. A start from
+     rest is only ever submitted to a controller that is done with nothing pending (SubmitTrajectory's rule). SUCCESS
+     means "on its way": the caller does not wait for the arm to arrive.
+     The plan has a deadline, not a Timeout (rulings R1 and R11): StartStillFresh is re-checked every tick in front of
+     the planner call and halts it once the start it plans from is plan_deadline_s old. {start}, {ready} and
+     {plan_result} are this tree's own entries; the first two are cleared before each plan. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="GoToReady">
+    <Fallback name="GoToReady">
+      <HeadingToReady executing="{executing}"/>
+      <Sequence name="PlanAndSubmitReady">
+        <UnsetBlackboard name="ForgetLastStart" key="start"/>
+        <UnsetBlackboard name="ForgetLastReady" key="ready"/>
+        <Fallback name="ReadyStart">
+          <StartFromRest jtc="{jtc}" executing="{executing}" start="{start}"/>
+          <StartOnTheMove jtc="{jtc}" executing="{executing}" plan_timing="{plan_timing}" at="now"
+                          start="{start}"/>
+        </Fallback>
+        <ReactiveSequence name="PlanWithinDeadline">
+          <IsFresh name="StartStillFresh" value="{start}" max_age_s="{plan_deadline_s}"/>
+          <PlanReady start="{start}" executing="{executing}" ready="{ready}" plan_result="{plan_result}"/>
+        </ReactiveSequence>
+        <ViewClearTime motion="{ready}" enabled="{view_clear}"/>
+        <SubmitTrajectory motion="{ready}" jtc="{jtc}" state="{state}" from_rest="false"
+                          executing="{executing}" submission="{submission}"/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Condition ID="HeadingToReady" _mock_duration_ms="0">
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+    </Condition>
+    <Condition ID="IsFresh" _mock_duration_ms="0">
+      <input_port name="value" type="">anything that carries a stamp</input_port>
+      <input_port name="max_age_s" type="double" default="inf">younger than this, in seconds</input_port>
+    </Condition>
+    <Action ID="PlanReady" _mock_duration_ms="0">
+      <input_port name="start" type="StartState">where and when the trajectory starts</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <output_port name="ready" type="ReadyMotion">the trajectory to ready and its start</output_port>
+      <output_port name="plan_result" type="PlanResult">ok, or why the planner refused</output_port>
+    </Action>
+    <Action ID="StartFromRest" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <output_port name="start" type="StartState">the controller's hold, from the next tick</output_port>
+    </Action>
+    <Action ID="StartOnTheMove" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
+      <input_port name="at" type="string">never, end, handover or now: the time on the running segment</input_port>
+      <input_port name="lead_margin_s" type="double" default="0.05">added to the slowest recent plan</input_port>
+      <output_port name="start" type="StartState">the predicted state at that time</output_port>
+    </Action>
+    <Action ID="SubmitTrajectory" _mock_duration_ms="0">
+      <input_port name="motion" type="">a pick bundle, a ready motion or a reaction</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick, whatever the motion's own start time</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer, or why nothing was sent</output_port>
+    </Action>
+    <Action ID="ViewClearTime" _mock_duration_ms="0">
+      <inout_port name="motion" type="">a planned pick or a ready motion</inout_port>
+      <input_port name="enabled" type="bool" default="true">false: the motion keeps no view-clear time and the part is not called</input_port>
+    </Action>
+    <SubTree ID="GoToReady">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
+      <input_port name="view_clear" type="bool" default="true">false: no trajectory carries a view-clear time</input_port>
+      <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

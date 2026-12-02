@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The camera cell's way of getting ahead on the next grasp proposals WITHOUT moving anything: take one photo of
+     the pick region as soon as the arm is out of it, and leave it on the carry port.
+     Zach, 2026-12-02: "Take camera photo (as soon as robot is no longer in the camera view)"; "the most accurate thing is
+     like the JTC sending a trigger to the camera when it knows its passing a certain point". The trigger is a command
+     on the tick the executing segment's planned clear time passes; the frame is then awaited, one poll per tick. A
+     photo already waiting, and a request already on its way (this tree was halted between trigger and frame), are
+     used, not repeated.
+     Where proposals come from is a binding, not architecture (Zach, same day: in a queue-fed cell getting a grasp
+     "just means look at the queue", in ours "it means take another photo"): the pick trees call this tree and
+     RefreshProposals by ID and pass two opaque carry ports. A cell with another source binds its own files to the two
+     IDs. The camera's own numbers are literals on this file's leaves, never ports of the seam: a photo is used while
+     it is younger than 10 s (the same number RefreshProposals gives its detection), and a request is awaited for
+     1.5 s, then triggered again (IsFresh and AwaitPhoto get the same 1.5, so a tag is either awaited or re-triggered,
+     never both and never neither). -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="PrepareProposals">
+    <Fallback name="PrepareProposals">
+      <IsFresh name="PhotoWaiting" value="{sample}" max_age_s="10.0"/>
+      <Sequence name="TakePhoto">
+        <Fallback name="PhotoRequested">
+          <IsFresh name="RequestOnItsWay" value="{request}" max_age_s="1.5"/>
+          <Sequence name="TriggerWhenClear">
+            <RetryUntilSuccessful name="WaitViewClear" num_attempts="-1">
+              <ViewIsClear jtc="{jtc}" executing="{executing}"/>
+            </RetryUntilSuccessful>
+            <TriggerCamera photo_tag="{request}"/>
+          </Sequence>
+        </Fallback>
+        <AwaitPhoto photo_tag="{request}" max_wait_s="1.5" photo="{sample}"/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="AwaitPhoto" _mock_duration_ms="0">
+      <inout_port name="photo_tag" type="PhotoRequest">the photo asked for; taken when its frame arrives</inout_port>
+      <input_port name="max_wait_s" type="double" default="1.5">a request this old is given up</input_port>
+      <output_port name="photo" type="TaggedFrame">the tagged frame</output_port>
+    </Action>
+    <Condition ID="IsFresh" _mock_duration_ms="0">
+      <input_port name="value" type="">anything that carries a stamp</input_port>
+      <input_port name="max_age_s" type="double" default="inf">younger than this, in seconds</input_port>
+    </Condition>
+    <Action ID="TriggerCamera" _mock_duration_ms="0">
+      <output_port name="photo_tag" type="PhotoRequest">the photo asked for: its tag and the trigger time</output_port>
+    </Action>
+    <Condition ID="ViewIsClear" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+    </Condition>
+    <SubTree ID="PrepareProposals">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
+      <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Plan the grasp motion and what to do if it misses, all before anything moves: every step a function on a port.
+     Zach, 2026-12-02: "generate WaypointTrajectory from robot pose (current pose if its done or where it will finish if
+     moving), to an offset point above the grasp pose, to the grasp pose ... Generate JointTrajectory from Waypoint
+     trajectory - if plan fails, return PlanFailed with reason ... IN parralel you can also the plan a pick retry for the
+     grasp/or you could do that all at once before hand". BuildWaypoints, GenerateJointTrajectory and ViewClearTime are
+     three functions behind three parts of the wiring table; MakeBundle cuts the motion at rest at the top of the lift
+     (the place becomes the reaction to "held" there). A refusal that is about this grasp (the reason is on
+     {plan_result}) takes the next ranked candidate, a planner fault tries the same one again: three tries in all,
+     then the ranked list is marked spent and the subtree fails with the reason on its port. PlanContingencies adds
+     the reactions to an empty hand at the two decision times: max_attempts 0 (or unset) none, 1 ready, 2 a
+     re-attempt and ready beside it.
+     The bundle is built on this tree's own entries ({waypoints}, {motion}, {bundle}), which are cleared first on
+     every entry with the stock UnsetBlackboard (ruling R5), and published once, whole, by the stock SetBlackboard:
+     no reader ever sees a bundle without its reactions. {plan} is the caller's entry, so the caller clears it.
+     Planning has a deadline, not a Timeout (rulings R1 and R11): StartStillFresh is re-checked every tick in front
+     of the planning steps and halts the one in flight once the start they plan from is plan_deadline_s old. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="PlanGraspMotion">
+    <Sequence name="PlanGraspMotion">
+      <UnsetBlackboard name="ForgetLastWaypoints" key="waypoints"/>
+      <UnsetBlackboard name="ForgetLastMotion" key="motion"/>
+      <UnsetBlackboard name="ForgetLastBundle" key="bundle"/>
+      <Fallback name="PrimaryOrSpent">
+        <RetryUntilSuccessful name="FirstPlannableOfThree" num_attempts="3">
+          <Fallback name="PlanOrTakeNextRanked">
+            <ReactiveSequence name="PlanWithinDeadline">
+              <IsFresh name="StartStillFresh" value="{start}" max_age_s="{plan_deadline_s}"/>
+              <Sequence name="PlanPrimary">
+                <BuildWaypoints grasp="{grasp}" start="{start}" waypoints="{waypoints}"
+                                plan_result="{plan_result}"/>
+                <GenerateJointTrajectory waypoints="{waypoints}" start="{start}" executing="{executing}"
+                                         motion="{motion}" plan_result="{plan_result}"/>
+                <ViewClearTime motion="{motion}" enabled="{view_clear}"/>
+                <MakeBundle grasp="{grasp}" motion="{motion}" start="{start}" bundle="{bundle}"
+                            plan_result="{plan_result}"/>
+              </Sequence>
+            </ReactiveSequence>
+            <ForceFailure name="RefusedSoNextRanked">
+              <Sequence name="IfTheGraspWasRefused">
+                <PlanFailedWith plan_result="{plan_result}"
+                                codes="NO_IK_SOLUTION,TRAJECTORY_INFEASIBLE,INVALID_REQUEST,PLANNING_FAILED,INFEASIBLE"/>
+                <NextRanked ranked="{ranked}" grasp="{grasp}"/>
+              </Sequence>
+            </ForceFailure>
+          </Fallback>
+        </RetryUntilSuccessful>
+        <ForceFailure name="NothingPlannable">
+          <MarkSpent ranked="{ranked}" spent_stamp="{spent_stamp}"/>
+        </ForceFailure>
+      </Fallback>
+      <ReactiveSequence name="ContingenciesWithinDeadline">
+        <IsFresh name="StartStillFresh" value="{start}" max_age_s="{plan_deadline_s}"/>
+        <PlanContingencies plan="{bundle}" ranked="{ranked}" history="{history}" max_attempts="{max_attempts}"
+                           view_clear="{view_clear}"/>
+      </ReactiveSequence>
+      <NoteLatency start="{start}" plan_timing="{plan_timing}"/>
+      <SetBlackboard name="PublishWhole" value="{bundle}" output_key="plan"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="BuildWaypoints" _mock_duration_ms="0">
+      <input_port name="grasp" type="GraspCandidate">the grasp to pick</input_port>
+      <input_port name="start" type="StartState">where and when the next trajectory starts</input_port>
+      <output_port name="waypoints" type="PickWaypoints">the pick as legs, before timing</output_port>
+      <output_port name="plan_result" type="PlanResult">ok, or why the planner refused</output_port>
+    </Action>
+    <Action ID="GenerateJointTrajectory" _mock_duration_ms="0">
+      <input_port name="waypoints" type="PickWaypoints">the pick as legs, before timing</input_port>
+      <input_port name="start" type="StartState">where and when the next trajectory starts</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <output_port name="motion" type="PlannedMotion">the whole pick as one timed trajectory</output_port>
+      <output_port name="plan_result" type="PlanResult">ok, or why the planner refused</output_port>
+    </Action>
+    <Condition ID="IsFresh" _mock_duration_ms="0">
+      <input_port name="value" type="">anything that carries a stamp</input_port>
+      <input_port name="max_age_s" type="double" default="inf">younger than this, in seconds</input_port>
+    </Condition>
+    <Action ID="MakeBundle" _mock_duration_ms="0">
+      <input_port name="grasp" type="GraspCandidate">the grasp the motion picks</input_port>
+      <input_port name="motion" type="PlannedMotion">the whole pick as one timed trajectory</input_port>
+      <input_port name="start" type="StartState">where and when the motion starts</input_port>
+      <output_port name="bundle" type="PlanBundle">the primary and the place that follows a held grasp</output_port>
+      <output_port name="plan_result" type="PlanResult">ok, or why the motion was refused</output_port>
+    </Action>
+    <Action ID="MarkSpent" _mock_duration_ms="0">
+      <input_port name="ranked" type="RankedGrasps">the ranked list no plan could be made from</input_port>
+      <inout_port name="spent_stamp" type="double">image stamp up to which proposals were tried and found unusable</inout_port>
+    </Action>
+    <Action ID="NextRanked" _mock_duration_ms="0">
+      <input_port name="ranked" type="RankedGrasps">the ranked list, best first</input_port>
+      <inout_port name="grasp" type="GraspCandidate">the grasp just refused; replaced by the next row</inout_port>
+    </Action>
+    <Action ID="NoteLatency" _mock_duration_ms="0">
+      <input_port name="start" type="StartState">the start the finished plan was made from</input_port>
+      <inout_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</inout_port>
+    </Action>
+    <Action ID="PlanContingencies" _mock_duration_ms="0">
+      <inout_port name="plan" type="PlanBundle">the bundle; comes back with its reactions</inout_port>
+      <input_port name="ranked" type="RankedGrasps">the ranked list a re-attempt's grasp comes from</input_port>
+      <input_port name="history" type="PickHistory">the counts the trees decide on</input_port>
+      <input_port name="max_attempts" type="int">0 or unset: none; 1: ready; 2: a re-attempt and ready beside it</input_port>
+      <input_port name="view_clear" type="bool" default="true">reactions carry a view-clear time</input_port>
+    </Action>
+    <Condition ID="PlanFailedWith" _mock_duration_ms="0">
+      <input_port name="plan_result" type="PlanResult">the planner's verdict on the last request</input_port>
+      <input_port name="codes" type="string">PlanFailure names, a comma list</input_port>
+    </Condition>
+    <Action ID="ViewClearTime" _mock_duration_ms="0">
+      <inout_port name="motion" type="">a planned pick or a ready motion</inout_port>
+      <input_port name="enabled" type="bool" default="true">false: the motion keeps no view-clear time and the part is not called</input_port>
+    </Action>
+    <SubTree ID="PlanGraspMotion">
+      <input_port name="ranked" type="RankedGrasps">the ranked list the grasp came from</input_port>
+      <input_port name="start" type="StartState">where and when the pick starts</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="history" type="PickHistory">the counts the trees decide on</input_port>
+      <input_port name="max_attempts" type="int">0 or unset: no contingency; 1: ready; 2: a re-attempt and ready beside it</input_port>
+      <input_port name="view_clear" type="bool" default="true">false: no trajectory carries a view-clear time</input_port>
+      <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
+      <inout_port name="grasp" type="GraspCandidate">the grasp to plan; replaced by the next ranked one after a refusal</inout_port>
+      <inout_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</inout_port>
+      <inout_port name="spent_stamp" type="double">image stamp up to which proposals were tried and found unusable</inout_port>
+      <output_port name="plan" type="PlanBundle">the finished bundle: the primary, the place and the reactions</output_port>
+      <output_port name="plan_result" type="PlanResult">ok, or why the last plan was refused</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

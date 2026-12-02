@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Proposal 3: three keep-fresh loops in a Parallel, coupled only by stamped ports. The producer / consumer split of
+     industrial conveyor picking, and the hand-rolled loop's overlap.
+     Zach, 2026-12-02: "Like I was finding my self writing ROS code like ok send off this work, and then do this stuff
+     while your waiting for that to come back, and then once it comes back and you finished that other stuff than do
+     this"; "its like the subsumption architecture ... all of these very simple behaviours they all start to stack
+     together". KeepProposalsFresh refreshes whenever no proposals are unused and no plan waits; {proposals} has that
+     one writer (a used-up list is marked by its stamp on {spent_stamp}, never unset). KeepNextPlanFresh turns unused
+     proposals into {next_plan}, planned from where the arm will be at the hand-over time (the end of the release,
+     else the active clock + the plan lead; from the hold when the arm is at rest) and published whole.
+     ExecuteForever takes {next_plan} with the stock SetBlackboard and UnsetBlackboard (ruling R5: no take-and-clear
+     leaf) and keeps ExecuteGraspMotion going on it, whose first row submits it to start exactly at that hand-over
+     time; with nothing to execute, nothing to plan from and the arm at rest off ready it sends the arm to ready.
+     Only ExecuteForever commands the controller. A plan the controller refuses (late, discontinuous) leaves its
+     proposals unused by their stamp; the next one is planned from rest once the arm stops.
+     All three loops are ticked every control period: a waiting loop costs a few conditions. None of them completes;
+     the guards end them. They are loops in a Parallel, not monitors (ruling R9: a monitor is a reactive guard). The
+     buffer between the loops is one place (a static tray): a belt cell needs the stock FIFO with de-duplication in
+     belt coordinates behind RefreshProposals instead.
+     A controller abort is a fault, not a stop: the guard in front of everything fails the root at once, every
+     running leaf is halted and NOTHING is commanded (the hand-rolled loop: loop.py:441, :526; skill.py _ANSWER); what
+     happens next is the mode layer's call. SUCCESS = ended by itself (max_picks, the tray empty); FAILURE = stopped,
+     aborted, or ended with an object stranded in the jaw.
+     The owner loop publishes {state}, {grasp_status}, {jtc}, {executing}, {stop_requested} and {stop_reason} before
+     every tick, and ticks the controller after it whatever the tree answered. The cell gives {max_picks},
+     {empty_looks_to_stop}, {max_attempts}, {decision_lead_ticks}, {proposals_max_age_s}, {plan_deadline_s},
+     {plan_timing}, {history}, {picks_done}, {empty_looks} and {spent_stamp} their first values. Numbers reach a
+     subtree as entries like these, never as literals on a SubTree port (ruling R11). -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="PickLoopConcurrent">
+    <ReactiveSequence name="PickLoopConcurrent">
+      <JtcIs name="ControllerHealthy" jtc="{jtc}" status="running,done"/>
+      <Sequence name="PickThenWindDown">
+        <ForceSuccess name="PickUntilStopOrEnd">
+          <ReactiveSequence name="WhileRunning">
+            <Inverter name="NotStopped">
+              <IsStopRequested stop="{stop_requested}"/>
+            </Inverter>
+            <Inverter name="PicksLeft">
+              <CountReached value="{picks_done}" limit="{max_picks}"/>
+            </Inverter>
+            <Inverter name="TrayNotEmpty">
+              <CountReached value="{empty_looks}" limit="{empty_looks_to_stop}"/>
+            </Inverter>
+            <Inverter name="NothingStranded">
+              <OutcomeIs outcome="{outcome}" result="stranded"/>
+            </Inverter>
+            <Parallel name="KeepEverythingFresh" success_count="1" failure_count="1">
+              <KeepRunningUntilFailure name="KeepProposalsFresh">
+                <ForceSuccess name="LookOrTryAgain">
+                  <Sequence name="Look">
+                    <RetryUntilSuccessful name="WaitProposalsNeeded" num_attempts="-1">
+                      <Sequence name="ProposalsNeeded">
+                        <Inverter name="NoneUnused">
+                          <ProposalsUnused proposals="{proposals}" spent_stamp="{spent_stamp}" pending_plan="{next_plan}"
+                                           executing="{executing}" max_age_s="{proposals_max_age_s}"/>
+                        </Inverter>
+                        <Inverter name="NoPlanWaiting">
+                          <IsFresh value="{next_plan}"/>
+                        </Inverter>
+                      </Sequence>
+                    </RetryUntilSuccessful>
+                    <SubTree ID="RefreshProposals" jtc="{jtc}" executing="{executing}" request="{source_request}"
+                             sample="{source_sample}" empty_looks="{empty_looks}" proposals="{proposals}"/>
+                  </Sequence>
+                </ForceSuccess>
+              </KeepRunningUntilFailure>
+              <KeepRunningUntilFailure name="KeepNextPlanFresh">
+                <ForceSuccess name="PlanOrTryAgain">
+                  <Sequence name="PlanNext">
+                    <RetryUntilSuccessful name="WaitPlanNeeded" num_attempts="-1">
+                      <Sequence name="PlanNeeded">
+                        <ProposalsUnused proposals="{proposals}" spent_stamp="{spent_stamp}" pending_plan="{next_plan}"
+                                         executing="{executing}" max_age_s="{proposals_max_age_s}"/>
+                        <Inverter name="NoPlanWaiting">
+                          <IsFresh value="{next_plan}"/>
+                        </Inverter>
+                        <Inverter name="NotTheLastPickInHand">
+                          <Sequence name="LastPickInHand">
+                            <OutcomeIs outcome="{outcome}" result="pending"/>
+                            <CountReached value="{picks_done}" limit="{max_picks}" offset="1"/>
+                          </Sequence>
+                        </Inverter>
+                        <Fallback name="StartFromRestOrOnTheMove">
+                          <StartFromRest jtc="{jtc}" executing="{executing}" start="{start}"/>
+                          <Sequence name="OnTheMove">
+                            <Inverter name="LastHandOverNotRefused">
+                              <OutcomeIs outcome="{outcome}" result="refused"/>
+                            </Inverter>
+                            <StartOnTheMove jtc="{jtc}" executing="{executing}" plan_timing="{plan_timing}" at="handover"
+                                            start="{start}"/>
+                          </Sequence>
+                        </Fallback>
+                      </Sequence>
+                    </RetryUntilSuccessful>
+                    <ReactiveSequence name="ChooseWithinDeadline">
+                      <IsFresh name="StartStillFresh" value="{start}" max_age_s="{plan_deadline_s}"/>
+                      <ChooseGrasp proposals="{proposals}" start="{start}" history="{history}" ranked="{ranked}"
+                                   grasp="{grasp}" spent_stamp="{spent_stamp}"/>
+                    </ReactiveSequence>
+                    <SubTree ID="PlanGraspMotion" ranked="{ranked}" start="{start}" executing="{executing}"
+                             history="{history}" max_attempts="{max_attempts}" view_clear="true"
+                             plan_deadline_s="{plan_deadline_s}" grasp="{grasp}" plan_timing="{plan_timing}"
+                             spent_stamp="{spent_stamp}" plan="{next_plan}" plan_result="{plan_result}"/>
+                  </Sequence>
+                </ForceSuccess>
+              </KeepRunningUntilFailure>
+              <KeepRunningUntilFailure name="ExecuteForever">
+                <ForceSuccess name="ExecuteOrTryAgain">
+                  <Sequence name="ExecuteNext">
+                    <RetryUntilSuccessful name="WaitForWork" num_attempts="-1">
+                      <Fallback name="SomethingToDo">
+                        <IsFresh name="PlanWaiting" value="{next_plan}"/>
+                        <Sequence name="AtRestOffReadyWithNothingToPlan">
+                          <JtcIs jtc="{jtc}" status="done"/>
+                          <Inverter name="NotHeadingToReady">
+                            <HeadingToReady executing="{executing}"/>
+                          </Inverter>
+                          <Inverter name="NoneUnused">
+                            <ProposalsUnused proposals="{proposals}" spent_stamp="{spent_stamp}" pending_plan="{next_plan}"
+                                             executing="{executing}" max_age_s="{proposals_max_age_s}"/>
+                          </Inverter>
+                        </Sequence>
+                      </Fallback>
+                    </RetryUntilSuccessful>
+                    <Fallback name="PickOrGoToReady">
+                      <Sequence name="ExecutePick">
+                        <SetBlackboard name="TakeNextPlan" value="{next_plan}" output_key="plan"/>
+                        <UnsetBlackboard name="NextPlanTaken" key="next_plan"/>
+                        <ForceSuccess name="RunOrGiveUp">
+                          <Sequence name="RunGraspMotion">
+                            <ForceSuccess name="UntilTheAttemptIsOver">
+                              <ReactiveSequence name="ReactWhileMoving">
+                                <SubTree ID="ExecuteGraspMotion" plan="{plan}" jtc="{jtc}" grasp_status="{grasp_status}"
+                                         state="{state}" stopping="false" decision_lead_ticks="{decision_lead_ticks}"
+                                         executing="{executing}" outcome="{outcome}" attempt="{attempt}"
+                                         submission="{submission}"/>
+                                <StillMoving jtc="{jtc}" executing="{executing}"/>
+                              </ReactiveSequence>
+                            </ForceSuccess>
+                            <OutcomeIs outcome="{outcome}" result="success"/>
+                          </Sequence>
+                        </ForceSuccess>
+                        <Tally outcome="{outcome}" history="{history}" picks_done="{picks_done}"/>
+                      </Sequence>
+                      <SubTree ID="GoToReady" jtc="{jtc}" state="{state}" plan_timing="{plan_timing}"
+                               view_clear="true" plan_deadline_s="{plan_deadline_s}" executing="{executing}"
+                               submission="{submission}"/>
+                    </Fallback>
+                  </Sequence>
+                </ForceSuccess>
+              </KeepRunningUntilFailure>
+            </Parallel>
+          </ReactiveSequence>
+        </ForceSuccess>
+        <SubTree ID="WindDown" plan="{plan}" jtc="{jtc}" grasp_status="{grasp_status}" state="{state}"
+                 plan_timing="{plan_timing}" view_clear="true" plan_deadline_s="{plan_deadline_s}"
+                 decision_lead_ticks="{decision_lead_ticks}" stop_reason="{stop_reason}"
+                 empty_looks="{empty_looks}" max_picks="{max_picks}"
+                 empty_looks_to_stop="{empty_looks_to_stop}" executing="{executing}" outcome="{outcome}"
+                 attempt="{attempt}" history="{history}" picks_done="{picks_done}"
+                 submission="{submission}"/>
+        <Inverter name="EndedByItself">
+          <IsStopRequested stop="{stop_requested}"/>
+        </Inverter>
+        <Inverter name="NothingLeftInTheHand">
+          <OutcomeIs outcome="{outcome}" result="stranded"/>
+        </Inverter>
+      </Sequence>
+    </ReactiveSequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="ChooseGrasp" _mock_duration_ms="0">
+      <input_port name="proposals" type="Proposals">the grasps the last image gave</input_port>
+      <input_port name="start" type="StartState">where and when the next trajectory starts</input_port>
+      <input_port name="history" type="PickHistory">the counts the trees decide on; the rank's memory of misses</input_port>
+      <output_port name="ranked" type="RankedGrasps">the ranked list, best first</output_port>
+      <output_port name="grasp" type="GraspCandidate">the first row not rejected</output_port>
+      <inout_port name="spent_stamp" type="double">set to the proposals' image stamp when no row can be chosen</inout_port>
+    </Action>
+    <Condition ID="CountReached" _mock_duration_ms="0">
+      <input_port name="value" type="int">the count so far</input_port>
+      <input_port name="limit" type="int">0 or less = no limit: never reached</input_port>
+      <input_port name="offset" type="int" default="0">added to the count before comparing</input_port>
+    </Condition>
+    <Condition ID="HeadingToReady" _mock_duration_ms="0">
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+    </Condition>
+    <Condition ID="IsFresh" _mock_duration_ms="0">
+      <input_port name="value" type="">anything that carries a stamp</input_port>
+      <input_port name="max_age_s" type="double" default="inf">younger than this, in seconds</input_port>
+    </Condition>
+    <Condition ID="IsStopRequested" _mock_duration_ms="0">
+      <input_port name="stop" type="bool">the stop request the owner loop publishes before every tick (latched)</input_port>
+    </Condition>
+    <Condition ID="JtcIs" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="status" type="string">one status or a comma list: running, done, aborted</input_port>
+    </Condition>
+    <Condition ID="OutcomeIs" _mock_duration_ms="0">
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+      <input_port name="result" type="string">one result or a comma list: pending, success, fail, cancelled, refused, stranded</input_port>
+    </Condition>
+    <Condition ID="ProposalsUnused" _mock_duration_ms="0">
+      <input_port name="proposals" type="Proposals">the grasps the last image gave</input_port>
+      <input_port name="spent_stamp" type="double">image stamp up to which proposals were tried and found unusable</input_port>
+      <input_port name="pending_plan" type="PlanBundle">a plan made but not yet handed over</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="max_age_s" type="double" default="inf">proposals older than this are not used</input_port>
+    </Condition>
+    <Action ID="StartFromRest" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <output_port name="start" type="StartState">the controller's hold, from the next tick</output_port>
+    </Action>
+    <Action ID="StartOnTheMove" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
+      <input_port name="at" type="string">never, end, handover or now: the time on the running segment</input_port>
+      <input_port name="lead_margin_s" type="double" default="0.05">added to the slowest recent plan</input_port>
+      <output_port name="start" type="StartState">the predicted state at that time</output_port>
+    </Action>
+    <Action ID="StillMoving" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+    </Action>
+    <Action ID="Tally" _mock_duration_ms="0">
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+      <inout_port name="history" type="PickHistory">the counts the trees decide on</inout_port>
+      <output_port name="picks_done" type="int">successes so far</output_port>
+    </Action>
+    <SubTree ID="ExecuteGraspMotion">
+      <input_port name="plan" type="PlanBundle">the pick bundle to hand over and react on</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="stopping" type="bool" default="false">true: an empty hand goes to ready, never to a re-attempt</input_port>
+      <input_port name="decision_lead_ticks" type="int">1 = decide on the tick whose controller step crosses the decision time</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+    <SubTree ID="GoToReady">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
+      <input_port name="view_clear" type="bool" default="true">false: no trajectory carries a view-clear time</input_port>
+      <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+    <SubTree ID="PlanGraspMotion">
+      <input_port name="ranked" type="RankedGrasps">the ranked list the grasp came from</input_port>
+      <input_port name="start" type="StartState">where and when the pick starts</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="history" type="PickHistory">the counts the trees decide on</input_port>
+      <input_port name="max_attempts" type="int">0 or unset: no contingency; 1: ready; 2: a re-attempt and ready beside it</input_port>
+      <input_port name="view_clear" type="bool" default="true">false: no trajectory carries a view-clear time</input_port>
+      <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
+      <inout_port name="grasp" type="GraspCandidate">the grasp to plan; replaced by the next ranked one after a refusal</inout_port>
+      <inout_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</inout_port>
+      <inout_port name="spent_stamp" type="double">image stamp up to which proposals were tried and found unusable</inout_port>
+      <output_port name="plan" type="PlanBundle">the finished bundle: the primary, the place and the reactions</output_port>
+      <output_port name="plan_result" type="PlanResult">ok, or why the last plan was refused</output_port>
+    </SubTree>
+    <SubTree ID="RefreshProposals">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
+      <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
+      <inout_port name="empty_looks" type="int">looks in a row that found no grasp</inout_port>
+      <output_port name="proposals" type="Proposals">the grasps the last sample gave; an empty list is a result</output_port>
+    </SubTree>
+    <SubTree ID="WindDown">
+      <input_port name="plan" type="PlanBundle">the bundle last handed to ExecuteGraspMotion</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
+      <input_port name="view_clear" type="bool" default="true">false: no trajectory carries a view-clear time</input_port>
+      <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
+      <input_port name="decision_lead_ticks" type="int">1 = decide on the tick whose controller step crosses the decision time</input_port>
+      <input_port name="stop_reason" type="string">why the loop was asked to stop; empty for a natural end</input_port>
+      <input_port name="empty_looks" type="int">looks in a row that found no grasp</input_port>
+      <input_port name="max_picks" type="int">0 or less = no limit</input_port>
+      <input_port name="empty_looks_to_stop" type="int">0 or less = no limit</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <inout_port name="history" type="PickHistory">the counts the trees decide on</inout_port>
+      <inout_port name="picks_done" type="int">successes so far</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

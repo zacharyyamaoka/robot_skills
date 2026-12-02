@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- After a stop or a natural end (never after a controller abort: that is a fault, and the root fails without
+     commanding anything): finish what is in the hand, end at rest at ready.
+     The hand-rolled loop's wind-down as a tree (robot_skills pick_loop/loop.py:437-472, and :342-347 "a cancelled loop
+     must never drop or keep what it holds"). A queued pick that has not started is dropped by name and scored
+     cancelled. A pick that is open: if a turn-back to ready can take over BEFORE the jaw starts closing (the switch
+     time itself is tested against the close stage, then the turn-back is planned while the reaction table keeps
+     running, then submitted for that time; late = refused by the controller), it turns back and is scored cancelled;
+     else the pick is finished by re-entering ExecuteGraspMotion with stopping=true (an empty hand goes to ready,
+     never to a re-attempt; a held object is still placed). Then ready (never with an object stranded in the jaw),
+     then StillMoving waits until the controller holds: it reads {executing} too, so the tick that sends the arm to
+     ready does not read "holding".
+     PlanWhileReacting is a Parallel of a plan and the reaction table kept going, not of monitors (ruling R9): neither
+     child is a condition that completes. The turn-back's plan has a deadline on its start's stamp, not a Timeout.
+     {start}, {ready} and {plan_result} are this tree's own entries; the first two are cleared on entry. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="WindDown">
+    <Sequence name="WindDown">
+      <UnsetBlackboard name="ForgetLastStart" key="start"/>
+      <UnsetBlackboard name="ForgetLastReady" key="ready"/>
+      <RecordLoop state="stop" reason="{stop_reason}" picks_done="{picks_done}" empty_looks="{empty_looks}"
+                  outcome="{outcome}" max_picks="{max_picks}" empty_looks_to_stop="{empty_looks_to_stop}"/>
+      <ForceSuccess name="DropQueuedPick">
+        <Sequence name="CancelIfNotStarted">
+          <CancelPending plan="{plan}" jtc="{jtc}" executing="{executing}"/>
+          <ScoreAttempt plan="{plan}" point="cancel" grasp_status="{grasp_status}"
+                        outcome="{outcome}" attempt="{attempt}"/>
+          <ForceSuccess name="Record">
+            <RecordDecision plan="{plan}" point="cancel" grasp_status="{grasp_status}"
+                            outcome="{outcome}"/>
+          </ForceSuccess>
+        </Sequence>
+      </ForceSuccess>
+      <Fallback name="SettleWhatIsInHand">
+        <Inverter name="NothingInFlight">
+          <OutcomeIs outcome="{outcome}" result="pending"/>
+        </Inverter>
+        <Sequence name="TurnBackBeforeClose">
+          <StartOnTheMove jtc="{jtc}" executing="{executing}" plan_timing="{plan_timing}" at="now"
+                          start="{start}"/>
+          <StartsBefore start="{start}" plan="{attempt}" point="close"/>
+          <Parallel name="PlanWhileReacting" success_count="1" failure_count="1">
+            <ReactiveSequence name="PlanTurnBackWithinDeadline">
+              <IsFresh name="StartStillFresh" value="{start}" max_age_s="{plan_deadline_s}"/>
+              <Sequence name="PlanTurnBack">
+                <PlanReady start="{start}" executing="{executing}" ready="{ready}" plan_result="{plan_result}"/>
+                <ViewClearTime motion="{ready}" enabled="{view_clear}"/>
+              </Sequence>
+            </ReactiveSequence>
+            <ReactiveSequence name="KeepReacting">
+              <SubTree ID="ExecuteGraspMotion" plan="{plan}" jtc="{jtc}" grasp_status="{grasp_status}"
+                       state="{state}" stopping="true" decision_lead_ticks="{decision_lead_ticks}"
+                       executing="{executing}" outcome="{outcome}" attempt="{attempt}"
+                       submission="{submission}"/>
+              <StillMoving jtc="{jtc}" executing="{executing}"/>
+            </ReactiveSequence>
+          </Parallel>
+          <SubmitTrajectory motion="{ready}" jtc="{jtc}" state="{state}" from_rest="false"
+                            executing="{executing}" submission="{submission}"/>
+          <ScoreAttempt plan="{attempt}" point="cancel" grasp_status="{grasp_status}" submission="{submission}"
+                        outcome="{outcome}" attempt="{attempt}"/>
+          <ForceSuccess name="Record">
+            <RecordDecision plan="{attempt}" point="cancel" grasp_status="{grasp_status}" submission="{submission}"
+                            outcome="{outcome}"/>
+          </ForceSuccess>
+        </Sequence>
+        <ForceSuccess name="FinishThePick">
+          <ReactiveSequence name="ReactWhileMoving">
+            <SubTree ID="ExecuteGraspMotion" plan="{plan}" jtc="{jtc}" grasp_status="{grasp_status}"
+                     state="{state}" stopping="true" decision_lead_ticks="{decision_lead_ticks}"
+                     executing="{executing}" outcome="{outcome}" attempt="{attempt}"
+                     submission="{submission}"/>
+            <StillMoving jtc="{jtc}" executing="{executing}"/>
+          </ReactiveSequence>
+        </ForceSuccess>
+      </Fallback>
+      <Tally outcome="{outcome}" history="{history}" picks_done="{picks_done}"/>
+      <ForceSuccess name="EndAtReady">
+        <Fallback name="ParkUnlessHolding">
+          <OutcomeIs outcome="{outcome}" result="stranded"/>
+          <SubTree ID="GoToReady" jtc="{jtc}" state="{state}" plan_timing="{plan_timing}"
+                   view_clear="{view_clear}" plan_deadline_s="{plan_deadline_s}" executing="{executing}"
+                   submission="{submission}"/>
+        </Fallback>
+      </ForceSuccess>
+      <StillMoving name="WaitHolding" jtc="{jtc}" executing="{executing}"/>
+      <RecordLoop state="finished" reason="{stop_reason}" picks_done="{picks_done}" empty_looks="{empty_looks}"
+                  outcome="{outcome}" max_picks="{max_picks}" empty_looks_to_stop="{empty_looks_to_stop}"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="CancelPending" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the pick bundle whose queued primary may be dropped</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+    </Action>
+    <Condition ID="IsFresh" _mock_duration_ms="0">
+      <input_port name="value" type="">anything that carries a stamp</input_port>
+      <input_port name="max_age_s" type="double" default="inf">younger than this, in seconds</input_port>
+    </Condition>
+    <Condition ID="OutcomeIs" _mock_duration_ms="0">
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+      <input_port name="result" type="string">one result or a comma list: pending, success, fail, cancelled, refused, stranded</input_port>
+    </Condition>
+    <Action ID="PlanReady" _mock_duration_ms="0">
+      <input_port name="start" type="StartState">where and when the trajectory starts</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <output_port name="ready" type="ReadyMotion">the trajectory to ready and its start</output_port>
+      <output_port name="plan_result" type="PlanResult">ok, or why the planner refused</output_port>
+    </Action>
+    <Action ID="RecordDecision" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>
+      <input_port name="point" type="string">bottom, top, release, cancel or lost</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="reaction" type="Reaction">the reaction submitted at this point, if any</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to this point's submit</input_port>
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+    </Action>
+    <Action ID="RecordLoop" _mock_duration_ms="0">
+      <input_port name="state" type="string">stop or finished</input_port>
+      <input_port name="reason" type="string">why the loop was asked to stop; empty for a natural end</input_port>
+      <input_port name="picks_done" type="int">successes so far</input_port>
+      <input_port name="empty_looks" type="int">looks in a row that found no grasp</input_port>
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+      <input_port name="max_picks" type="int">0 or less = no limit</input_port>
+      <input_port name="empty_looks_to_stop" type="int">0 or less = no limit</input_port>
+    </Action>
+    <Action ID="ScoreAttempt" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>
+      <input_port name="point" type="string">start, bottom, top, release, cancel or lost</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="reaction" type="Reaction">the reaction submitted at this point, if any</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to this point's submit</input_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+    </Action>
+    <Action ID="StartOnTheMove" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
+      <input_port name="at" type="string">never, end, handover or now: the time on the running segment</input_port>
+      <input_port name="lead_margin_s" type="double" default="0.05">added to the slowest recent plan</input_port>
+      <output_port name="start" type="StartState">the predicted state at that time</output_port>
+    </Action>
+    <Condition ID="StartsBefore" _mock_duration_ms="0">
+      <input_port name="start" type="StartState">where and when the next trajectory starts</input_port>
+      <input_port name="plan" type="PlanBundle">the pick bundle</input_port>
+      <input_port name="point" type="string">a stage of the primary: close</input_port>
+    </Condition>
+    <Action ID="StillMoving" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+    </Action>
+    <Action ID="SubmitTrajectory" _mock_duration_ms="0">
+      <input_port name="motion" type="">a pick bundle, a ready motion or a reaction</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick, whatever the motion's own start time</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer, or why nothing was sent</output_port>
+    </Action>
+    <Action ID="Tally" _mock_duration_ms="0">
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+      <inout_port name="history" type="PickHistory">the counts the trees decide on</inout_port>
+      <output_port name="picks_done" type="int">successes so far</output_port>
+    </Action>
+    <Action ID="ViewClearTime" _mock_duration_ms="0">
+      <inout_port name="motion" type="">a planned pick or a ready motion</inout_port>
+      <input_port name="enabled" type="bool" default="true">false: the motion keeps no view-clear time and the part is not called</input_port>
+    </Action>
+    <SubTree ID="ExecuteGraspMotion">
+      <input_port name="plan" type="PlanBundle">the pick bundle to hand over and react on</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="stopping" type="bool" default="false">true: an empty hand goes to ready, never to a re-attempt</input_port>
+      <input_port name="decision_lead_ticks" type="int">1 = decide on the tick whose controller step crosses the decision time</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+    <SubTree ID="GoToReady">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
+      <input_port name="view_clear" type="bool" default="true">false: no trajectory carries a view-clear time</input_port>
+      <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+    <SubTree ID="WindDown">
+      <input_port name="plan" type="PlanBundle">the bundle last handed to ExecuteGraspMotion</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
+      <input_port name="view_clear" type="bool" default="true">false: no trajectory carries a view-clear time</input_port>
+      <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
+      <input_port name="decision_lead_ticks" type="int">1 = decide on the tick whose controller step crosses the decision time</input_port>
+      <input_port name="stop_reason" type="string">why the loop was asked to stop; empty for a natural end</input_port>
+      <input_port name="empty_looks" type="int">looks in a row that found no grasp</input_port>
+      <input_port name="max_picks" type="int">0 or less = no limit</input_port>
+      <input_port name="empty_looks_to_stop" type="int">0 or less = no limit</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <inout_port name="history" type="PickHistory">the counts the trees decide on</inout_port>
+      <inout_port name="picks_done" type="int">successes so far</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

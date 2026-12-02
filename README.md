@@ -25,6 +25,7 @@ deployment prerequisites for each capability.
 | [`tasks/acceptance/`](src/robot_skills/tasks/acceptance) | Deployment Acceptance Tests: is this deployment ready? | `run_acceptance_test`, `run_ladder`, `Gate`, `MODELS` (servo · pendulum · arm · station · cell · line · facility, typed cells/lines), `generate`; CLI `python -m robot_skills.tasks.acceptance run <id> --rung pendulum [--inject P4] [--with-children]`, `gates --rung arm`, `tree --rung arm --out f.xml`. Writes `~/.local/share/robot_acceptance/<id>/latest.json` (`robot_acceptance/1`). A mock run proves the tree, not the robot. [Report](reports/acceptance-tests-2026-11-30.html) |
 | [`tasks/`](src/robot_skills/tasks) | Pre-flight check before every script; bring-up | `preflight` (`with preflight(ARM, name, uses=..., scene_id=...)`), `flag_reassembled`, `flag_camera_moved`, `run_bringup`, `collision_scene_is_verified`; trees in `tasks/trees/` |
 | [`skills/trees/`](src/robot_skills/skills/trees) | Skills that are trees | `SpeedLadder`, `IdentifyMasses`, `ProbeJointLimits`, `RefreshHandEye`, `WarmUpSpeedRamp` (robot_bt ticks them) |
+| [`tasks/trees/PickLoop*.xml`](src/robot_skills/tasks/trees) | Pick loop as behaviour trees over a plain joint trajectory controller (2026-12-02; the hand-rolled `PickLoop` stays runnable beside it) | Three loops over one leaf set: `PickLoopSequential`, `PickLoopContingent`, `PickLoopConcurrent`. Their subtrees in [`skills/trees/`](src/robot_skills/skills/trees): `GetGrasp`, `PlanGraspMotion`, `ExecuteGraspMotion` (the reaction table, `_profile="reactive"`), `GoToReady`, `WindDown`, and the camera cell's proposal source `RefreshProposals` / `PrepareProposals`. 36 leaves in [`skills/leaves/`](src/robot_skills/skills/leaves), each one rule of `pick_loop/bt_functions.py` plus its ports; a leaf names the parts of the cell's wiring table it uses (`USES = ("jtc",)`, `pick_loop/bt_parts.py`). Every tree is ticked on a scripted cell (`tests/test_bt_subtree_scenarios.py`, scenarios in [`tasks/scenarios/pick_trees/`](src/robot_skills/tasks/scenarios/pick_trees)) and replayed through robot_bt's engine and stock BehaviorTree.CPP (`tests/test_bt_trees_two_engines.py`). |
 
 Every entry point is also importable from the package root (`from robot_skills import HomeHardstops`).
 
@@ -70,14 +71,22 @@ src/robot_skills/
     leaves/      calibrate home recover_to_ready execute_joint_trajectory check_bus_health check_tracking_error
                  identify_masses probe_joint_limits refresh_hand_eye speed_ladder_rung scan_scene
                  verify_collision_scene calibrate_camera
+                 the pick trees' leaves (each says USES = (...)): conditions jtc_is is_fresh decided decision_due ...,
+                 same-tick rules start_from_rest reaction_for score_attempt tally make_bundle ..., commands
+                 submit_trajectory cancel_pending trigger_camera await_photo record_decision record_loop, forward
+                 passes behind a call detect_grasps choose_grasp build_waypoints generate_joint_trajectory
+                 view_clear_time plan_contingencies plan_ready (_forward_pass.py: what they share), still_moving
     trees/       SpeedLadder IdentifyMasses ProbeJointLimits RefreshHandEye WarmUpSpeedRamp
+                 GetGrasp PlanGraspMotion ExecuteGraspMotion GoToReady WindDown RefreshProposals PrepareProposals
   tasks/
     preflight.py `with preflight(ARM, name, uses=..., scene_id=...)`  (+ CLI: show / reassembled / camera-moved)
     bringup.py   run_bringup, collision_scene_is_verified
     leaves/      is_* clear_* set_* has_* can_scan_scene uses boards_kept_power_since_homing is_idle_longer_than
     trees/       PreflightCheck Bringup BringupForTesting BringupAndVerifyScene WarmUp WarmUpCoverage
                  HandlePowerCycle EnsureCalibrated EnsureHomed EnsureWarmedUp
+                 PickLoopSequential PickLoopContingent PickLoopConcurrent
     scenarios/   Bringup's simulated scenarios (robot_bt `simulate` / `serve`)
+      pick_trees/  the pick trees' scenarios on a scripted cell (what the cell does, what happens when, what must come out)
     acceptance/  gates, models, the generated trees (trees/) and their leaves (leaves/: RunGate, IsStageGreen)
   missions/      README.md (empty so far)
   pick_loop/     PickLoop v1 (not yet sorted into a layer)

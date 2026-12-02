@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The camera cell's way of putting fresh grasp proposals on a port: the photo (taken en route if
+     PrepareProposals ran beside a pick), then the detector.
+     Zach, 2026-12-02 (reply in chat): in a queue-fed cell getting a grasp "just means look at the queue", in ours "it
+     means take another photo"; "this doesn't change the architecture". What every source keeps: SUCCESS with
+     {proposals} written (an empty list is a result), it commands no motion, and whatever PrepareProposals left on
+     the carry ports is used.
+     The detection has a deadline, not a Timeout (rulings R1 and R11): PhotoStillFresh is re-checked every tick in
+     front of the detector call and halts it once the photo is 10 s old, the age at which PrepareProposals takes a
+     new one. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="RefreshProposals">
+    <Sequence name="RefreshProposals">
+      <SubTree ID="PrepareProposals" jtc="{jtc}" executing="{executing}" request="{request}" sample="{sample}"/>
+      <ReactiveSequence name="DetectWhileThePhotoIsFresh">
+        <IsFresh name="PhotoStillFresh" value="{sample}" max_age_s="10.0"/>
+        <DetectGrasps photo="{sample}" proposals="{proposals}" empty_looks="{empty_looks}"/>
+      </ReactiveSequence>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="DetectGrasps" _mock_duration_ms="0">
+      <inout_port name="photo" type="TaggedFrame">the tagged frame to look at; taken once the look is over</inout_port>
+      <output_port name="proposals" type="Proposals">the grasps that image gave</output_port>
+      <inout_port name="empty_looks" type="int">looks in a row that found no grasp</inout_port>
+    </Action>
+    <Condition ID="IsFresh" _mock_duration_ms="0">
+      <input_port name="value" type="">anything that carries a stamp</input_port>
+      <input_port name="max_age_s" type="double" default="inf">younger than this, in seconds</input_port>
+    </Condition>
+    <SubTree ID="PrepareProposals">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
+      <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
+    </SubTree>
+    <SubTree ID="RefreshProposals">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
+      <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
+      <inout_port name="empty_looks" type="int">looks in a row that found no grasp</inout_port>
+      <output_port name="proposals" type="Proposals">the grasps the last sample gave; an empty list is a result</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>
