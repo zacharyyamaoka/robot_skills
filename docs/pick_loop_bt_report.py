@@ -34,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from datetime import date
@@ -51,6 +52,11 @@ DEFAULT_PAGE = ROBOT_SKILLS / "reports" / f"pick-loop-bt-{REPORT_DATE}.html"
 DEFAULT_MEDIA = ROBOT_SKILLS / "reports" / "media" / "pick-loop-bt"
 DEFAULT_CANVAS = Path(f"/home/bam/zach_brain/Projects/BAM Robotics/Notes/Pick Loop — System Diagram ({REPORT_DATE}).canvas")
 DEFAULT_SVG_COPY = Path(f"/home/bam/zach_brain/Sources/Images/Pick Loop — System Diagram ({REPORT_DATE}).svg")
+CONTRACT_DIR = Path("/archive/datasets/pick_bt/dispatch/design/two_loops")
+TWO_LOOPS_JSON = ROBOT_SKILLS / "src" / "robot_skills" / "tasks" / "two_loops.json"
+RIG_GATE1 = DEFAULT_RESULTS / "rig" / "gate1"
+SPPM_SPLIT = DEFAULT_RESULTS / "sppm" / "gate1_time_split.json"
+GOAL_ATTEMPTS_PER_MINUTE = 10  # Zach's goal for the pick loop (the three gates board)
 INLINE_MEDIA_LIMIT = 256 * 1024  # a page inlining this many bytes of data URIs belongs in reports/media/ (gitignored)
 PREVIEW_LIMIT = 1_200_000  # the desktop preview's ceiling for a text page, on disk
 
@@ -201,18 +207,23 @@ def read_facts() -> dict[str, Fact]:
     ruling = "ruling R3 of the design session (continuity_tol_rad=2e-3, continuity_tol_rad_s=2e-2, blend_s=0.0); no cell file sets it yet"
     facts["continuity_position"] = Fact(f"{math.degrees(tolerance_rad):.3f}°", ruling, "design ruling")
     facts["continuity_velocity"] = Fact(f"{math.degrees(tolerance_rad_s):.2f}°/s", ruling, "design ruling")
-    parts_file = ROBOT_SKILLS / "src/robot_skills/pick_loop/bt_parts.py"
-    match, line = _first_match(parts_file, r'"planning":\s*([\d.]+)')
-    planning_rate_hz = float(match.group(1)) if match else 20.0
-    planning_source = (f"{parts_file}:{line} (the wiring table's mapping thread -> Hz)" if match else
-                       'ruling R18 of the design session (the wiring table\'s mapping thread -> Hz, {"control": 100, "planning": 20}); '
-                       "the wiring table's type has no such mapping yet")
-    planning_kind = "read from code" if match else "design ruling"
-    facts["planning_rate"] = Fact(f"{planning_rate_hz:g} Hz", planning_source, planning_kind)
-    facts["planning_period"] = Fact(f"{1000 / planning_rate_hz:g} ms", planning_source + "; 1 / rate", planning_kind)
-    if "sim_rate" in facts:
-        every = float(facts["sim_rate"].value.split()[0]) / planning_rate_hz
-        facts["sim_every_nth"] = Fact(f"every {every:g}th", "arithmetic: the sim cells' control rate divided by the planning thread's rate", "arithmetic")
+    # WHY the contract and not a cell file (Zach's brief, 2026-12-02): no cell runs the two loops yet, so the rates
+    # are the contract's, read from it and labelled so, until a run records its own.
+    contract = CONTRACT_DIR / "TWO_LOOPS.md"
+    match, line = _first_match(contract, r'\{"control":\s*([\d.]+),\s*"planning":\s*([\d.]+)\}')
+    if match:
+        facts["contract_planning"] = Fact(f"{float(match.group(2)):g} Hz", f"{contract}:{line} (section 6, the wiring table's threads)", "contract")
+    match, line = _first_match(contract, r"Rig: (\d+) Hz\. Sim cells: (\d+) Hz")
+    if match:
+        facts["contract_control_rig"] = Fact(f"{float(match.group(1)):g} Hz", f"{contract}:{line} (section 5)", "contract")
+        facts["contract_control_sim"] = Fact(f"{float(match.group(2)):g} Hz", f"{contract}:{line} (section 5)", "contract")
+    planning_rate_hz = float(facts["contract_planning"].value.split()[0]) if "contract_planning" in facts else 0.0
+    if planning_rate_hz:
+        facts["planning_rate"] = facts["contract_planning"]
+        facts["planning_period"] = Fact(f"{1000 / planning_rate_hz:g} ms", facts["contract_planning"].source + "; 1 / rate", "contract")
+    if planning_rate_hz and "contract_control_sim" in facts:
+        every = float(facts["contract_control_sim"].value.split()[0]) / planning_rate_hz
+        facts["sim_every_nth"] = Fact(f"{every:g}", "contract section 6: N = round(control Hz / planning Hz)", "arithmetic")
     facts["board_rate"] = Fact("1 kHz and up", "the design's layer table and Zach's note (\"FOC Board to Motor - +1000 hz\"); not measured here", "design ruling")
     return facts
 
@@ -221,39 +232,251 @@ def printed(facts: dict[str, Fact], key: str) -> str:
     return facts[key].value if key in facts else NOT_MEASURED
 
 
-def read_status() -> dict[str, bool]:
-    """What is on disk right now, so the picture never claims more than exists."""
-    def has(path: Path, needle: str) -> bool:
-        return path.exists() and needle in path.read_text(errors="replace")
+COMMITTED = "committed"
+WRITTEN = "written, not committed"
+EDITED = "committed, with uncommitted edits"
+NOT_BUILT = "not built yet"
 
-    def any_file(root: Path, needle: str) -> bool:
-        return any(needle in path.read_text(errors="replace") for path in root.rglob("*.py")) if root.exists() else False
 
-    skills_src = ROBOT_SKILLS / "src" / "robot_skills"
-    cells_src = PICK_LOOP_AGENT / "src" / "pick_loop_agent"
+def git_state(repo: Path, rel: str, needle: str = "") -> str:
+    """Where one file (or one definition in it) stands, from git: never from the file's existence alone.
+
+    WHY git and not `exists()` (the brief of 2026-12-02): bt_loop.py was on disk, untracked and unverified, and the
+    old check printed it as "on disk"; a file a peer has written and not committed is not part of the build yet."""
+    path = repo / rel
+    tracked = _git(repo, "ls-files", "--error-unmatch", "--", rel).returncode == 0
+    if not path.exists():
+        return "deleted, not committed" if tracked else NOT_BUILT
+    on_disk = needle in path.read_text(errors="replace") if needle else True
+    if not tracked:
+        return WRITTEN if on_disk else NOT_BUILT
+    if needle:
+        if needle in _git(repo, "show", f"HEAD:{rel}").stdout:
+            return COMMITTED
+        return WRITTEN if on_disk else NOT_BUILT
+    return EDITED if _git(repo, "diff", "--quiet", "HEAD", "--", rel).returncode else COMMITTED
+
+
+def last_commit(repo: Path, rel: str) -> str:
+    """`sha date subject` of the newest commit that touched a path ("" when none did)."""
+    return _git(repo, "log", "-1", "--format=%h %cs %s", "--", rel).stdout.strip()
+
+
+def find_tracked(repo: Path, name: str) -> str:
+    """The repo-relative path of a tracked file by its name (it may move; the brief: find it by name)."""
+    found = [line for line in _git(repo, "ls-files", "--", f"*{name}").stdout.splitlines() if line.endswith("/" + name)]
+    if found:
+        return sorted(found, key=len)[0]
+    on_disk = sorted(repo.rglob(name))
+    return str(on_disk[0].relative_to(repo)) if on_disk else ""
+
+
+def read_two_loops() -> dict:
+    """The generated cut table (tasks/two_loops.json): the subtrees thread control ticks, and the down/up records."""
+    if not TWO_LOOPS_JSON.exists():
+        return {"subtrees": {}, "down": {"type": "?", "writer": "?", "fields": []},
+                "up": {"type": "?", "writer": "?", "fields": []}, "source": f"{TWO_LOOPS_JSON} (missing)"}
+    data = json.loads(TWO_LOOPS_JSON.read_text())
+    data["source"] = str(TWO_LOOPS_JSON.relative_to(ROBOT_SKILLS))
+    data["state"] = git_state(ROBOT_SKILLS, data["source"])
+    return data
+
+
+def read_control_tree() -> dict:
+    """ControlTree, found by name: its path, git state, and its rows in order (name, subtrees it calls, profile)."""
+    rel = find_tracked(ROBOT_SKILLS, "ControlTree.xml")
+    if not rel:
+        return {"path": "", "state": NOT_BUILT, "rows": []}
+    rows = []
+    try:
+        root = ET.parse(ROBOT_SKILLS / rel).getroot()
+        body = next(body for body in root.iter("BehaviorTree") if body.get("ID") == "ControlTree")
+        sequence = next((node for node in body.iter("Sequence") if node.get("name") == "ControlTree"), None)
+        sequence = sequence if sequence is not None else next(body.iter("Sequence"))
+        for child in sequence:
+            inner = child[0] if child.tag == "ForceSuccess" and len(child) else child
+            rows.append((inner.get("name") or inner.tag, [node.get("ID") for node in inner.iter("SubTree")],
+                         inner.get("_profile", "")))
+    except (ET.ParseError, StopIteration):
+        pass
+    return {"path": rel, "state": git_state(ROBOT_SKILLS, rel), "rows": rows}
+
+
+def read_contract() -> dict:
+    """The contract's control period in one line (section 4.1), split into its steps."""
+    path = CONTRACT_DIR / "TWO_LOOPS.md"
+    text = path.read_text(errors="replace") if path.exists() else ""
+    section = text.split("### 4.1", 1)[-1].split("### 4.2", 1)[0] if "### 4.1" in text else ""
+    one_line = re.search(r"\*\*One line:\*\*(.+?)\n\n", section, re.S)
+    steps: list[str] = []
+    if one_line:
+        for step in one_line.group(1).replace("\n", " ").split("->"):
+            step = re.sub(r"\s*\([^)]*\)", "", step).replace("`", "").strip(" .[]")
+            if step:
+                steps.append(step)
+    title = text.splitlines()[0].lstrip("# ").strip() if text else "contract not found"
+    return {"path": str(path), "title": title, "steps": steps}
+
+
+def read_goal() -> tuple[float, str]:
+    """Zach's attempts-per-minute goal, from the three gates board's own data file."""
+    path = Path("/home/bam/zach_brain/Projects/BAM Robotics/Three Gates/three_gates_data.json")
+    try:
+        goal = json.loads(path.read_text()).get("goal", "")
+        match = re.search(r"([\d.]+) attempts per", goal)
+        if match:
+            return float(match.group(1)), f"{path} (goal: {goal!r})"
+    except (OSError, ValueError):
+        pass
+    return float(GOAL_ATTEMPTS_PER_MINUTE), "the brief of 2026-12-02 (the board's file was not readable)"
+
+
+def read_status() -> dict:
+    """Where each part stands, from git (committed / written, not committed / not built yet)."""
+    skills = "src/robot_skills"
     host_leaves = _git(ROBOT_BT, "merge-base", "--is-ancestor", "cpp/host-leaves", "main").returncode == 0
-
-    def committed(pattern: str) -> bool:
-        return bool(_git(ROBOT_SKILLS, "ls-files", "--", pattern).stdout.strip())
-
+    roots_with_recover = [root for root in ROOTS
+                          if re.search(r'<SubTree\s+ID="Recover"', _git(ROBOT_SKILLS, "show", f"HEAD:{skills}/tasks/trees/{root}.xml").stdout)]
+    handdown = [line for line in _git(ROBOT_SKILLS, "ls-files", "--", f"{skills}/tasks/two_loops/handdown/*.xml").stdout.splitlines()]
+    cell_wiring = git_state(PICK_LOOP_AGENT, "src/pick_loop_agent/bt_wiring.py")
     return {
-        "leaves_committed": committed("src/robot_skills/skills/leaves/submit_trajectory.py"),
-        "trees_committed": committed("src/robot_skills/tasks/trees/PickLoopSequential.xml"),
-        "jtc_submit": has(ROBOT_CONTROLLERS / "src/robot_controllers/controllers/joint_trajectory.py", "def submit("),
-        "call": has(ROBOT_BT / "src/robot_bt/call.py", "class WorkerCall"),
-        "engine_switch": has(ROBOT_BT / "src/robot_bt/cpp_controller.py", "def tree_controller("),
-        "host_leaves": host_leaves,
-        "parts": has(skills_src / "pick_loop/bt_parts.py", "class CellWiring"),
-        "leaves": any(skills_src.rglob("leaves/submit_trajectory.py")),
-        "trees": any(skills_src.rglob("trees/PickLoopSequential.xml")),
-        "cell_wiring": any_file(cells_src, "CellWiring("),
-        "loop": any_file(cells_src, "tree_controller(") or any_file(cells_src, ".tick_once("),
-        # the two-loop split (ruling R18): the control period, the planning period beside it, the planning rate
-        "control_period": has(skills_src / "pick_loop/bt_loop.py", "def run_period("),
-        "planning_period": bool(re.search(r"def \w*plan\w*\(", (skills_src / "pick_loop/bt_loop.py").read_text(errors="replace")))
-        if (skills_src / "pick_loop/bt_loop.py").exists() else False,
-        "thread_rates": has(skills_src / "pick_loop/bt_parts.py", '"planning"'),
+        "leaves": git_state(ROBOT_SKILLS, f"{skills}/skills/leaves/submit_trajectory.py"),
+        "trees": git_state(ROBOT_SKILLS, f"{skills}/tasks/trees/PickLoopSequential.xml"),
+        "trees_committed": git_state(ROBOT_SKILLS, f"{skills}/tasks/trees/PickLoopSequential.xml").startswith(COMMITTED),
+        "jtc_submit": git_state(ROBOT_CONTROLLERS, "src/robot_controllers/controllers/joint_trajectory.py", "def submit("),
+        "jtc_prediction": git_state(ROBOT_CONTROLLERS, "src/robot_controllers/controllers/joint_trajectory.py", "def prediction("),
+        "call": git_state(ROBOT_BT, "src/robot_bt/call.py", "class WorkerCall"),
+        "engine_switch": git_state(ROBOT_BT, "src/robot_bt/cpp_controller.py", "def tree_controller("),
+        "host_leaves": COMMITTED if host_leaves else "on its branch, not on main",
+        "subtree_placement": git_state(ROBOT_BT, "src/robot_bt/lk/__init__.py", "def subtree_placement("),
+        "parts": git_state(ROBOT_SKILLS, f"{skills}/pick_loop/bt_parts.py", "class CellWiring"),
+        "thread_rates": git_state(ROBOT_SKILLS, f"{skills}/pick_loop/bt_parts.py", "threads: Mapping[str, float]"),
+        "address": git_state(ROBOT_SKILLS, f"{skills}/pick_loop/bt_parts.py", "address: Mapping[str, Mapping]"),
+        "handoff": git_state(ROBOT_SKILLS, f"{skills}/pick_loop/bt_handoff.py", "class Handoff"),
+        "handdown": f"{len(handdown)} files committed" if handdown else NOT_BUILT,
+        "control_period": git_state(ROBOT_SKILLS, f"{skills}/pick_loop/bt_loop.py", "def run_period("),
+        "planning_period": git_state(ROBOT_SKILLS, f"{skills}/pick_loop/bt_loop.py", "def run_planning_period("),
+        "recover": git_state(ROBOT_SKILLS, f"{skills}/skills/trees/Recover.xml"),
+        "loop_body": (f"{COMMITTED} in {', '.join(roots_with_recover)}" if roots_with_recover else NOT_BUILT),
+        "cell_wiring": cell_wiring,
+        "bt_loop_path": f"{skills}/pick_loop/bt_loop.py",
     }
+
+
+def built(state: str) -> bool:
+    return state.startswith(COMMITTED) or state.endswith("files committed")
+
+
+def read_stages(status: dict) -> list[dict]:
+    """Each build stage's write set, read from its STAGE_*.md, and where each of its files stands in git.
+
+    Paths are the backticked ones in the file's "Write set" section (braces expanded, globs matched by git); a stage's
+    dispatcher addendum that moves a path to a later stage (stage 2's A1) moves it here too."""
+    repos = {"robot_skills": ROBOT_SKILLS, "robot_controllers": ROBOT_CONTROLLERS, "pick_loop_agent": PICK_LOOP_AGENT}
+
+    def expand(token: str) -> list[str]:
+        match = re.search(r"\{([^}]*)\}", token)
+        if not match:
+            return [token]
+        return [out for part in match.group(1).split(",")
+                for out in expand(token[:match.start()] + part.strip() + token[match.end():])]
+
+    def paths_in(text: str, repo: str) -> list[tuple[str, str]]:
+        found: list[tuple[str, str]] = []
+        for line in text.splitlines():
+            for name in repos:  # a line that names a repo ("- robot_controllers: ...", "In `/home/bam/<repo>/`") sets it
+                if re.search(rf"^[\s>-]*{name}\b[ :(]", line) or f"/home/bam/{name}/" in line:
+                    repo = name
+            for token in re.findall(r"`([^`\s]+)`", line):
+                if token.startswith("/") or "/" not in token or token.startswith(".."):
+                    continue
+                if not re.search(r"\.(py|xml|json|md)$|\*", token):
+                    continue
+                found += [(repo, path) for path in expand(token)]
+        return found
+
+    stages = []
+    files = sorted(CONTRACT_DIR.glob("STAGE_*.md"))
+    texts = {path: path.read_text(errors="replace") for path in files}
+    moved: set[tuple[str, str]] = set()
+    for path, text in texts.items():
+        addendum = re.search(r"\*\*A1\.(.+?)\*\*A2\.", text, re.S)
+        if addendum:
+            moved |= set(paths_in(addendum.group(1), "robot_skills"))
+    for index, path in enumerate(files):
+        text = texts[path]
+        title = text.splitlines()[0].lstrip("# ").strip()
+        write_set = text.split("## Write set", 1)[-1].split("\n## ", 1)[0] if "## Write set" in text else ""
+        own = list(dict.fromkeys(paths_in(write_set, "robot_skills")))
+        addendum = re.search(r"\*\*A1\.(.+?)\*\*A2\.", text, re.S)
+        inherited = list(dict.fromkeys(paths_in(addendum.group(1), "robot_skills"))) if addendum else []
+        rows = []
+        for repo_name, rel in list(dict.fromkeys(own + inherited)):
+            repo = repos[repo_name]
+            moved_on = (repo_name, rel) in moved and not addendum
+            if "*" in rel:
+                tracked = _git(repo, "ls-files", "--", rel).stdout.split()
+                untracked = _git(repo, "ls-files", "--others", "--exclude-standard", "--", rel).stdout.split()
+                state = (f"{len(tracked)} files committed" + (f", {len(untracked)} written, not committed" if untracked else "")
+                         if tracked else (f"{len(untracked)} written, not committed" if untracked else NOT_BUILT))
+            else:
+                state = git_state(repo, rel)
+            if moved_on and not built(state):
+                state = "moved to the next stage (its addendum A1)"
+            rows.append({"repo": repo_name, "path": rel, "state": state, "last": last_commit(repo, rel) if "*" not in rel else ""})
+        commits: list[str] = []
+        for repo_name in dict.fromkeys(row["repo"] for row in rows):
+            rels = [row["path"] for row in rows if row["repo"] == repo_name]
+            log = _git(repos[repo_name], "log", f"--since={REPORT_DATE} 00:00", "--format=%h %s", "--", *rels).stdout.splitlines()
+            commits += [f"{repo_name} {line}" for line in log]
+        counted = [row for row in rows if not row["state"].startswith("moved")]
+        done = sum(built(row["state"]) for row in counted)
+        written = sum("not committed" in row["state"] and not built(row["state"]) for row in counted)
+        stages.append({"number": index + 1, "file": str(path), "title": title, "rows": rows, "commits": commits,
+                       "done": done, "written": written, "total": len(counted)})
+    return stages
+
+
+def read_rig_gate1() -> dict:
+    """The newest rig-path gate-1 run: attempts per minute per look source, its time split, and the side file."""
+    runs = sorted(RIG_GATE1.glob("run_*/attempt_rate.json"))
+    if not runs:
+        return {}
+    data = json.loads(runs[-1].read_text())
+    side_file = runs[-1].parent / "extra" / "run_total_rates.json"
+    side = json.loads(side_file.read_text()) if side_file.exists() else {}
+    sources = {}
+    for name, record in data.get("by_look_source", {}).items():
+        headline = record.get("attempts_per_sim_minute_compute_paid_is", {})
+        shape, clock = headline.get("shape", ""), headline.get("clock", "")
+        shapes = record.get("shapes", {}).get(clock, {})
+        sources[name] = {
+            "attempts": record.get("attempts"), "looks": record.get("started_cycles"),
+            "with_compute": record.get("attempts_per_sim_minute_compute_paid"),
+            "motion_only": shapes.get("motion_only", {}).get("attempts_per_minute"),
+            "shape": shape, "shape_label": shapes.get(shape, {}).get("label", ""), "clock": clock,
+            "split": record.get("time_split_per_attempt_s", {}), "split_note": record.get("time_split_note", ""),
+            "side": side.get(f"{name} {clock}", {}).get(shape),
+            "what": record.get("what", ""), "held_why": record.get("held_why", ""),
+        }
+    return {"file": str(runs[-1]), "side_file": str(side_file) if side else "", "sources": sources,
+            "written": data.get("written_utc", ""), "host": data.get("host", {})}
+
+
+def read_sppm() -> dict:
+    """SPPM gate-1 time split per cell (the old executor): picks per minute, motion alone and with measured planning."""
+    if not SPPM_SPLIT.exists():
+        return {}
+    data = json.loads(SPPM_SPLIT.read_text())
+    cells = {}
+    for name, cell in data.get("cells", {}).items():
+        here = cell.get("planning_measured_here", {})
+        cells[name] = {"motion_only": cell.get("picks_per_minute_tape_only_compute_free"),
+                       "with_compute": cell.get("picks_per_minute_compute_paid_here"),
+                       "with_compute_vm": cell.get("picks_per_minute_compute_paid_vm"),
+                       "episodes": cell.get("episodes"), "executor": cell.get("executor"),
+                       "measured_on": here.get("note", ""), "compute_n": here.get("compute_s", {}).get("n")}
+    return {"file": str(SPPM_SPLIT), "made": data.get("made", ""), "cells": cells}
 
 
 def read_wiring_names() -> dict[str, tuple[str, ...]]:
@@ -504,20 +727,18 @@ GROUP_KINDS = {
     "process": ("one process (rig: two threads; sim cell: one)", "#fbfbfc", "#9aa3b2", "#19191c", "#6b7482", "#9aa3b2"),
     "loop": ("a loop: a thread with its own rate", "#f1f3f6", "#3f4856", "#202227", "#aab3c2", "#3f4856"),
     "tree": ("a behaviour tree: a description being ticked", "#e3f3e6", "#2e7d32", "#182a1b", "#63b56a", "#2e7d32"),
+    "record": ("a hand-off record: one value, one writer", "#e2f3f5", "#0b7285", "#132a2e", "#4fc3d9", "#0b7285"),
     "controller": ("a controller that commands hardware", "#e2ecfb", "#3566b8", "#172640", "#6f9ee8", "#3566b8"),
     "device": ("hardware and devices", "#f3eee2", "#8f7d52", "#2a261c", "#bba873", "#8f7d52"),
     "function": ("a plain function (a forward pass)", "#eee8fa", "#6f52b5", "#241d39", "#a58cea", "#6f52b5"),
     "startup": ("a file or table read once at start-up", "#ffffff", "#7b8494", "#1a1b1f", "#8a93a1", "#7b8494"),
 }
 # kind -> (what the line means, colour variable, stroke width, dash pattern, canvas colour)
+# WHY only two kinds (the brief of 2026-12-02: "an edge in the diagram means 'is ticked by' or 'is handed to', and the
+# legend says which"): a line that means anything else is an invented arrow.
 LINE_KINDS = {
-    "handoff": ("the hand-off between the two loops (latest value)", "--line-handoff", 3.2, "", "#0b7285"),
-    "value": ("a named value through a port (blackboard)", "--line-value", 1.7, "", "#2f6fd0"),
-    "later": ("asked now, answered on a later tick (polled)", "--line-later", 1.7, "6 4", "#6f52b5"),
-    "command": ("a command done within the tick (submit, record)", "--ink", 3.0, "", ""),
-    "servo": ("servo command down, measured state up", "--ink", 1.3, "", ""),
-    "startup": ("read once at start-up", "--line-quiet", 1.5, "2 4", "#7b8494"),
-    "tree": ("one tree: a subtree under the tree that calls it", "--line-quiet", 1.2, "", "#7b8494"),
+    "ticked": ("ticks: the loop at the tail ticks the box at the head", "--line-quiet", 1.6, "", "#7b8494"),
+    "handed": ("is handed to: a value goes to the box at the head; the label names it", "--line-value", 1.9, "", "#2f6fd0"),
 }
 PART_MARK = "◆"  # on a box: this is a named part, and the wiring table says which implementation is behind the name
 
@@ -576,49 +797,43 @@ class Diagram:
     built: str = ""  # when it was built, and how to read top to bottom
 
 
-def commands_outside_execute(trees: dict[str, TreeFile]) -> dict[str, int]:
-    """Tree ID -> how many of its own nodes submit to or cancel on the controller, ExecuteGraspMotion left out.
-
-    Ruling R18 makes the small tree the only writer of the controller, so each of these is a node the split still has
-    to move behind the hand-off."""
-    found: dict[str, int] = {}
-    for tree_id, tree in trees.items():
-        if tree_id == "ExecuteGraspMotion":
-            continue
-        count = sum(node.tag in ("SubmitTrajectory", "CancelPending") for node in nodes_of(tree.body))
-        if count:
-            found[tree_id] = count
-    return found
+def wrap(text: str, width: int) -> tuple[str, ...]:
+    return tuple(textwrap.wrap(text, width, break_on_hyphens=False)) or ("",)
 
 
-def small_tree_file(trees: dict[str, TreeFile]) -> str:
-    """The ID of a tree that is only a guard around ExecuteGraspMotion (the control loop's tree), or "" if none is on disk."""
-    for tree_id, tree in sorted(trees.items()):
-        own = nodes_of(tree.body)
-        if tree_id not in ROOTS and tree_id not in SHARED and len(own) <= 8 \
-                and any(node.tag == "SubTree" and node.get("ID") == "ExecuteGraspMotion" for node in own):
-            return tree_id
-    return ""
+def wrap_all(texts: tuple[str, ...] | list[str], width: int) -> tuple[str, ...]:
+    return tuple(line for text in texts for line in wrap(text, width))
 
 
-def system_diagram(facts: dict[str, Fact], status: dict[str, bool], names: dict, trees: dict[str, TreeFile],
-                   tree_source: str, function_times: dict[str, str]) -> Diagram:
-    """The whole picture as rows. Top to bottom is slow to fast: start-up, the planning loop, the control loop, the board.
+def header_height(lines: int, *, title: bool = True) -> float:
+    """How tall a framed node's title and notes are, as `_node_svg` prints them."""
+    return (22 if title else 4) + (17 if title else 12) + 15 * max(lines - 1, 0) + 12
 
-    WHY two loops (Zach, 2026-12-02, on the first diagram: "the planning thing should actually be in like, we can call
-    it the planning loop ... higher up on the stack, and it may not be running at 100 hertz ... we do have like this
-    very small behavior tree that we are running within the control loop"): the pick tree is ticked by the planning
-    loop at its own slower rate; only the small tree (a controller-healthy guard and ExecuteGraspMotion) is ticked in
-    the control loop, and it is the only writer of the controller."""
-    rig = f"{printed(facts, 'rig_period')} on the rig ({printed(facts, 'rig_rate')})"
-    sim = f"{printed(facts, 'sim_period')} in the sim cells ({printed(facts, 'sim_rate')})"
-    control_rates = f"every control period: {printed(facts, 'rig_rate')} rig · {printed(facts, 'sim_rate')} sim"
-    planning_rate = printed(facts, "planning_rate")
+
+CONTROL_ROW_WORDS = {  # what a ControlTree row without subtrees does, in plain words (the XML's own comment says the same)
+    "CloseOnFault": "the controller aborted or the plant refuses writes while an attempt is open: score it, record it",
+    "HoldHere": "while the plant refuses writes: hold the controller at this period's measured joints",
+}
+
+
+def system_diagram(facts: dict[str, Fact], status: dict, names: dict, trees: dict[str, TreeFile],
+                   tree_source: str, function_times: dict[str, str], cut: dict, control: dict, contract: dict) -> Diagram:
+    """The whole picture as rows. Top to bottom is slow to fast: start-up, the planning loop, the hand-off, the control
+    loop, the plant.
+
+    WHY this cut (Zach, 2026-12-02: "it looks like you're doing the get grasp and the plan grasp motion within the
+    control loop, which is bad ... we do have like this very small behavior tree that we are running within the control
+    loop ... the higher level behavior trees are ticking at a slower rate"): the pick tree is ticked by thread planning;
+    thread control ticks only its own root, ControlTree, whose rows call the subtrees `two_loops.json` addresses to it.
+    Between them are two records, each with one writer, and no line runs from the planning loop to the controller.
+    Every subtree name, field name, row and rate below is read from those files at build time."""
+    subtrees = cut.get("subtrees", {})
+    planning_hz, rig_hz, sim_hz = (printed(facts, key) for key in ("contract_planning", "contract_control_rig", "contract_control_sim"))
+    every_n = printed(facts, "sim_every_nth")
     counts = {root: (count_nodes(trees, root, inlined=False), count_nodes(trees, root, inlined=True))
               for root in ROOTS if root in trees}
     used_by = {shared: [root.removeprefix("PickLoop") for root in ROOTS
                         if root in trees and shared in calls_of(trees, root, deep=False)] for shared in SHARED}
-    execute_nodes = count_nodes(trees, "ExecuteGraspMotion", inlined=True) if "ExecuteGraspMotion" in trees else 0
 
     def callers(shared: str) -> str:
         roots = used_by.get(shared, [])
@@ -626,110 +841,77 @@ def system_diagram(facts: dict[str, Fact], status: dict[str, bool], names: dict,
             return "all three roots"
         return ", ".join(roots) if roots else "no root directly"
 
-    get_grasp_note = f"Called by: {callers('GetGrasp')}."
-    if "Concurrent" not in used_by.get("GetGrasp", []) and "PickLoopConcurrent" in trees:
-        get_grasp_note += " Concurrent runs the same leaves as two keep-fresh loops instead."
-    stray = commands_outside_execute(trees)
-    stray_note = (f"Tree files today: {sum(stray.values())} submit or cancel nodes still sit on this side "
-                  f"({', '.join(sorted(stray))}); the split has to move each one behind the hand-off."
-                  if stray else "Tree files today: no submit or cancel node sits on this side.")
-    small_tree = small_tree_file(trees)
-    split_on_disk = status["control_period"] and status["planning_period"]
-
-    # Rows of the layout, top to bottom (y), and the two columns (x). Everything below is placed from these.
-    band_y, band_h = 72, 182
-    process_w = 850
-    process_y = band_y + band_h + 30
-    loop_x, loop_w = 14, process_w - 28
-    inner_x, inner_w = 56, 768  # inside a loop; in the control loop the rail that carries readings up runs left of it
-    box_x, box_w = inner_x + 12, inner_w - 24
-    planning_y = process_y + 36
-    root_y = planning_y + 103
-    guards_y = root_y + 116
-    get_y, plan_y, stand_in_y = guards_y + 64, guards_y + 164, guards_y + 264
-    root_bottom = stand_in_y + 64 + 12
-    planning_bottom = root_bottom + 12
-    control_y = planning_bottom + 164  # the gap between the loops holds the hand-off and its caption
-    board_y = control_y + 110
-    small_y = board_y + 71 + 26
-    execute_y, execute_h = small_y + 87, 176
-    small_bottom = execute_y + execute_h + 12
-    jtc_y = small_bottom + 32
-    monitors_y, monitors_w, monitors_h = jtc_y + 96 + 26, 286, 88
-    hw_y = monitors_y + monitors_h + 30
-    control_bottom = hw_y + 104 + 14
-    process_bottom = control_bottom + 14
-    plant_y = process_bottom + 30
-    side_x, side_w = 940, 380  # beside the loops: what the planning loop calls, the legend, the records
-    camera_y, functions_y = band_y + band_h + 30, band_y + band_h + 130
-    legend_y, legend_h = planning_bottom + 16 + 72 + 20, 362
-    records_y = execute_y + 40
-    rail_x = 36
-    middle_x = 440
-    control_steps = (("hw.read", 90), ("monitors", 102), ("take hand-down", 140), ("small tree", 110), ("jtc.tick", 94),
-                     ("hw.write", 98), ("publish up", 110))
-    step_gap = (inner_w - sum(width for _, width in control_steps)) / (len(control_steps) - 1)
-    step_left = [inner_x + sum(width + step_gap for _, width in control_steps[:index]) for index in range(len(control_steps))]
-    down_x = step_left[2] + control_steps[2][1] / 2  # the hand-off comes down over step 3, "take hand-down"
-    up_x = step_left[6] + control_steps[6][1] / 2  # and goes back up from over step 7, "publish up"
-
+    loops_built = built(status["control_period"]) and built(status["planning_period"])
     nodes: list[Node] = []
+    lines: list[Line] = []
     add = nodes.append
 
-    # --- start-up: one description, and the table that places it -----------------------------------------------------
-    address_written = any(node.get("ID") == "ExecuteGraspMotion" and "_thread" in node.attrib
-                          for tree in trees.values() for node in nodes_of(tree.body))
-    add(Node("description", "startup", 0, band_y, process_w, band_h, "One description: the tree files expand to one tree", (
-        "BehaviorTree.CPP v4 XML. One root is chosen per run:",
-        "PickLoopSequential · PickLoopContingent · PickLoopConcurrent",
-        "The cut between the two loops is the ExecuteGraspMotion",
-        "subtree: it remembers nothing, answers on every tick, and talks",
-        "to the rest only through {plan} {start} {outcome} {attempt}.",
+    process_w, side_x, side_w = 850, 940, 380
+    loop_x, loop_w = 14, process_w - 28
+    inner_x, inner_w = 56, 768
+    box_x, box_w = inner_x + 12, inner_w - 24
+    rail_x, handoff_rail_x = 36, 30
+    middle_x = 440
+
+    # --- start-up: one description, and the table that places it ------------------------------------------------------
+    band_y = 82
+    cut_names = list(subtrees)
+    description = wrap_all((
+        "BehaviorTree.CPP v4 XML. One pick root per run: PickLoopSequential · PickLoopContingent · PickLoopConcurrent.",
+        f"The cut between the loops: {len(cut_names)} subtrees carry _thread=\"control\" on their call sites: {', '.join(cut_names)}.",
+        f"Thread control ticks them from its own root, ControlTree ({control['path'] or 'not on disk'}); on thread planning each "
+        "of their call sites ticks a hand-down leaf instead (tasks/two_loops/handdown/).",
+        f"One generated table says all of this: {cut.get('source', '?')} ({cut.get('generated_by', '?')}).",
         f"Tree files: {tree_source}.",
-    ), rate="read once per run", is_group=True))
-    mini = {"root": (570, band_y + 36, 130, "PickLoop root"), "get": (440, band_y + 86, 86, "GetGrasp"),
-            "plan": (538, band_y + 86, 134, "PlanGraspMotion"), "execute": (692, band_y + 86, 146, "ExecuteGraspMotion")}
-    for key, (x, y, width, text) in mini.items():
-        add(Node(f"mini_{key}", "tree", x, y, width, 26, text, chip=True, code_title=True))
-    add(Node("mini_planning", "tree", 440, band_y + 116, 232, 34, "", ('runs on thread "planning"',
-                                                                      f"({planning_rate} to start)")))
-    add(Node("mini_control", "tree", 692, band_y + 116, 146, 34, "", ('runs on thread "control"',
-                                                                     f"({printed(facts, 'rig_rate')} on the rig)")))
-    # WHY this exact line (Zach, 2026-12-02: "the behavior tree is basically actually where we do wiring ... you can
-    # always override it later"): the tree MAY say where a subtree runs; the cell's table has the last word.
-    add(Node("address_line", "startup", 12, band_y + 154, process_w - 24, 22, "", (
-        'A call site may carry the address (<SubTree ID="ExecuteGraspMotion" _thread="control" .../>); the cell\'s table overrides it.'
-        + (" Written in today's files." if address_written else " Not written in today's files."),
-    ), bare=True))
-    add(Node("wiring_table", "startup", side_x, band_y, side_w, band_h, f"{PART_MARK} Wiring table: one per cell", (
+    ), 128)
+    band_h = header_height(len(description))
+    add(Node("description", "startup", 0, band_y, process_w, band_h, "One description: the tree files expand to one tree",
+             description, rate="read once per run", is_group=True))
+    table_lines = wrap_all((
         "name → implementation, built in one place per cell",
         f"devices: {' · '.join(names['devices'])}",
         f"the loops' own: {' · '.join(names['loop'])}",
         f"functions: the {len(names['functions'])} listed below, each behind a Call",
-        "thread → Hz, written once (the rate belongs to the thread):",
-        f'{{"control": {printed(facts, "rig_rate").split()[0]}, "planning": {planning_rate.split()[0]}}} on the rig',
-        "address: which subtree runs on which thread",
-        "On disk: its type " + ("yes" if status["parts"] else "no") + "; the thread rates "
-        + ("yes" if status["thread_rates"] else "not yet") + "; the cell files "
-        + ("yes." if status["cell_wiring"] else "not yet."),
-    ), rate="once per run"))
+        f'threads, thread → Hz (contract: {{"control": {rig_hz.split()[0]}, "planning": {planning_hz.split()[0]}}} on the rig): {status["thread_rates"]}',
+        f"address, which subtree runs on which thread: {status['address']}",
+        f"the cell files that fill it: {status['cell_wiring']}",
+    ), 58)
+    add(Node("wiring_table", "startup", side_x, band_y, side_w, max(band_h, header_height(len(table_lines))),
+             f"{PART_MARK} Wiring table: one per cell", table_lines, rate="once per run"))
+    band_bottom = band_y + max(band_h, header_height(len(table_lines)))
 
-    # --- one process, two loops ---------------------------------------------------------------------------------------
-    add(Node("process", "process", 0, process_y, process_w, process_bottom - process_y,
-             'Process "main": two threads on the rig, one thread in a sim cell', (),
-             is_group=True, not_built=not split_on_disk))
+    # --- the process and the planning loop ------------------------------------------------------------------------------
+    process_y = band_bottom + 36
+    planning_y = process_y + 36
+    planning_lines = wrap_all((
+        f"Thread \"planning\". Rate: {planning_hz} to start on the rig (the contract's, section 6; no run yet).",
+        f"Sim cell: one thread; this tree is ticked every Nth control period (N = {sim_hz} ÷ planning Hz = {every_n} at "
+        f"{planning_hz}; N = 1 for the parity run), so a run repeats exactly.",
+        "It never touches the controller: its wiring has jtc=None, and its camera is a proxy over the hand-off.",
+        f"Its period function, run_planning_period ({status['bt_loop_path']}): {status['planning_period']}.",
+    ), 118)
+    root_y = planning_y + header_height(len(planning_lines)) + 4
+    guards_y = root_y + 116
+    get_y = guards_y + 64
+    plan_y = get_y + 100
+    handdown_y = plan_y + 100
+    handdown_rows_y = handdown_y + 36
+    handdown_h = 36 + 34 * len(subtrees) + 4
+    recover_y = handdown_y + handdown_h + 14
+    recover_lines = wrap_all((
+        f"Recover (skills/trees/Recover.xml): {status['recover']}. The loop body in the three roots, where an abort or a trip "
+        f"goes to Recover and the run picks on: {status['loop_body']}.",
+        "Until both land, a failure still ends a run. They are the next build stage (stage 2).",
+    ), 118)
+    recover_h = header_height(len(recover_lines))
+    root_bottom = recover_y + recover_h + 12
+    planning_bottom = root_bottom + 14
 
-    # --- the planning loop: slower, and it never touches the controller ------------------------------------------------
     add(Node("planning_loop", "loop", loop_x, planning_y, loop_w, planning_bottom - planning_y,
-             "Planning loop: ticks the pick tree", (
-        f"Its rate belongs to its thread and is written once, in the wiring table's mapping thread → Hz ({planning_rate} to start).",
-        (f"A sim cell ticks it every Nth control period on the one thread ({printed(facts, 'sim_rate')} ÷ {planning_rate} = "
-        f"{printed(facts, 'sim_every_nth')}), so a run repeats exactly. It never touches the controller."),
-        stray_note,
-        "Above it, a mode layer (which tree runs): not built.",
-    ), rate=f'thread "planning" · {planning_rate} to start', is_group=True, not_built=not status["planning_period"]))
+             "Planning loop: ticks the pick tree", planning_lines,
+             rate=f'thread "planning" · {planning_hz} (contract)', is_group=True, not_built=not built(status["planning_period"])))
     add(Node("root", "tree", inner_x, root_y, inner_w, root_bottom - root_y, "PickLoop root: one of three trees, same leaves", (),
-             rate="ticked by the planning thread", is_group=True))
+             rate="ticked by thread planning", is_group=True))
     captions = {
         "PickLoopSequential": ("look, plan, move:", "one thing at a time"),
         "PickLoopContingent": ("photo taken on the way; the next plan", "starts where this trajectory ends"),
@@ -742,218 +924,218 @@ def system_diagram(facts: dict[str, Fact], status: dict[str, bool], names: dict,
         add(Node(f"caption_{root}", "tree", x, root_y + 64, 238, 46, "", captions[root]
                  + (f"{own} nodes · {inlined} with its subtrees" if own else "tree file not found",)))
     add(Node("guards", "tree", box_x, guards_y, box_w, 50, "Guards, re-checked on every planning tick", (
-        "controller healthy · no stop requested · picks left · tray not empty · nothing stranded in the jaw",
+        "controller healthy (as reported up) · no stop requested · picks left · tray not empty · nothing stranded in the jaw",
     ), rate="every planning tick"))
     add(Node("get_grasp", "tree", box_x, get_y, box_w, 78, "GetGrasp", (
-        "Unused proposals? If not: get fresh ones (this cell: wait for a clear view, trigger the camera, detect).",
+        "Unused proposals? If not: get fresh ones (wait for a clear view, stage a camera trigger, detect).",
         "Then where the arm will start from, then rank. Writes {grasp} {start} {ranked}. A wait costs one check per tick.",
-        get_grasp_note,
+        f"Called by: {callers('GetGrasp')}.",
     ), rate="does work once per pick", code_title=True))
     add(Node("plan_grasp_motion", "tree", box_x, plan_y, box_w, 78, "PlanGraspMotion", (
         "Waypoints → joint trajectory → the time the arm leaves the camera view → a bundle that ends at rest at the lift top.",
         "Then the reactions to an empty hand, planned ahead (a re-attempt, or ready). A refusal is a value: next ranked grasp.",
         f"Writes {{plan}}. Called by: {callers('PlanGraspMotion')}.",
     ), rate="does work once per pick", code_title=True))
-    add(Node("stand_in", "tree", box_x, stand_in_y, box_w, 64, "ExecuteGraspMotion, as the planning loop sees it", (
-        "One node here: a subtree as a leaf that runs on the faster tree. It hands the bundle down and reads {outcome} when it comes back up.",
-        "What stands in for the subtree in this loop: " + ("on disk." if status["planning_period"] else "not on disk yet (being built)."),
-    ), rate="one node", not_built=not status["planning_period"]))
+    add(Node("handdown", "tree", box_x, handdown_y, box_w, handdown_h,
+             "Hand-down leaves: one node where this tree reaches a subtree thread control ticks", (),
+             rate="they only hand down", is_group=True))
+    for index, (name, entry) in enumerate(subtrees.items()):
+        sites = entry.get("call_sites", [])
+        where = (f"{len(sites)} call site{'s' if len(sites) != 1 else ''}" if sites
+                 else "no call site yet: its caller, Recover, is not built yet")
+        add(Node(f"handdown_{name}", "tree", box_x + 12, handdown_rows_y + index * 34, box_w - 24, 28, f"HandDown{name}",
+                 aside=f"{where} · hands down: {', '.join(entry.get('handed_down', []))}", code_title=True,
+                 not_built=not sites))
+    add(Node("recover", "tree", box_x, recover_y, box_w, recover_h, "Not built yet: Recover, and a failure that never ends the run",
+             recover_lines, not_built=not built(status["recover"])))
 
-    # --- the hand-off, in the gap between the loops ---------------------------------------------------------------------
-    lead = ""
-    if "planning_period" in facts and "rig_period" in facts:
-        lead = f" (rig: {facts['planning_period'].value} + {facts['rig_period'].value})"
-    add(Node("handoff_down_note", "loop", down_x - 12 - 290, planning_bottom + 14, 290, 78, "handed down, through ports", (
-        "a bundle: the trajectory with its future",
-        "start time, the reactions planned ahead,",
-        "the decision times",
-        "a cancel by name · stopping",
-    ), bare=True, align="end"))
-    add(Node("handoff_up_note", "loop", up_x - 12 - 260, planning_bottom + 14, 260, 48, "published up, each value stamped", (
-        "outcome · attempt · executing ·",
-        "controller status · grasp status · state",
-    ), bare=True, align="end"))
-    add(Node("handoff_note", "loop", down_x + 16, planning_bottom + 76, 410, 80, "Why the slower loop loses no precision", (
-        "A trajectory carries its own start time and its reactions are",
-        "planned ahead, so the control loop still reacts within one control",
-        "period. A bundle comes down one planning period plus one control",
-        f"period early{lead}.",
-    ), bare=True))
-    # WHY these words (Zach, 2026-12-02, picking "address"): where something runs is computer / process / thread, and
-    # what a wire crosses is read back as "same thread", "across threads", "across processes" or "across computers".
-    add(Node("address_note", "startup", side_x, planning_bottom + 16, side_w, 72,
-             "Where the two loops run: computer / process / thread", (
-        'rig: two threads of process "main" → hand-off across threads',
-        "sim cell: one thread ticks both loops → same thread",
-    )))
+    # --- the hand-off: two records, one writer each ---------------------------------------------------------------------
+    records_y = planning_bottom + 48
+    down, up = cut.get("down", {}), cut.get("up", {})
+    down_lines = ("Replaced whole every planning tick; the latest wins.", f"Fields, from {Path(cut.get('source', '?')).name}:") + wrap(
+        " · ".join(field["name"] for field in down.get("fields", [])), 56)
+    up_lines = ("Replaced whole every control period; the latest wins.", f"Fields, from {Path(cut.get('source', '?')).name}:") + wrap(
+        " · ".join(field["name"] for field in up.get("fields", [])), 58)
+    records_h = header_height(max(len(down_lines), len(up_lines)))
+    down_w, up_x = 360, 452
+    add(Node("down", "record", inner_x, records_y, down_w, records_h, f"down: {down.get('type', '?')}", down_lines,
+             rate=f"written only by {down.get('writer', '?')}", code_title=False))
+    add(Node("up", "record", up_x, records_y, inner_x + inner_w - up_x, records_h, f"up: {up.get('type', '?')}", up_lines,
+             rate=f"written only by {up.get('writer', '?')}"))
+    control_y = records_y + records_h + 44
 
-    # --- the control loop: fast, one thread, never waits ----------------------------------------------------------------
-    add(Node("control_loop", "loop", loop_x, control_y, loop_w, control_bottom - control_y, "Control loop: never waits", (),
-             rate=f'thread "control" · {rig} · {sim}', is_group=True, not_built=not status["control_period"]))
-    for index, (step, width) in enumerate(control_steps):
-        add(Node(f"step{index + 1}", "loop", step_left[index], control_y + 36, width, 28, step, steps=(index + 1,), chip=True))
-    add(Node("order_note", "loop", inner_x, control_y + 70, inner_w, 34, "", (
-        "The small tree ticks before the controller, so a trajectory submitted in a period is used in that period.",
-        "It is the only writer of the controller: every submit and every cancel comes from it. The records' fold closes the period.",
-    )))
-    add(Node("blackboard", "startup", inner_x, board_y, inner_w, 71, "Control blackboard: named values, each carrying its own stamp", (
-        "taken at step 3, from the planning loop: the bundle {plan} · a cancel by name · stopping",
-        "written here every period: state · grasp_status · jtc · executing; by the small tree: outcome · attempt · submission",
-        "published up at step 7: outcome · attempt · executing · jtc status · grasp_status · state",
-    ), rate="rewritten every period", steps=(3, 7)))
-    add(Node("small_tree", "tree", inner_x, small_y, inner_w, small_bottom - small_y,
-             "The small tree: a guard, then ExecuteGraspMotion", (
-        "A controller-healthy guard stands in front of the subtree. Its own file: "
-        + (f"{small_tree}.xml, on disk." if small_tree else "not on disk yet."),
-        ("Ticked by engine \"python\" (robot_bt's own, frozen) or \"cpp\" (stock BehaviorTree.CPP "
-        f"{printed(facts, 'btcpp_version')}), set in the wiring table."),
-        (f"One tick, measured on stand-in trees: 12 nodes: {printed(facts, 'tick_12_python')} Python, {printed(facts, 'tick_12_cpp')} C++ · "
-        f"30 nodes: {printed(facts, 'tick_30_python')}, {printed(facts, 'tick_30_cpp')}. This tree: "
-        f"{function_times.get('tree_tick', NOT_MEASURED)}."),
-    ), rate=control_rates, is_group=True, steps=(4,), not_built=not small_tree))
-    add(Node("execute", "tree", box_x, execute_y, box_w, execute_h, "ExecuteGraspMotion: remembers nothing", (
-        "Its state lives elsewhere: the controller holds the trajectory and its clock; {outcome} and {attempt} are port values."
-        + (f" {execute_nodes} nodes." if execute_nodes else ""),
-    ), rate="read top to bottom on every control tick", is_group=True))
-    cells = (
-        ("1  Controller healthy?", ("aborted: over, at once",)),
-        ("2  Primary handed over?", ("if not: SubmitTrajectory,", "once per bundle")),
-        ("3  Decision rows", ("bottom · top · release:", "due now, and a reaction", "was planned for this grasp",
-                              "status? Submit it for that", "time. Else submit nothing.")),
-        ("4  Still open?", ("yes: read me again next tick", "no: over, {outcome} goes up")),
-    )
-    for index, (title, lines) in enumerate(cells):
-        add(Node(f"execute_{index + 1}", "tree", box_x + 12 + index * 182, execute_y + 54, 174, 110, title, lines))
+    # --- the control loop ---------------------------------------------------------------------------------------------
+    steps = " · ".join(f"{index + 1} {step}" for index, step in enumerate(contract.get("steps", [])))
+    control_lines = wrap_all((
+        f"Thread \"control\". Rate: {rig_hz} on the rig, {sim_hz} in the sim tracer cell (the contract's, section 5; no run yet).",
+        f"One period (contract 4.1): {steps}." if steps else "One period: the contract's section 4.1 was not found.",
+        f"Its period function, run_period ({status['bt_loop_path']}): {status['control_period']}. It is the only writer of the controller.",
+    ), 118)
+    tree_y = control_y + header_height(len(control_lines)) + 4
+    rows = control.get("rows", [])
+    tree_lines = ("KeepRunningUntilFailure: it never answers on its own. Its rows run in this order, each ForceSuccess-wrapped:",)
+    row_y = tree_y + header_height(len(tree_lines)) + 2
+    row_nodes: list[Node] = []
+    for index, (name, called, profile) in enumerate(rows):
+        if not called:
+            row_nodes.append(Node(f"row_{name}", "tree", box_x, row_y, box_w, 28, f"{index + 1}  {name}",
+                                  aside=CONTROL_ROW_WORDS.get(name, "")))
+            row_y += 34
+            continue
+        group_h = 36 + 34 * len(called) + 4
+        row_nodes.append(Node(f"row_{name}", "tree", box_x, row_y, box_w, group_h,
+                              f"{index + 1}  {name}: one row per addressed subtree"
+                              + (f", {profile} profile" if profile else "") + ", behind the trip guard", (),
+                              rate="a row runs when due", is_group=True))
+        for sub_index, subtree in enumerate(called):
+            entry = subtrees.get(subtree, {})
+            aside = ("the reaction table: remembers nothing, answers every tick" if subtree == "ExecuteGraspMotion"
+                     else f"takes: {', '.join(entry.get('handed_down', [])) or '?'}")
+            row_nodes.append(Node(f"control_{subtree}", "tree", box_x + 12, row_y + 36 + sub_index * 34, box_w - 24, 28,
+                                  subtree, aside=aside, code_title=True))
+        row_y += group_h + 6
+    tree_bottom = row_y + 6
+    add(Node("control_tree", "tree", inner_x, tree_y, inner_w, tree_bottom - tree_y,
+             f"ControlTree: the control loop's own root ({control['state']})", tree_lines,
+             rate="ticked every control period", is_group=True, not_built=not built(control["state"])))
+    nodes += row_nodes
 
+    jtc_y = tree_bottom + 40
     add(Node("jtc", "controller", inner_x, jtc_y, inner_w, 96, f"{PART_MARK} JointTrajectoryController: plain, plans nothing", (
         "submit(trajectory, at_s): the switch happens exactly at at_s on the active trajectory's clock, with no blend.",
         (f"It checks continuity against what it will be commanding then ({printed(facts, 'continuity_position')}, "
-        f"{printed(facts, 'continuity_velocity')}). A refusal is an answer, not an exception."),
-        "tick(state, dt): one servo command per period. Every trajectory ends at rest; it then holds and reports done.",
-        "submit, cancel_pending, predicted_state: " + ("on main (robot_controllers)." if status["jtc_submit"] else "not on main."),
-    ), rate=control_rates, is_group=True, steps=(5,)))
-    add(Node("monitors", "device", inner_x, monitors_y, monitors_w, monitors_h, f"{PART_MARK} Monitors", (
+         f"{printed(facts, 'continuity_velocity')}). A refusal is an answer, not an exception."),
+        f"submit, cancel_pending, predicted_state: {status['jtc_submit']} · prediction(), read once per period: {status['jtc_prediction']} (robot_controllers).",
+    ), rate="ticked every control period", is_group=True))
+    devices_y = jtc_y + 96 + 34
+    monitors_w, camera_x = 286, 520
+    camera_w = inner_x + inner_w - camera_x
+    camera_lines = wrap_all((
+        "Used by this thread only: it services and polls the camera; planning stages a trigger in down and reads the last 8 frames in up.",
+        f"Sim cells: a {printed(facts, 'sim_camera')} stream. Rig frame timing: {NOT_MEASURED}.",
+    ), 48)
+    devices_h = max(88, header_height(len(camera_lines)))
+    add(Node("monitors", "device", inner_x, devices_y, monitors_w, devices_h, f"{PART_MARK} Monitors", (
         "Today: the grasp monitor (state and",
         "signals in, grasp status out). Collision",
-        "and the like: later, not built.",
-    ), rate="every period", steps=(2,)))
+        "and the like: later, not built yet.",
+    ), rate="every period"))
+    add(Node("camera", "device", camera_x, devices_y, camera_w, devices_h, f"{PART_MARK} camera", camera_lines, rate="per photo"))
+    hw_y = devices_y + devices_h + 34
     add(Node("hw", "device", inner_x, hw_y, inner_w, 104, f"{PART_MARK} HardwareInterface: read() → state · write(command)", (),
-             rate="every period", is_group=True, steps=(1, 6)))
+             rate="every period", is_group=True))
     backend_w = (inner_w - 24 - 32) / 3
     backend_x = [inner_x + 12 + index * (backend_w + 16) for index in range(3)]
     for index, backend in enumerate(("real arm, over CAN", "MuJoCo cell", "kinematic cell")):
         add(Node(f"hw_{index}", "device", backend_x[index], hw_y + 36, backend_w, 28, backend, chip=True))
     add(Node("hw_note", "device", inner_x + 12, hw_y + 68, inner_w - 24, 30, "", (
         "Which world it drives (its backend=) is one line in the wiring table; no tree and no controller changes.",)))
+    control_bottom = hw_y + 104 + 14
+    add(Node("control_loop", "loop", loop_x, control_y, loop_w, control_bottom - control_y, "Control loop: never waits",
+             control_lines, rate=f'thread "control" · {rig_hz} rig · {sim_hz} sim (contract)', is_group=True,
+             not_built=not built(status["control_period"])))
+    process_bottom = control_bottom + 14
+    add(Node("process", "process", 0, process_y, process_w, process_bottom - process_y,
+             'Process "main": two threads on the rig, one thread in a sim cell', (), is_group=True, not_built=not loops_built))
 
-    # --- below the loops: the plant, outside the process and on its own clock --------------------------------------------
+    plant_y = process_bottom + 30
     plants = (
         ("moteus boards → motors", (f"control loop on the board: {printed(facts, 'board_rate')}", "(the design's table; not measured)")),
         ("MuJoCo physics", ("servos track the command",)),
         ("no dynamics", ("joint positions = the command",)),
     )
-    for index, (title, lines) in enumerate(plants):
-        add(Node(f"plant_{index}", "device", backend_x[index], plant_y, backend_w, 62, title, lines))
-    add(Node("plant_note", "device", inner_x + 12, plant_y + 66, inner_w - 24, 24, "", (
-        "The plant: outside the process, on its own clock.",)))
+    for index, (title, plant_lines) in enumerate(plants):
+        add(Node(f"plant_{index}", "device", backend_x[index], plant_y, backend_w, 62, title, plant_lines))
+    add(Node("plant_note", "device", inner_x + 12, plant_y + 66, inner_w - 24, 24, "", ("The plant: outside the process, on its own clock.",)))
 
-    # --- beside the planning loop: what its leaves call ------------------------------------------------------------------
-    add(Node("camera", "device", side_x, camera_y, side_w, 84, f"{PART_MARK} camera: on its own thread", (
-        "TriggerCamera arms a tag. The frame is captured on the",
-        "camera's thread and arrives on a later tick (AwaitPhoto polls).",
-        f"Sim cells: a {printed(facts, 'sim_camera')} stream. Rig: frame timing {NOT_MEASURED}.",
-    ), rate="per photo"))
-    add(Node("functions", "function", side_x, functions_y, side_w, 440, f"{PART_MARK} Function parts", (
+    # --- beside the loops -----------------------------------------------------------------------------------------------
+    functions_y = get_y - 40
+    functions_h = 96 + 48 * len(names["functions"]) + 4
+    add(Node("functions", "function", side_x, functions_y, side_w, functions_h, f"{PART_MARK} Function parts", (
         "Called from the planning thread's leaves only. Plain functions:",
         "values in, a value out, no device. Each sits behind a Call:",
-        "submit, then poll on every tick, cancel on a halt. Where each",
-        "one runs is its address in the wiring table.",
+        "submit, then poll on every planning tick, cancel on a halt.",
+        "Where each one runs is its address in the wiring table.",
     ), rate="per call: ms to s, not a rate", is_group=True))
-    function_rows = tuple((name, FUNCTION_GIST.get(name, ""), function_times.get(name, NOT_MEASURED))
-                          for name in names["functions"])
+    function_rows = tuple((name, FUNCTION_GIST.get(name, ""), function_times.get(name, NOT_MEASURED)) for name in names["functions"])
     for index, (name, gist, time_per_call) in enumerate(function_rows):
         add(Node(f"function_{name}", "function", side_x + 12, functions_y + 96 + index * 48, side_w - 24, 43, name,
                  (gist,), code_title=True, aside=f"per call: {time_per_call}"))
-    legend = Node("legend", "startup", side_x, legend_y, side_w, legend_h, "Legend")
-    add(Node("records", "device", side_x, records_y, side_w, 86, f"{PART_MARK} events: the run's records", (
-        "Written by RecordDecision (drawn) and RecordLoop, and by",
+    legend_y = functions_y + functions_h + 28
+    legend = Node("legend", "startup", side_x, legend_y, side_w, legend_height(), "Legend")
+    address_y = legend_y + legend.h + 24
+    add(Node("address_note", "startup", side_x, address_y, side_w, 72, "Where the two loops run: computer / process / thread", (
+        'rig: two threads of process "main" → hand-off across threads',
+        "sim cell: one thread ticks both loops → same thread",
+    )))
+    records_box_y = max(address_y + 72 + 24, tree_y + 40)
+    add(Node("records", "device", side_x, records_box_y, side_w, 86, f"{PART_MARK} events: the run's records", (
+        "Written by the trees' RecordDecision and RecordLoop, and by",
         "every function call, which reports its own timing here.",
         "It only observes: no tree decides on what it holds.",
     ), rate="per decision, per call"))
 
-    # --- lines -----------------------------------------------------------------------------------------------------
-    box_right, gutter_x = box_x + box_w, 895
-    lines: list[Line] = []
-    root_x, root_y_mini, root_w, _ = mini["root"]
-    for key in ("get", "plan", "execute"):
-        x, y, width, _ = mini[key]
-        lines.append(Line(f"mini_{key}", "tree", "mini_root", f"mini_{key}",
-                          ((root_x + root_w / 2, root_y_mini + 26), (root_x + root_w / 2, root_y_mini + 38),
-                           (x + width / 2, root_y_mini + 38), (x + width / 2, y)), arrow=False))
+    # --- lines: "ticks" and "is handed to", nothing else ----------------------------------------------------------------
     lines += [
-        Line("files_to_process", "startup", "description", "process", ((207, band_y + band_h), (207, process_y)),
-             "read once at start-up", (215, process_y - 11)),
-        Line("table_to_process", "startup", "wiring_table", "process",
-             ((side_x + 60, band_y + band_h), (side_x + 60, band_y + band_h + 15), (642, band_y + band_h + 15), (642, process_y))),
-        Line("grasp_to_plan", "value", "get_grasp", "plan_grasp_motion", ((middle_x, get_y + 78), (middle_x, plan_y)),
-             "{grasp} {start} {ranked}", (middle_x + 8, plan_y - 7)),
-        Line("plan_to_stand_in", "value", "plan_grasp_motion", "stand_in", ((middle_x, plan_y + 78), (middle_x, stand_in_y)),
-             "{plan}: the bundle", (middle_x + 8, stand_in_y - 7)),
-        # the hand-off: the only two lines between the loops. Nothing here reaches the controller.
-        # WHY the sides: on a canvas the two hand-off edges leave by opposite sides, so they never lie on each other.
-        Line("handoff_down", "handoff", "stand_in", "control_loop", ((down_x, stand_in_y + 64), (down_x, control_y)),
-             sides=("left", "left")),
-        Line("handoff_up", "handoff", "control_loop", "root", ((up_x, control_y), (up_x, root_bottom)),
-             sides=("right", "right")),
-        Line("board_to_tree", "value", "blackboard", "small_tree", ((middle_x, board_y + 71), (middle_x, small_y)),
-             "this tick's inputs", (middle_x + 8, small_y - 9)),
-        Line("submit", "command", "execute", "jtc", ((middle_x, execute_y + execute_h), (middle_x, jtc_y)),
-             "submit(trajectory, at_s)", (middle_x + 12, jtc_y - 11)),
-        Line("submit_answer", "value", "jtc", "execute", ((middle_x - 40, jtc_y), (middle_x - 40, execute_y + execute_h)),
-             "answer: accepted or refused, as a value, in the same tick", (middle_x - 50, jtc_y - 11), "end",
-             sides=("top", "bottom")),
-        Line("command_down", "servo", "jtc", "hw", ((middle_x + 20, jtc_y + 96), (middle_x + 20, hw_y)),
+        Line("files_to_process", "handed", "description", "process", ((207, band_bottom), (207, process_y)),
+             "read once per run", (215, process_y - 12)),
+        Line("table_to_process", "handed", "wiring_table", "process",
+             ((side_x + 60, band_bottom), (side_x + 60, band_bottom + 16), (642, band_bottom + 16), (642, process_y))),
+        Line("planning_ticks_root", "ticked", "planning_loop", "root",
+             ((rail_x, root_y - 8), (rail_x, root_y + 20), (inner_x, root_y + 20)), sides=("left", "left")),
+        Line("grasp_to_plan", "handed", "get_grasp", "plan_grasp_motion", ((middle_x, get_y + 78), (middle_x, plan_y)),
+             "{grasp} {start} {ranked}", (middle_x + 8, plan_y - 8)),
+        Line("plan_to_handdown", "handed", "plan_grasp_motion", "handdown", ((middle_x, plan_y + 78), (middle_x, handdown_y)),
+             "{plan}: the bundle", (middle_x + 8, handdown_y - 8)),
+        # the hand-off: two records between the loops. Nothing here reaches the controller.
+        Line("handdown_to_down", "handed", "handdown", "down",
+             ((box_x, handdown_y + 22), (handoff_rail_x, handdown_y + 22), (handoff_rail_x, records_y + records_h / 2),
+              (inner_x, records_y + records_h / 2)), sides=("left", "left")),
+        Line("down_to_control", "handed", "down", "control_loop", ((inner_x + down_w / 2, records_y + records_h), (inner_x + down_w / 2, control_y)),
+             "taken once per control period", (inner_x + down_w / 2 + 8, control_y - 9)),
+        Line("control_to_up", "handed", "control_loop", "up", ((632, control_y), (632, records_y + records_h)),
+             "published every control period", (640, control_y - 9), sides=("top", "bottom")),
+        Line("up_to_planning", "handed", "up", "planning_loop", ((632, records_y), (632, planning_bottom)),
+             "read once per planning tick", (640, records_y - 10), sides=("top", "bottom")),
+        Line("control_ticks_tree", "ticked", "control_loop", "control_tree",
+             ((rail_x, tree_y - 8), (rail_x, tree_y + 20), (inner_x, tree_y + 20)), sides=("left", "left")),
+        Line("control_ticks_jtc", "ticked", "control_loop", "jtc",
+             ((rail_x, tree_y + 20), (rail_x, jtc_y + 20), (inner_x, jtc_y + 20)), "ticks", (rail_x - 7, (tree_bottom + jtc_y) / 2),
+             "middle", upright=True, sides=("left", "left")),
+        Line("submit", "handed", "control_tree", "jtc", ((middle_x + 20, tree_bottom), (middle_x + 20, jtc_y)),
+             "submit(trajectory, at_s) · cancel_pending", (middle_x + 28, jtc_y - 12)),
+        Line("submit_answer", "handed", "jtc", "control_tree", ((middle_x - 20, jtc_y), (middle_x - 20, tree_bottom)),
+             "its answer, as a value, in the same tick", (middle_x - 28, jtc_y - 12), "end", sides=("top", "bottom")),
+        Line("command_down", "handed", "jtc", "hw", ((middle_x + 20, jtc_y + 96), (middle_x + 20, hw_y)),
              "servo command", (middle_x + 28, hw_y - 12)),
-        Line("state_up", "servo", "hw", "jtc", ((middle_x - 20, hw_y), (middle_x - 20, jtc_y + 96)),
+        Line("state_up", "handed", "hw", "jtc", ((middle_x - 20, hw_y), (middle_x - 20, jtc_y + 96)),
              "measured state", (middle_x - 28, hw_y - 12), "end", sides=("top", "bottom")),
-        Line("state_to_monitors", "servo", "hw", "monitors",
-             ((inner_x + monitors_w / 2, hw_y), (inner_x + monitors_w / 2, monitors_y + monitors_h)),
-             "measured state, signals", (inner_x + monitors_w / 2 - 8, hw_y - 12), "end", sides=("top", "bottom")),
-        Line("readings_up", "value", "hw", "blackboard",
-             ((inner_x, hw_y + 52), (rail_x, hw_y + 52), (rail_x, board_y + 36), (inner_x, board_y + 36)),
-             "written to the control blackboard every period: state · grasp_status · jtc status · executing",
-             (rail_x - 9, (board_y + hw_y) / 2 + 30), "middle", upright=True,
-             joins=((rail_x, monitors_y + 44), (rail_x, jtc_y + 48)), sides=("left", "left")),
-        Line("monitors_join", "value", "monitors", "blackboard", ((inner_x, monitors_y + 44), (rail_x, monitors_y + 44)),
-             arrow=False, sides=("left", "left")),
-        Line("jtc_join", "value", "jtc", "blackboard", ((inner_x, jtc_y + 48), (rail_x, jtc_y + 48)),
-             arrow=False, sides=("left", "left")),
-        Line("to_camera", "later", "get_grasp", "camera",
-             ((box_right, get_y + 16), (gutter_x, get_y + 16), (gutter_x, camera_y + 42), (side_x, camera_y + 42)),
+        Line("state_to_monitors", "handed", "hw", "monitors",
+             ((inner_x + monitors_w / 2, hw_y), (inner_x + monitors_w / 2, devices_y + devices_h)),
+             "", (0, 0), sides=("top", "bottom")),
+        Line("to_functions_get", "handed", "get_grasp", "functions", ((box_x + box_w, get_y + 39), (side_x, get_y + 39)),
              both_ways=True, sides=("right", "left")),
-        Line("grasp_to_functions", "later", "get_grasp", "functions", ((box_right, get_y + 56), (side_x, get_y + 56)),
+        Line("to_functions_plan", "handed", "plan_grasp_motion", "functions", ((box_x + box_w, plan_y + 39), (side_x, plan_y + 39)),
              both_ways=True, sides=("right", "left")),
-        Line("plan_to_functions", "later", "plan_grasp_motion", "functions", ((box_right, plan_y + 39), (side_x, plan_y + 39)),
-             both_ways=True, sides=("right", "left")),
-        Line("to_records", "command", "execute", "records", ((box_right, records_y + 43), (side_x, records_y + 43)),
-             sides=("right", "left")),
+        Line("to_records", "handed", "control_tree", "records",
+             ((inner_x + inner_w, records_box_y + 43), (side_x, records_box_y + 43)), sides=("right", "left")),
     ]
     for index in range(3):
         x = backend_x[index] + backend_w / 2
-        lines.append(Line(f"plant_{index}", "servo", "hw", f"plant_{index}", ((x, hw_y + 104), (x, plant_y)),
+        lines.append(Line(f"plant_{index}", "handed", "hw", f"plant_{index}", ((x, hw_y + 104), (x, plant_y)),
                           "command down · state up" if index == 0 else "", (x + 8, plant_y - 9), both_ways=True))
 
-    on_disk = [what for what, landed in (("the leaves", status["leaves"]), ("the tree files", status["trees"]),
-                                         ("the controller's submit", status["jtc_submit"])) if landed]
-    waiting = [what for what, landed in (
-        ("the control loop's function", status["control_period"]),
-        ("the planning loop's", status["planning_period"]), ("the thread rates", status["thread_rates"]),
-        ("the small tree's file", bool(small_tree)), ("the cell files", status["cell_wiring"])) if not landed]
-    measured = "yes" if function_times else "not yet"
-    state = (f"On disk: {', '.join(on_disk) if on_disk else 'nothing'}. Not on disk yet (dashed): "
-             f"{', '.join(waiting) if waiting else 'nothing'}. Timing recorded: {measured}.")
+    committed = [what for what, state in (("the leaves", status["leaves"]), ("the tree files", status["trees"]),
+                                         ("ControlTree", control["state"]), ("the hand-down bodies", status["handdown"]),
+                                         ("the controller's submit", status["jtc_submit"])) if built(state)]
+    written = [what for what, state in (("run_period", status["control_period"]),
+                                        ("run_planning_period", status["planning_period"])) if state == WRITTEN]
+    waiting = [what for what, state in (("run_period", status["control_period"]), ("run_planning_period", status["planning_period"]),
+                                        ("Recover", status["recover"]), ("the cell files", status["cell_wiring"])) if state == NOT_BUILT]
+    state = (f"Committed: {', '.join(committed) or 'nothing'}. Written, not committed: {', '.join(written) or 'nothing'}. "
+             f"Not built yet (dashed grey): {', '.join(waiting) or 'nothing'}.")
     return Diagram(1320, plant_y + 62 + 28 + 16, "Pick loop: a planning loop over a control loop, one tree description",
-                   "Redrawn after Zach's correction, 2026-12-02: planning moved out of the control loop.",
+                   "No tree has picked yet in any cell. Rates are the contract's until a run records its own.",
                    tuple(nodes), tuple(lines), legend, function_rows, state,
                    f"system diagram · built {date.today().isoformat()} · slow at the top, fast at the bottom")
 
@@ -1037,6 +1219,8 @@ def _node_svg(node: Node) -> str:
     has_frame = bool(node.title) or node.is_group
     if has_frame:
         dash = ' stroke-dasharray="6 4"' if node.not_built else ""
+        if node.not_built:  # WHY grey: a part that is simply not built yet is neutral, never amber or red
+            edge = "var(--quiet)"
         if node.is_group:
             paint = f'fill="{fill}" fill-opacity="0.55" stroke="{edge}" stroke-width="1.6"'
         elif node.chip:
@@ -1078,17 +1262,32 @@ def _node_svg(node: Node) -> str:
     return "".join(out)
 
 
+LEGEND_MARKS = (
+    ("mark", f"{PART_MARK} a named part: the wiring table binds its name"),
+    ("dashed", "dashed grey outline: not built yet"),
+    ("pill", "pill: how often this part does work"),
+)
+LEGEND_WRAP = 46
+
+
+def legend_height() -> float:
+    rows = sum(len(wrap(meaning, LEGEND_WRAP)) for meaning, *_rest in LINE_KINDS.values())
+    rows += len(GROUP_KINDS) + len(LEGEND_MARKS)
+    return 40 + 17 * rows + 10 + 14
+
+
 def _legend_svg(legend: Node) -> str:
     out = [(f'<rect id="node-legend" x="{legend.x:g}" y="{legend.y:g}" width="{legend.w:g}" height="{legend.h:g}" rx="7" '
            f'fill="var(--card)" stroke="var(--startup-edge)" stroke-width="1.2"/>'),
-           f'<text x="{legend.x + 12:g}" y="{legend.y + 20:g}" font-size="13" font-weight="700" data-in="legend">Legend: what each line and colour means</text>']
+           f'<text x="{legend.x + 12:g}" y="{legend.y + 20:g}" font-size="13" font-weight="700" data-in="legend">Legend: every line is one of these two</text>']
     y = legend.y + 40
     for kind, (meaning, colour, width, dash, _) in LINE_KINDS.items():
         dashes = f' stroke-dasharray="{dash}"' if dash else ""
         out.append(f'<path d="M{legend.x + 12:g},{y - 4:g} H{legend.x + 54:g}" stroke="var({colour})" stroke-width="{width}"{dashes} '
-                   f'marker-end="url(#head-{kind})" fill="none"/>'
-                   f'<text x="{legend.x + 64:g}" y="{y:g}" font-size="11.5" data-in="legend">{E(meaning)}</text>')
-        y += 17
+                   f'marker-end="url(#head-{kind})" fill="none"/>')
+        for line in wrap(meaning, LEGEND_WRAP):
+            out.append(f'<text x="{legend.x + 64:g}" y="{y:g}" font-size="11.5" data-in="legend">{E(line)}</text>')
+            y += 17
     y += 5
     for kind, (meaning, *_rest) in GROUP_KINDS.items():
         out.append(f'<rect x="{legend.x + 12:g}" y="{y - 11:g}" width="42" height="13" rx="3" fill="var(--{kind}-fill)" '
@@ -1096,18 +1295,13 @@ def _legend_svg(legend: Node) -> str:
                    f'<text x="{legend.x + 64:g}" y="{y:g}" font-size="11.5" data-in="legend">{E(meaning)}</text>')
         y += 17
     y += 5
-    marks = (
-        (f'<text x="{legend.x + 33:g}" y="{{y}}" font-size="13" text-anchor="middle">{PART_MARK}</text>',
-         "a named part: the wiring table binds its name"),
-        (f'<rect x="{legend.x + 12:g}" y="{{top}}" width="42" height="13" rx="3" fill="none" stroke="var(--quiet)" stroke-dasharray="6 4"/>',
-         "dashed outline: designed, not on disk yet"),
-        (f'<rect x="{legend.x + 12:g}" y="{{top}}" width="42" height="14" rx="7" fill="var(--pill)"/>',
-         "pill: how often this part does work"),
-        (f'<circle cx="{legend.x + 33:g}" cy="{{mid}}" r="8" fill="var(--pill)"/>',
-         "numbered dot: its place in the control period"),
-    )
-    for shape, meaning in marks:
-        out.append(shape.format(y=y, top=y - 11, mid=y - 4)
+    shapes = {
+        "mark": f'<text x="{legend.x + 33:g}" y="{{y}}" font-size="13" text-anchor="middle">{PART_MARK}</text>',
+        "dashed": f'<rect x="{legend.x + 12:g}" y="{{top}}" width="42" height="13" rx="3" fill="none" stroke="var(--quiet)" stroke-width="1.4" stroke-dasharray="6 4"/>',
+        "pill": f'<rect x="{legend.x + 12:g}" y="{{top}}" width="42" height="14" rx="7" fill="var(--pill)"/>',
+    }
+    for key, meaning in LEGEND_MARKS:
+        out.append(shapes[key].format(y=y, top=y - 11)
                    + f'<text x="{legend.x + 64:g}" y="{y:g}" font-size="11.5" data-in="legend">{E(meaning)}</text>')
         y += 17
     return "".join(out)
@@ -1126,7 +1320,8 @@ def diagram_to_svg(diagram: Diagram, *, standalone: bool) -> str:
                f'<text x="{width:g}" y="24" font-size="12" text-anchor="end" class="quiet">{E(diagram.built)}</text>'
                f'<text x="0" y="43" font-size="12.5" font-weight="600">{E(diagram.subtitle)}</text>'
                f'<text x="0" y="60" font-size="12" class="quiet">{E(diagram.state)}</text>')
-    out += [_node_svg(node) for node in diagram.nodes if node.is_group]
+    # WHY largest first: a group's fill is translucent, so an outer group drawn after an inner one would veil it
+    out += [_node_svg(node) for node in sorted((node for node in diagram.nodes if node.is_group), key=lambda node: -node.w * node.h)]
     out += [_node_svg(node) for node in diagram.nodes if not node.is_group]
     out.append(_legend_svg(diagram.legend))
     out += [_line_svg(line) for line in diagram.lines]
@@ -1206,7 +1401,7 @@ def diagram_to_canvas(diagram: Diagram, links: tuple[str, ...]) -> dict:
         nodes.append({"id": canvas_id(node.id), "type": "text", **box, "text": text, "color": colour})
     legend_rows = ["**Legend: what each line and colour means**", "", "Lines (the label on a line starts with its kind):"]
     legend_rows += [f"- **{kind}**: {row[0]}" for kind, row in LINE_KINDS.items()]
-    colour_words = {"process": "pale grey", "loop": "grey", "tree": "green", "controller": "blue", "device": "sand",
+    colour_words = {"process": "pale grey", "loop": "grey", "tree": "green", "record": "teal", "controller": "blue", "device": "sand",
                     "function": "violet", "startup": "light grey"}
     legend_rows += ["", "Group and card colours:"] + [f"- {colour_words[kind]}: {row[0]}" for kind, row in GROUP_KINDS.items()]
     legend_rows += ["", f"{PART_MARK} a named part: the wiring table binds its name to an implementation",
@@ -1341,15 +1536,16 @@ h1{font-size:1.7em;margin:0 0 .15em} h2{font-size:1.25em;margin:2.6em 0 .5em;pad
 h3{font-size:1.02em;margin:1.6em 0 .4em}
 p,ul,ol{max-width:900px} li{margin:.25em 0}
 a{color:var(--accent)}
-code{background:var(--code);padding:1px 4px;border-radius:3px;font-size:.9em}
+code{background:var(--code);padding:1px 4px;border-radius:3px;font-size:.9em;overflow-wrap:anywhere}
 pre{background:var(--code);padding:10px 12px;border-radius:6px;overflow-x:auto;font-size:12.5px;line-height:1.45;max-height:420px}
 .m{color:var(--muted);font-size:13px}
 .verdict{font-size:1.12em;border-left:4px solid var(--ink);padding:10px 16px;background:var(--card);max-width:none}
-.placeholder{border:1px dashed var(--holdb);border-left:4px solid var(--holdb);background:var(--hold);padding:10px 16px;
+.placeholder{border:1px dashed var(--muted);border-left:4px solid var(--muted);background:var(--card);padding:10px 16px;
 border-radius:4px;max-width:none}
 .placeholder b:first-child{letter-spacing:.02em}
 .fig{margin:.8em 0;overflow-x:auto}
 svg.system-diagram{display:block;max-width:100%;height:auto;background:var(--bg)}
+@media (max-width:700px){svg.system-diagram{max-width:none;width:1332px}.fig::before{content:"Wide picture: scroll sideways.";display:block;font-size:13px;color:var(--muted)}}
 .tree-frame{background:#fff;border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;max-height:640px}
 .tree-frame svg{display:block}
 table{border-collapse:collapse;font-size:13.5px;display:block;overflow-x:auto;max-width:100%}
@@ -1639,40 +1835,292 @@ def timing_section(facts: dict[str, Fact], names: dict, results: dict) -> str:
             f'{E(printed(facts, "bench_conditions"))} The bench file asks for them to be read to about a factor of 1.5.</p>')
 
 
-def status_table(status: dict[str, bool], results: dict) -> str:
-    def state(flag: bool, yes: str = "on disk", no: str = "not yet") -> str:
-        return f"<b>{yes}</b>" if flag else f'<span class="m">{no}</span>'
+def state_html(state: str) -> str:
+    """A git state as words. Only committed work is bold; everything else is neutral grey, never amber or red."""
+    if built(state):
+        return f"<b>{E(state)}</b>"
+    return f'<span class="m">{E(state)}</span>'
 
+
+def status_table(status: dict, control: dict, cut: dict, results: dict) -> str:
     ran = bool(results["times"]) or bool(results["sources"])
     rows = (
-        ("The controller's <code>submit</code> with a start time, <code>cancel_pending</code>, <code>predicted_state</code>", "robot_controllers", state(status["jtc_submit"])),
-        ("<code>Call</code> (submit, poll, cancel) with an inline and a worker binding", "robot_bt <code>call.py</code>", state(status["call"])),
-        ("The tree controller switch, <code>engine=\"python\" | \"cpp\"</code>", "robot_bt <code>cpp_controller.py</code>", state(status["engine_switch"])),
-        ("The C++ engine ticking Python leaves in process", "robot_bt branch <code>cpp/host-leaves</code>", state(status["host_leaves"], "merged to main", "on its branch, not on main")),
-        ("Port values, the rules as pure functions, the wiring-table type", "robot_skills <code>pick_loop/bt_*.py</code>", state(status["parts"])),
-        ("The leaves", "robot_skills <code>skills/leaves/</code>",
-         state(status["leaves"], "committed" if status["leaves_committed"] else "on disk, not committed yet")),
-        ("The trees", "robot_skills <code>skills/trees/</code>, <code>tasks/trees/</code>",
-         state(status["trees"], "committed" if status["trees_committed"] else "on disk, not committed yet",
-               "not yet: the drawings below come from the design drafts")),
-        ("The control loop's period, one function for every cell (<code>run_period</code>)", "robot_skills <code>pick_loop/bt_loop.py</code>", state(status["control_period"])),
-        ("The planning loop's period, beside it", "robot_skills <code>pick_loop/bt_loop.py</code>", state(status["planning_period"])),
-        ("The thread → Hz mapping in the wiring table's type (<code>{\"control\": 100, \"planning\": 20}</code>)", "robot_skills <code>pick_loop/bt_parts.py</code>", state(status["thread_rates"])),
-        ("The cell files that fill the wiring table", "pick_loop_agent", state(status["cell_wiring"])),
-        ("A cell that runs the two loops", "pick_loop_agent", state(status["loop"])),
-        ("Timing files from a run of the new stack", E(results["folder"]) or "a run folder", state(ran, "found", "none yet")),
+        ("The controller's <code>submit</code> with a start time, <code>cancel_pending</code>, <code>predicted_state</code>",
+         "robot_controllers <code>joint_trajectory.py</code>", status["jtc_submit"]),
+        ("The controller's <code>prediction()</code>, read once per control period", "robot_controllers <code>joint_trajectory.py</code>", status["jtc_prediction"]),
+        ("<code>Call</code> (submit, poll, cancel) with an inline and a worker binding", "robot_bt <code>call.py</code>", status["call"]),
+        ("The tree controller switch, <code>engine=\"python\" | \"cpp\"</code>", "robot_bt <code>cpp_controller.py</code>", status["engine_switch"]),
+        ("The C++ engine ticking Python leaves in process", "robot_bt branch <code>cpp/host-leaves</code>", status["host_leaves"]),
+        ("An address on a <code>&lt;SubTree&gt;</code> call site, read back by <code>subtree_placement</code>", "robot_bt <code>lk/__init__.py</code>", status["subtree_placement"]),
+        ("The wiring-table type, <code>CellWiring</code>", "robot_skills <code>pick_loop/bt_parts.py</code>", status["parts"]),
+        ("Its <code>threads</code> (thread → Hz) and <code>address</code> fields", "robot_skills <code>pick_loop/bt_parts.py</code>",
+         status["thread_rates"] if status["thread_rates"] == status["address"] else f"{status['thread_rates']} / {status['address']}"),
+        ("The hand-off: two records, <code>Handoff</code>", "robot_skills <code>pick_loop/bt_handoff.py</code>", status["handoff"]),
+        ("The leaves", "robot_skills <code>skills/leaves/</code>", status["leaves"]),
+        ("The tree files", "robot_skills <code>skills/trees/</code>, <code>tasks/trees/</code>", status["trees"]),
+        ("The control loop's own root, ControlTree", f"robot_skills <code>{E(control['path'] or 'ControlTree.xml')}</code>", control["state"]),
+        ("The cut table: which subtrees thread control ticks, the down and up fields", f"robot_skills <code>{E(cut.get('source', ''))}</code>", cut.get("state", NOT_BUILT)),
+        ("The hand-down bodies the planning tree ticks in their place", "robot_skills <code>tasks/two_loops/handdown/</code>", status["handdown"]),
+        ("The control period, <code>run_period</code> with the hand-off", f"robot_skills <code>{E(status['bt_loop_path'])}</code>", status["control_period"]),
+        ("The planning period, <code>run_planning_period</code>", f"robot_skills <code>{E(status['bt_loop_path'])}</code>", status["planning_period"]),
+        ("Recover", "robot_skills <code>skills/trees/Recover.xml</code>", status["recover"]),
+        ("The loop body in the three roots: a failure never ends the run", "robot_skills <code>tasks/trees/PickLoop*.xml</code>", status["loop_body"]),
+        ("The cell files that fill the wiring table for the two loops", "pick_loop_agent <code>bt_wiring.py</code>", status["cell_wiring"]),
+        ("A tree run in any cell (timing files of the new stack)", E(results["folder"]) or "a run folder", "found" if ran else "none yet"),
     )
-    return ("<table><tr><th>part</th><th>where</th><th>state when this page was built</th></tr>"
-            + "".join(f"<tr><td>{what}</td><td class=m>{where}</td><td>{now}</td></tr>" for what, where, now in rows) + "</table>")
+    return ('<p class="m">Read from git when this page was built: <b>committed</b> means the definition is in HEAD; '
+            '"written, not committed" means it is only in a working copy, unverified.</p>'
+            "<table><tr><th>part</th><th>where</th><th>state</th></tr>"
+            + "".join(f"<tr><td>{what}</td><td class=m>{where}</td><td>{state_html(now) if now not in ('found', 'none yet') else (('<b>found</b>') if now == 'found' else '<span class=m>none yet</span>')}</td></tr>"
+                      for what, where, now in rows) + "</table>")
+
+
+def stages_section(stages: list[dict]) -> str:
+    if not stages:
+        return f'<p class="notyet">No stage files found in <code>{E(str(CONTRACT_DIR))}</code>.</p>'
+    out = []
+    for stage in stages:
+        missing = stage["total"] - stage["done"] - stage["written"]
+        if stage["done"] == stage["total"] and stage["total"]:
+            summary = f"<b>all {stage['total']} files committed</b>"
+        else:
+            # WHY "not built yet" leads: a file this stage only edits was already in git before it, so "k of N in git"
+            # alone would read as progress that has not happened
+            parts = [f"not built yet: {missing} of its files not in git"] if missing else []
+            if stage["written"]:
+                parts.append(f"{stage['written']} written, not committed")
+            parts.append(f"{stage['done']} of {stage['total']} in git, counting files it edits")
+            summary = '<span class="m">' + "; ".join(parts) + "</span>"
+        rows = "".join(f"<tr><td class=m>{E(row['repo'])}</td><td><code>{E(row['path'])}</code></td><td>{state_html(row['state'])}</td>"
+                       f"<td class=m>{E(row['last'])}</td></tr>" for row in stage["rows"])
+        commits = "".join(f"<li><code>{E(line.split(' ', 2)[0])} {E(line.split(' ', 2)[1])}</code> {E(line.split(' ', 2)[2] if line.count(' ') >= 2 else '')}</li>"
+                          for line in stage["commits"][:14])
+        more = f"<li class=m>and {len(stage['commits']) - 14} more</li>" if len(stage["commits"]) > 14 else ""
+        out.append(f'<details><summary><b>Stage {stage["number"]}</b> · {E(stage["title"].split(":", 1)[-1].strip().replace("`", ""))} · {summary}</summary>'
+                   f'<p class="m">The files its write set names (<code>{E(stage["file"])}</code>), each with its state in git and the newest commit that touched it.</p>'
+                   f'<table><tr><th>repo</th><th>file</th><th>state</th><th>newest commit on it</th></tr>{rows}</table>'
+                   + (f'<p class="m">Commits since {REPORT_DATE} that touch these files:</p><ul>{commits}{more}</ul>' if commits
+                      else f'<p class="m">No commit since {REPORT_DATE} touches these files.</p>') + "</details>")
+    return "".join(out)
+
+
+def fmt(value: object, digits: int = 2) -> str:
+    return f"{value:.{digits}f}" if isinstance(value, (int, float)) else "–"
+
+
+def results_rows(rig: dict, sppm: dict) -> list[dict]:
+    """One row per path for the attempts-per-minute chart, every value read from its file."""
+    words = {"look_items": "today's look", "look_heightmap": "heightmap look"}
+    rows = []
+    for name, source in rig.get("sources", {}).items():
+        rows.append({"group": "Rig path, gate 1 (kinematic)", "label": f"rig · {words.get(name, name)}",
+                     "motion_only": source["motion_only"], "with_compute": source["with_compute"],
+                     "note": (f"look source {name}: {source['attempts']} attempts from {source['looks']} recorded real looks; compute on the "
+                              f"{source['clock']} clock; shape {source['shape']}. Nothing flew: no tree, no controller, no arm.")})
+    for name, cell in sppm.get("cells", {}).items():
+        rows.append({"group": "SPPM rungs (old executor)", "label": f"SPPM · {name}",
+                     "motion_only": cell["motion_only"], "with_compute": cell["with_compute"],
+                     "note": (f"{cell['episodes']} episodes on the {cell['executor']} executor; planning time measured here on "
+                              f"{cell['compute_n']} cases" + (f"; on the gate VM {fmt(cell['with_compute_vm'])}" if cell["with_compute_vm"] else ""))})
+    return rows
+
+
+CHART_CSS = """
+.viz{--surface-1:#fcfcfb;--series-1:#2a78d6;--series-2:#eb6834;--seg-look:#2a78d6;--seg-rank:#eb6834;--seg-plan:#1baf7a;
+--seg-motion:#6250d6;--seg-idle:#b9bcc2;--grid:#e4e6ea;--goal:#1c2330;background:var(--surface-1);border:1px solid var(--line);
+border-radius:8px;padding:12px 14px;margin:.8em 0;max-width:980px}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz{--surface-1:#1a1a19;--series-1:#3987e5;
+--series-2:#d95926;--seg-look:#3987e5;--seg-rank:#d95926;--seg-plan:#199e70;--seg-motion:#9085e9;--seg-idle:#5b5e64;--grid:#33373e;--goal:#e7e9ed}}
+:root[data-theme="dark"] .viz{--surface-1:#1a1a19;--series-1:#3987e5;--series-2:#d95926;--seg-look:#3987e5;--seg-rank:#d95926;
+--seg-plan:#199e70;--seg-motion:#9085e9;--seg-idle:#5b5e64;--grid:#33373e;--goal:#e7e9ed}
+.viz-head{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:6px}
+.viz-title{font-weight:600}
+.legend-row{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.legend-row i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.scale-switch button{padding:3px 10px;font-size:13px}
+.scale-switch button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.viz svg{display:block;width:100%;height:auto;overflow:visible}
+.viz svg text{fill:var(--ink);font:12px system-ui,-apple-system,'Segoe UI',sans-serif}
+.viz svg .muted{fill:var(--muted)}
+.viz-tip{position:fixed;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;
+padding:6px 9px;font-size:12.5px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:none;max-width:320px;z-index:5}
+.notyet{border:1px dashed var(--muted);border-left:4px solid var(--muted);background:var(--card);padding:10px 16px;border-radius:4px;max-width:none}
+.headline{font-size:1.05em;max-width:none}
+"""
+
+CHART_JS = r"""
+(function(){
+  var tip=document.getElementById('viz-tip');
+  function show(e,html){tip.innerHTML=html;tip.style.display='block';
+    var x=Math.min(e.clientX+14,window.innerWidth-tip.offsetWidth-8);tip.style.left=x+'px';tip.style.top=(e.clientY+14)+'px';}
+  function hide(){tip.style.display='none';}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  var NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs,text){var n=document.createElementNS(NS,tag);for(var k in attrs){n.setAttribute(k,attrs[k]);}
+    if(text!==undefined){n.textContent=text;}return n;}
+  // --- attempts per minute: two bars per path, a goal line, linear or log ---
+  var rate=JSON.parse(document.getElementById('rate-data').textContent);
+  var svg=document.getElementById('rate-chart');
+  function drawRate(scale){
+    while(svg.firstChild){svg.removeChild(svg.firstChild);}
+    var W=svg.clientWidth||900, narrow=W<560, left=narrow?8:190, right=20, top=26, rowH=narrow?66:46, bar=13, gap=2;
+    var H=top+rate.rows.length*rowH+50; svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.setAttribute('height',H);
+    var max=Math.max(rate.goal*1.1, Math.max.apply(null, rate.rows.map(function(r){return r.motion_only||0;}))*1.05);
+    var lo=1, x=function(v){ if(scale==='log'){v=Math.max(v,lo);return left+(Math.log(v)-Math.log(lo))/(Math.log(max)-Math.log(lo))*(W-left-right);}
+      return left+v/max*(W-left-right);};
+    var ticks=scale==='log'?[1,2,5,10]:[0,2,4,6,8,10];
+    ticks.forEach(function(t){var X=x(t);svg.appendChild(el('line',{x1:X,x2:X,y1:top-6,y2:H-44,stroke:'var(--grid)','stroke-width':1}));
+      svg.appendChild(el('text',{x:X,y:H-28,'text-anchor':'middle','class':'muted'},t));});
+    var base=x(scale==='log'?lo:0);
+    rate.rows.forEach(function(r,i){
+      var y0=top+i*rowH+(narrow?18:4);
+      svg.appendChild(el('text',{x:narrow?left:left-10,y:narrow?y0-5:y0+bar+2,'text-anchor':narrow?'start':'end'},r.label));
+      [['motion_only','var(--series-1)','motion alone'],['with_compute','var(--series-2)','with measured compute']].forEach(function(s,j){
+        var v=r[s[0]]; if(v===null||v===undefined){return;}
+        var y=y0+j*(bar+gap), w=Math.max(x(v)-base,1);
+        var g=el('g',{});
+        g.appendChild(el('rect',{x:base,y:y-3,width:W-right-base,height:bar+6,fill:'transparent'}));
+        g.appendChild(el('path',{d:'M'+base+','+y+' h'+(w-4)+' a4,4 0 0 1 4,4 v'+(bar-8)+' a4,4 0 0 1 -4,4 h-'+(w-4)+' z',fill:s[1]}));
+        g.appendChild(el('text',{x:base+w+5,y:y+bar-2,'class':'muted'},v.toFixed(2)));
+        g.addEventListener('mousemove',function(e){show(e,'<b>'+esc(r.label)+'</b><br>'+esc(s[2])+': <b>'+v.toFixed(2)+'</b> per minute<br><span style="opacity:.75">'+esc(r.note)+'</span>');});
+        g.addEventListener('mouseleave',hide); svg.appendChild(g);
+      });
+    });
+    var G=x(rate.goal);
+    svg.appendChild(el('line',{x1:G,x2:G,y1:top-14,y2:H-44,stroke:'var(--goal)','stroke-width':2,'stroke-dasharray':'5 4'}));
+    svg.appendChild(el('text',{x:G-4,y:top-14,'text-anchor':'end'},'goal: '+rate.goal+' per minute'));
+    svg.appendChild(el('text',{x:W-right,y:H-6,'text-anchor':'end','class':'muted'},'attempts (rig) or picks (SPPM) per minute · '+scale+' scale'));
+  }
+  var current='linear';
+  document.querySelectorAll('.scale-switch button').forEach(function(b){b.addEventListener('click',function(){
+    current=b.dataset.scale;document.querySelectorAll('.scale-switch button').forEach(function(o){o.setAttribute('aria-pressed',o===b?'true':'false');});
+    drawRate(current);});});
+  // --- seconds in an attempt: per look source, the compute stack and the arm's cycle stack ---
+  var split=JSON.parse(document.getElementById('split-data').textContent);
+  var svg2=document.getElementById('split-chart');
+  function drawSplit(){
+    while(svg2.firstChild){svg2.removeChild(svg2.firstChild);}
+    var W=svg2.clientWidth||900, narrow=W<560, left=narrow?8:190, right=40, top=10, rowH=narrow?44:30, bar=16;
+    var rows=[];split.sources.forEach(function(s){rows.push({label:s.label+' · compute',parts:['look','rank','plan'],s:s});rows.push({label:s.label+' · the arm',parts:['motion','idle'],s:s});});
+    var H=top+rows.length*rowH+split.sources.length*8+30; svg2.setAttribute('viewBox','0 0 '+W+' '+H); svg2.setAttribute('height',H);
+    var max=0; rows.forEach(function(r){var t=0;r.parts.forEach(function(p){t+=r.s.split[p]||0;});max=Math.max(max,t);}); max*=1.08;
+    var x=function(v){return left+v/max*(W-left-right);};
+    [0,5,10,15,20,25,30].filter(function(t){return t<=max;}).forEach(function(t){var X=x(t);
+      svg2.appendChild(el('line',{x1:X,x2:X,y1:top,y2:H-24,stroke:'var(--grid)','stroke-width':1}));
+      svg2.appendChild(el('text',{x:X,y:H-8,'text-anchor':'middle','class':'muted'},t+' s'));});
+    var y=top;
+    rows.forEach(function(r,i){ if(i>0&&i%2===0){y+=8;}
+      var y0=y+(narrow?16:4);
+      svg2.appendChild(el('text',{x:narrow?left:left-10,y:narrow?y0-4:y0+bar-3,'text-anchor':narrow?'start':'end'},r.label));
+      var at=0;
+      r.parts.forEach(function(p,k){var v=r.s.split[p]||0; if(!v){return;}
+        var X=x(at), w=x(at+v)-X-(k<r.parts.length-1?2:0);
+        var g=el('g',{});
+        g.appendChild(el('rect',{x:X,y:y0,width:Math.max(w,1),height:bar,rx:k===r.parts.length-1?4:0,fill:'var(--seg-'+p+')'}));
+        if(w>34){g.appendChild(el('text',{x:X+w/2,y:y0+bar-4,'text-anchor':'middle',style:'fill:#fff;font-size:11px'},p));}
+        g.addEventListener('mousemove',function(e){show(e,'<b>'+esc(r.label)+'</b><br>'+esc(p)+': <b>'+v.toFixed(2)+' s</b> (median)');});
+        g.addEventListener('mouseleave',hide); svg2.appendChild(g); at+=v;});
+      svg2.appendChild(el('text',{x:x(at)+5,y:y0+bar-3,'class':'muted'},at.toFixed(1)+' s'));
+      y+=rowH;});
+  }
+  function drawAll(){drawRate(current);drawSplit();}
+  drawAll(); window.addEventListener('resize',drawAll);
+})();
+"""
+
+
+def results_section(rig: dict, sppm: dict, goal: tuple[float, str]) -> str:
+    """The attempts-per-minute chart against the goal, the time split, and the tables behind both, from their files."""
+    rows = results_rows(rig, sppm)
+    if not rows:
+        return '<p class="notyet">No result files found.</p>'
+    rate = {"goal": goal[0], "rows": rows}
+    words = {"look_items": "today's look", "look_heightmap": "heightmap look"}
+    split = {"sources": [{"label": f"rig · {words.get(name, name)}", "split": source["split"]}
+                         for name, source in rig.get("sources", {}).items()]}
+    table = "".join(f"<tr><td>{E(row['label'])}</td><td class=n>{fmt(row['motion_only'])}</td><td class=n><b>{fmt(row['with_compute'])}</b></td>"
+                    f"<td class=m>{E(row['note'])}</td></tr>" for row in rows)
+    side_rows = "".join(f"<tr><td>rig · {E(words.get(name, name))}</td><td class=n>{fmt(source['side'])}</td></tr>"
+                        for name, source in rig.get("sources", {}).items() if source.get("side") is not None)
+    split_rows = "".join(f"<tr><td>rig · {E(words.get(name, name))}</td>"
+                         + "".join(f"<td class=n>{fmt(source['split'].get(part))}</td>" for part in ("look", "rank", "plan", "motion", "idle"))
+                         + "</tr>" for name, source in rig.get("sources", {}).items())
+    note = next(iter(rig.get("sources", {}).values()), {}).get("split_note", "")
+    legend_split = "".join(f'<span><i style="background:var(--seg-{part})"></i>{label}</span>' for part, label in (
+        ("look", "look"), ("rank", "rank"), ("plan", "plan"), ("motion", "motion (the plan's own time)"), ("idle", "idle (the arm waits)")))
+    return f"""
+<p class="headline"><b>Nothing has flown.</b> Every number here is the planning chain timed function by function, or an old
+executor's planned motion: no tree, no controller, no arm. The goal line is {goal[0]:g} per minute
+<span class="m">({E(goal[1])})</span>.</p>
+<div class="viz" role="figure" aria-label="Attempts per minute against the goal">
+<div class="viz-head"><span class="viz-title">Attempts per minute: planned motion alone, and with measured compute</span>
+<span class="legend-row"><span><i style="background:var(--series-1)"></i>motion alone</span><span><i style="background:var(--series-2)"></i>with measured compute</span>
+<span><svg width="12" height="12" style="vertical-align:-1px;margin-right:5px"><line x1="6" x2="6" y1="0" y2="12" stroke="var(--goal)" stroke-width="2" stroke-dasharray="3 2"/></svg>goal</span></span>
+<span class="scale-switch" role="group" aria-label="scale"><button type="button" data-scale="linear" aria-pressed="true">linear</button>
+<button type="button" data-scale="log" aria-pressed="false">log</button></span></div>
+<svg id="rate-chart" role="img" aria-label="bar chart"></svg>
+</div>
+<details><summary class="m">The numbers behind the chart</summary>
+<table><tr><th>path</th><th>motion alone</th><th>with measured compute</th><th>what it is</th></tr>{table}</table>
+<p class="m">Rig: <code>{E(rig.get('file', ''))}</code>, field <code>attempts_per_sim_minute_compute_paid</code> and
+<code>shapes.&lt;clock&gt;.motion_only</code>, per <code>by_look_source</code>. SPPM: <code>{E(sppm.get('file', ''))}</code>
+({E(sppm.get('made', ''))}), fields <code>picks_per_minute_tape_only_compute_free</code> and <code>picks_per_minute_compute_paid_here</code>;
+the planning time was measured on this host under load, on a few cases per cell (the note in the file).</p></details>
+<h4>Provisional, slow tails charged</h4>
+<p class="m">The same rig run, charging every look's full time instead of the median (<code>{E(rig.get('side_file', '') or 'no side file')}</code>).
+Kept apart from the headline until it is checked.</p>
+<table><tr><th>path</th><th>with every look's time charged</th></tr>{side_rows}</table>
+<div class="viz" role="figure" aria-label="Seconds in one attempt">
+<div class="viz-head"><span class="viz-title">Seconds in one attempt, per look source (medians)</span>
+<span class="legend-row">{legend_split}</span></div>
+<svg id="split-chart" role="img" aria-label="stacked bar chart"></svg>
+<p class="m">{E(note)}</p>
+</div>
+<details><summary class="m">The seconds behind the chart</summary>
+<table><tr><th>path</th><th>look</th><th>rank</th><th>plan</th><th>motion</th><th>idle</th></tr>{split_rows}</table></details>
+<div id="viz-tip" class="viz-tip"></div>
+<script type="application/json" id="rate-data">{json.dumps(rate)}</script>
+<script type="application/json" id="split-data">{json.dumps(split)}</script>
+<script>{CHART_JS}</script>
+"""
+
+
+def verdict_line(status: dict, stages: list[dict], rig: dict, goal: tuple[float, str]) -> str:
+    """The one calm answer at the top, generated from git and the result files."""
+    by_number = {stage["number"]: stage for stage in stages}
+
+    def stage_words(number: int) -> str:
+        stage = by_number.get(number)
+        if not stage:
+            return "not found"
+        if stage["done"] == stage["total"]:
+            return "committed"
+        if stage["done"] == 0 and not stage["written"]:
+            return "not built yet"
+        return f"{stage['done']} of {stage['total']} files committed"
+
+    rates = rig.get("sources", {})
+    numbers = ""
+    if rates:
+        words = {"look_items": "today's look", "look_heightmap": "the heightmap look"}
+        numbers = (" The planning chain alone, timed on recorded real looks: "
+                   + ", ".join(f"<b>{fmt(source['with_compute'])}</b> attempts per minute with {words.get(name, name)}"
+                               for name, source in rates.items())
+                   + f", against a goal of {goal[0]:g}; nothing flew.")
+    pieces = {"<code>run_period</code>": status["control_period"], "<code>run_planning_period</code>": status["planning_period"],
+              "Recover": status["recover"]}
+    stage_two = ("committed" if all(built(state) for state in pieces.values()) else
+                 "not built yet (" + "; ".join(f"{name} {E(state)}" for name, state in pieces.items()) + ")")
+    return (f"<b>No tree has picked yet in any cell.</b> Stage 1, the split, is {stage_words(1)}; stage 2, both loops and Recover, "
+            f"is {stage_two}.{numbers}")
 
 
 def build_page(*, diagram: Diagram, facts: dict[str, Fact], status: dict[str, bool], names: dict, trees: dict[str, TreeFile],
                drawings: dict[str, str], tree_source: str, uses: dict[str, tuple[str, ...]], uses_source: str, wires: dict,
-               results: dict, verdict: str, paths: dict[str, Path]) -> str:
+               results: dict, verdict: str, paths: dict[str, Path], stages: list[dict], rig: dict, sppm: dict,
+               goal: tuple[float, str], cut: dict, control: dict) -> str:
     shas = " · ".join(f"{repo.name} <code>{short_sha(repo)}</code>" for repo in (ROBOT_SKILLS, ROBOT_BT, ROBOT_CONTROLLERS, PICK_LOOP_AGENT))
-    verdict_html = (f'<p class="verdict">{verdict}</p>' if verdict else
-                    '<p class="placeholder"><b>VERDICT: NOT WRITTEN YET.</b> This line is filled in once the sim, rig and SPPM runs '
-                    'have reported. Until then this page shows the design as drawn from the tree files, and says for every part whether it is on disk.</p>')
+    verdict_html = f'<p class="verdict">{verdict or verdict_line(status, stages, rig, goal)}</p>'
     timeouts = sum(node.tag == "Timeout" for tree in trees.values() for node in nodes_of(tree.body))
     drafts_note = ("" if "(not robot_skills)" not in tree_source else
                    f'<p class="placeholder"><b>The trees below are the design drafts.</b> They were drawn from <code>{E(tree_source)}</code>, '
@@ -1694,63 +2142,60 @@ def build_page(*, diagram: Diagram, facts: dict[str, Fact], status: dict[str, bo
                                 note="the frame marks the reactive profile: only checks and same-tick commands inside")
                     if "ExecuteGraspMotion" in drawings else "")
     site = next((found for found in (call_site(trees, root, "ExecuteGraspMotion") for root in ROOTS if root in trees) if found), "")
-    execute_caller = (f"In the tree files today its caller is <code>{E(site)}</code>, inside the root; the split puts a stand-in "
-                      f"there and runs the subtree itself in the control loop." if site else "")
+    execute_caller = (f"In the tree files its call site is <code>{E(site)}</code>, inside the root, and it carries "
+                      f"<code>_thread=\"control\"</code>: on thread planning that call site ticks the hand-down leaf "
+                      f"<code>HandDownExecuteGraspMotion</code> (<code>tasks/two_loops/handdown/ExecuteGraspMotion.xml</code>), and thread "
+                      f"control ticks the subtree itself from a ControlTree row." if site else "")
     planning_rate, rig_rate = printed(facts, "planning_rate"), printed(facts, "rig_rate")
     function_count = len(names["functions"])
-    stray = commands_outside_execute(trees)
-    split_note = ('<p class="placeholder"><b>THE SPLIT IS BEING BUILT.</b> The leaves and the tree files are on disk; the two loop '
-                  'functions, the thread → Hz mapping and the small tree\'s own file are not yet. robot_bt reads an address on a '
-                  'leaf\'s call site today; reading one on a SubTree call site is asked of its owner, so until then the cell\'s '
-                  'table says which thread ticks ExecuteGraspMotion. In the tree files today '
-                  + (f'{sum(stray.values())} submit or cancel nodes still sit outside ExecuteGraspMotion ('
-                     + ", ".join(f"<code>{E(name)}</code> {count}" for name, count in sorted(stray.items()))
-                     + '), and the start ladder asks the controller for its predicted state; ' if stray else '')
-                  + 'how those reach the control loop is not in the ruling yet, so the diagram draws no line for them.</p>')
+    sub_names = ", ".join(f"<code>{E(name)}</code>" for name in cut.get("subtrees", {}))
+    split_note = (f'<p class="notyet"><b>Where the split stands.</b> {len(cut.get("subtrees", {}))} subtrees run on thread control: {sub_names}. '
+                  f'ControlTree is {E(control["state"])}; the hand-down bodies: {E(status["handdown"])}. The two period functions: '
+                  f'<code>run_period</code> {E(status["control_period"])}, <code>run_planning_period</code> {E(status["planning_period"])}. '
+                  f'Recover: {E(status["recover"])}. No cell runs the two loops yet ({E(status["cell_wiring"])}), so no tree has picked in any cell.</p>')
+    canvas_words = ("The same rows as a canvas you can rearrange in Obsidian: <code>" + E(str(paths["canvas"])) + "</code>."
+                    if str(paths["canvas"]) != "none" else "The Obsidian canvas was not rewritten by this build.")
     fact_rows = "".join(f"<tr><td><code>{E(key)}</code></td><td class=n><b>{E(fact.value)}</b></td><td>{E(fact.kind)}</td><td class=m>{E(fact.source)}</td></tr>"
                         for key, fact in facts.items())
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pick loop on behaviour trees</title>
-<style>{PAGE_CSS}{diagram_css()}</style></head>
+<style>{PAGE_CSS}{CHART_CSS}{diagram_css()}</style></head>
 <body data-report="pick-loop-bt-{REPORT_DATE}.html">
 <h1>Pick loop on behaviour trees</h1>
 <p class="m">{REPORT_DATE} · built {date.today().isoformat()} by <code>robot_skills/docs/pick_loop_bt_report.py</code> · {shas}</p>
 {verdict_html}
 
 <h2>The system: two loops, one tree description</h2>
-<p><b>Redrawn after your correction of 2026-12-02: planning moved out of the control loop.</b> The first drawing ticked the whole
-pick tree inside the control period. Now the pick tree is ticked by a planning loop at its own slower rate, and only a small tree
-(a controller-healthy guard and ExecuteGraspMotion) is ticked in the control loop.</p>
+<p><b>Redrawn from the files of stage 1: {len(cut.get("subtrees", {}))} subtrees run on thread control, ticked by the control loop's own
+root (ControlTree.xml); the planning tree hands each one down.</b> It answers your correction of 2026-12-02 ("it looks like you're doing
+the get grasp and the plan grasp motion within the control loop, which is bad"): GetGrasp and PlanGraspMotion are ticked by thread
+planning only, and no line runs from the planning loop to the controller.</p>
 <div class="fig">{diagram_to_svg(diagram, standalone=False)}</div>
-<p class="m">The same picture as a file: <code>{E(str(paths["system_svg"]))}</code>. The same rows as a canvas you can rearrange in Obsidian:
-<code>{E(str(paths["canvas"]))}</code>.</p>
+<p class="m">The same picture as a file: <code>{E(str(paths["system_svg"]))}</code>. {canvas_words}</p>
 
 <h3>How to read it</h3>
 <ul>
-<li><b>Top to bottom is slow to fast.</b> The description read once per run, the planning loop ({planning_rate} to start), the control
-loop ({rig_rate} on the rig), then the motor boards.</li>
-<li><b>A loop is a thread, and the rate belongs to the thread.</b> The planning loop is thread "planning": it ticks the pick tree
-(the root, its guards, GetGrasp, PlanGraspMotion, the keep-fresh loops). The control loop is thread "control": it ticks only the
-small tree. The rates are written once, in the wiring table's mapping thread → Hz.</li>
-<li><b>Where they run is an address: computer / process / thread.</b> On the rig they are two threads of process "main", so the
-hand-off goes across threads. A sim cell ticks the planning tree every Nth control period on one thread (same thread), so a run
-repeats exactly. Same table, one line different.</li>
-<li><b>The hand-off is the only thing between them.</b> Down: a bundle (the trajectory with its future start time, the reactions
-planned ahead, the decision times), a cancel by name, and stopping. Up: outcome, attempt, executing, controller status, grasp status
-and state, each stamped. One place each way, and the latest value wins.</li>
-<li><b>The slower loop loses no precision.</b> A trajectory carries its own start time and its reactions are planned ahead, so the
-control loop still reacts within one control period. A bundle only has to come down one planning period plus one control period early.</li>
-<li><b>Only the small tree writes to the controller.</b> No line runs from the planning loop to the controller. Everything that can
-take longer than a tick (the {function_count} function parts, the camera) hangs off the planning loop, behind a request that is
-answered on a later tick.</li>
-<li><b>It is still one description.</b> The tree files expand to one tree. A call site may carry the address
-(<code>&lt;SubTree ID="ExecuteGraspMotion" _thread="control" .../&gt;</code>) and the cell's table overrides it. A {PART_MARK} is a
-named part: the wiring table says what is behind the name. A dashed outline is a part that is designed and not on disk yet.</li>
+<li><b>Top to bottom is slow to fast.</b> The description read once per run, the planning loop ({planning_rate} to start), the two
+hand-off records, the control loop ({rig_rate} on the rig, {printed(facts, "contract_control_sim")} in the sim tracer cell), then the plant.
+These rates are the contract's; no run has recorded its own yet.</li>
+<li><b>Two kinds of line, nothing else.</b> A grey line means "ticks": the loop at its tail ticks the box at its head. A blue line means
+"is handed to": a value goes to the box at its head, and its label names the value.</li>
+<li><b>A loop is a thread, and the rate belongs to the thread.</b> Thread "planning" ticks the pick tree (the root, its guards,
+GetGrasp, PlanGraspMotion, the keep-fresh loops). Thread "control" ticks only ControlTree: CloseOnFault, HoldHere, then one row per
+subtree addressed to it ({sub_names}).</li>
+<li><b>The planning tree never reaches the controller.</b> Where it calls one of those subtrees, the call site's body is a hand-down
+leaf: it stages a request in the <b>down</b> record and reads the answer from the <b>up</b> record. Each record has one writer
+(down: planning; up: control), is replaced whole, and the latest value wins. Their field names are drawn as the generated table lists them.</li>
+<li><b>The slower loop loses no precision.</b> A trajectory carries its own start time and its reactions are planned ahead, and the
+control loop owns an open attempt to its end, so the bottom, top and release decisions are still made at the control rate.</li>
+<li><b>Where they run is an address: computer / process / thread.</b> On the rig they are two threads of process "main". A sim cell
+ticks the planning tree every Nth control period on one thread, so a run repeats exactly.</li>
+<li><b>Dashed grey means not built yet</b>, never a fault. A {PART_MARK} is a named part: the wiring table says what is behind the name.</li>
 </ul>
 {split_note}
-<h3>What is on disk today</h3>
-{status_table(status, results)}
+<h3>Where each part stands, from git</h3>
+{status_table(status, control, cut, results)}
 {note_box("The system diagram")}
 
 <h2>The three trees: same leaves, three roots</h2>
@@ -1773,7 +2218,7 @@ purple = a subtree. The drawings are several screens wide because a subtree box 
 {note_box("The three trees")}
 
 <h2>ExecuteGraspMotion up close: a table of reactions written as a tree</h2>
-<p>This is the tree the control loop ticks, behind a controller-healthy guard. It remembers nothing: one call is one fresh reading,
+<p>This is the subtree the control loop ticks from ControlTree's Commands row, behind the trip guard. It remembers nothing: one call is one fresh reading,
 top to bottom, and it always answers in the same tick. {execute_caller}</p>
 <ol>
 <li><b>Controller healthy?</b> An aborted controller ends it at once.</li>
@@ -1801,16 +2246,27 @@ next decision, and a second object in the jaw is not detected at all.</p>
 {timing_section(facts, names, results)}
 {note_box("Timing")}
 
+<h2>Build stages, from git</h2>
+<p>The contract's four stages (<code>{E(str(CONTRACT_DIR))}/STAGE_*.md</code>), strictly in order. Each stage's files are read from
+its own write set; their states come from git, not from what is on disk.</p>
+{stages_section(stages)}
+{note_box("Build stages")}
+
 <h2>Results</h2>
 <h3>Sim</h3>
-<p class="placeholder"><b>NO RESULTS YET.</b> Filled from the sim lane's run folders: the three roots on the same ruler, with a video of each.</p>
-<h3>Rig</h3>
-<p class="placeholder"><b>NO RESULTS YET.</b> Filled from the rig lane's run folders: the twin first, then the real arm.</p>
-<h3>SPPM rungs</h3>
-<p class="placeholder"><b>NO RESULTS YET.</b> Filled with the rung matrix in three tiers (green, yellow, red) and the gate it is judged by.</p>
+<p class="notyet"><b>No tree has run in any sim cell yet.</b> The first is stage 3: PickLoopSequential in the UR5e kinematic cell,
+both loops, at N = 1 first.</p>
+<h3>Rig path and SPPM rungs: how fast the pick could go, before any tree flies</h3>
+{results_section(rig, sppm, goal)}
+{note_box("Results")}
 
 <h2>Decision surface</h2>
-<p class="placeholder"><b>NOT WRITTEN YET.</b> Done and proved · decided for you (each with its undo) · left · needs you · deliberately not done.</p>
+<ul>
+<li><b>Done and proved:</b> what git holds as committed, listed per stage above; the timings above, each read from its file.</li>
+<li><b>Left:</b> {"; ".join(f"stage {stage['number']} ({stage['total'] - stage['done']} of {stage['total']} files not committed)" for stage in stages if stage['done'] < stage['total']) or "nothing"}.</li>
+<li><b>Not measured yet:</b> any tree tick in a cell, either loop's period time, a pick by any tree.</li>
+<li><b>Needs you:</b> nothing on this page.</li>
+</ul>
 
 <h2>Where each number on the diagram comes from</h2>
 <details><summary class="m">{len(facts)} values, each with its source and whether it was measured, read from code, or set by a design ruling</summary>
@@ -1853,6 +2309,8 @@ def main() -> int:
     from_robot_skills = tree_folder.resolve() == DEFAULT_TREES.resolve()
     facts, status, names = read_facts(), read_status(), read_wiring_names()
     results = read_results(args.results)
+    cut, control, contract = read_two_loops(), read_control_tree(), read_contract()
+    stages, rig, sppm, goal = read_stages(status), read_rig_gate1(), read_sppm(), read_goal()
     tree_source = str(tree_folder) if from_robot_skills else f"{tree_folder} (not robot_skills)"
     if from_robot_skills:
         drawn_from = "robot_skills" + ("" if status["trees_committed"] else " (on disk, not committed yet)")
@@ -1871,7 +2329,7 @@ def main() -> int:
         wires = derive_wires(repo, "PickLoopContingent", uses, kinds, scratch)
         wires["tree"] = "PickLoopContingent"
 
-    diagram = system_diagram(facts, status, names, trees, drawn_from, results["times"])
+    diagram = system_diagram(facts, status, names, trees, drawn_from, results["times"], cut, control, contract)
     media = args.media.absolute()
     media.mkdir(parents=True, exist_ok=True)
     paths = {"system_svg": media / "system.svg", "canvas": args.canvas if str(args.canvas) == "none" else args.canvas.absolute()}
@@ -1899,7 +2357,7 @@ def main() -> int:
 
     page = build_page(diagram=diagram, facts=facts, status=status, names=names, trees=trees, drawings=drawings,
                       tree_source=tree_source, uses=uses, uses_source=uses_source, wires=wires, results=results,
-                      verdict=args.verdict, paths=paths)
+                      verdict=args.verdict, paths=paths, stages=stages, rig=rig, sppm=sppm, goal=goal, cut=cut, control=control)
     inlined = sum(len(match) for match in re.findall(r"data:[a-z]+/[^\"')]+", page))
     out = args.page or (DEFAULT_PAGE.parent / "media" / DEFAULT_PAGE.name if inlined >= INLINE_MEDIA_LIMIT else DEFAULT_PAGE)
     out = out.absolute()
