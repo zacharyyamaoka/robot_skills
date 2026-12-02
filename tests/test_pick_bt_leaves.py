@@ -408,6 +408,23 @@ def test_start_from_rest_asks_the_controller_for_its_hold_and_never_after_an_abo
     assert tick("StartFromRest", table, jtc=status("done"), executing=Executing()) == ("FAILURE", {})
 
 
+def test_start_from_rest_starts_from_the_abort_hold_only_when_its_after_abort_port_says_so():
+    """Stage 1's carried hole P16 (STAGE_2_LOOPS.md A10; TWO_LOOPS 4.4 and 8: "`after_abort` port on StartFromRest"):
+    the function `start_from_rest(after_abort=...)` is pinned, this pins the LEAF's port. On an aborted controller
+    the start is the abort hold, from the next tick, only when Recover's call site says `after_abort="true"`."""
+    for not_asked in ({}, {"after_abort": "false"}):
+        controller = Controller()
+        assert tick("StartFromRest", wiring(), jtc=status("aborted", clock_s=0.7, active="pick-1", prediction=controller),
+                    executing=Executing(), **not_asked) == ("FAILURE", {}), not_asked
+    controller = Controller()
+    result, written = tick("StartFromRest", wiring(), jtc=status("aborted", clock_s=0.7, active="pick-1",
+                                                                 prediction=controller),
+                           executing=Executing(), after_abort="true")
+    start = written["start"]
+    assert result == "SUCCESS" and controller.asked == [0.7]
+    assert start.at_s is None and start.owner == "pick-1" and np.all(start.state.velocity == 0.0)
+
+
 def test_a_start_from_rest_on_a_real_controller_s_published_status_names_its_joints():
     """TWO_LOOPS 3.1: the published status carries the controller's joint names (`JtcStatus.joint_names`), in its
     trajectory's order. With them StartFromRest names the start's joints with no active segment on the executing

@@ -588,3 +588,102 @@ def test_the_hand_off_data_file_is_what_the_code_generates():
     drifted = json.loads(two_loops.MANIFEST.read_text())
     drifted["down"]["fields"].pop()
     assert drifted != two_loops.manifest(repo())
+
+
+# ------------------------------------------------------------------------------------------------ ControlTree's rows, ticked
+# Stage 1's carried holes P17, P18, P19b, P20b, P21b (STAGE_2_LOOPS.md A10): stage 1 loaded ControlTree and ticked it
+# with nothing due; these tick its rows alone, with the control blackboard set by hand, a recording controller and the
+# real leaves (TWO_LOOPS 1.2, 4.3, 4.4).
+
+
+def control_tick(tmp_path: Path, periods: int = 1, **board):
+    """Tick ControlTree `periods` times on a hand-set control blackboard. Returns (controller, events, blackboard)."""
+    from types import SimpleNamespace
+
+    import numpy as np
+    from robot_bt.cpp_controller import tree_controller
+    from robot_msgs.sensor import JointState
+    from robot_skills.pick_loop import bt_parts
+    from robot_skills.pick_loop.bt_types import Executing
+    from test_pick_bt_functions import JOINTS, status
+    from test_pick_bt_leaves import Controller, Events
+
+    controller, events = Controller(), Events()
+    names = (*bt_parts.LOOP_PARTS, *bt_parts.DEVICE_PARTS, *bt_parts.FUNCTION_PARTS)
+    table = bt_parts.CellWiring(**{name: None for name in names if name not in ("jtc", "events", "clock")},
+                                jtc=controller, events=events, clock=SimpleNamespace(now_s=lambda: 1.0))
+    given = {"jtc": status("done"), "state": JointState(name=JOINTS, position=np.array([0.1, 0.2]),
+                                                        velocity=np.zeros(2)),
+             "executing": Executing(), "writes_refused": False, "fault_point": "", "outcome": None, "attempt": None,
+             "grasp_status": None, **{down_key(name, "due"): False for name in ADDRESSED}}
+    given.update(board)
+    tree = tree_controller(control_folder(tmp_path), "ControlTree", engine="python", robot=table, blackboard=given)
+    for _ in range(periods):
+        assert tree.tick_once(1.0) == "RUNNING"
+    return controller, events, tree.blackboard
+
+
+def test_control_tree_a_trip_holds_at_the_measured_joints_and_runs_no_command_row(tmp_path):
+    from test_pick_bt_functions import bundle_for
+
+    motion = bundle_for()
+    due = {"SubmitMotion_due": True, "SubmitMotion_motion": motion, "SubmitMotion_from_rest": "false",
+           "SubmitMotion_after_abort": "false"}
+    controller, _, board = control_tick(tmp_path / "tripped", writes_refused=True, **due)
+    assert len(controller.submits) == 1, controller.submits
+    name, at_s, measured, hold = controller.submits[0]
+    assert name.startswith("hold-") and at_s is None and measured is board["state"]
+    assert hold.positions.tolist() == [[0.1, 0.2]]
+    controller, _, _ = control_tick(tmp_path / "taken", writes_refused=False, **due)
+    assert [submit[0] for submit in controller.submits] == [motion.primary.name]
+
+
+def test_control_tree_holds_nothing_while_writes_are_taken_whatever_the_fault_point(tmp_path):
+    from test_pick_bt_functions import status
+
+    for fault_point in ("tripped", "aborted"):
+        controller, _, _ = control_tick(tmp_path / fault_point, writes_refused=False, fault_point=fault_point,
+                                        jtc=status("aborted"))
+        assert controller.submits == [], fault_point
+
+
+@pytest.mark.parametrize("after_abort", ["true", "false"])
+def test_control_tree_submit_motion_starts_from_the_abort_hold_only_with_after_abort(tmp_path, after_abort):
+    from test_pick_bt_functions import bundle_for, status
+
+    ready = bundle_for()
+    controller, _, board = control_tick(tmp_path, jtc=status("aborted"), SubmitMotion_due=True,
+                                        SubmitMotion_motion=ready, SubmitMotion_from_rest="true",
+                                        SubmitMotion_after_abort=after_abort)
+    if after_abort == "true":
+        assert [(name, at_s) for name, at_s, _, _ in controller.submits] == [(ready.primary.name, None)]
+        assert controller.submits[0][2] is board["state"] and board["SubmitMotion_answer"] == "SUCCESS"
+    else:
+        assert controller.submits == [] and board["SubmitMotion_answer"] == "FAILURE"
+        assert board["submission"].reason == "not_at_rest"
+
+
+def test_control_tree_settle_hand_places_from_the_abort_hold(tmp_path):
+    from test_pick_bt_functions import bundle_for, status
+
+    place = bundle_for()
+    controller, _, board = control_tick(tmp_path, jtc=status("aborted"), SettleHand_due=True,
+                                        SettleHand_motion=place)
+    assert [(name, at_s) for name, at_s, _, _ in controller.submits] == [(place.primary.name, None)]
+    assert controller.submits[0][2] is board["state"]
+
+
+def test_control_tree_closes_an_open_attempt_on_an_abort_once_and_never_a_closed_one(tmp_path):
+    from robot_skills.pick_loop.bt_types import PickOutcome
+    from test_pick_bt_functions import EMPTY, bundle_for, status
+
+    plan = bundle_for()
+    _, events, board = control_tick(tmp_path / "open", periods=2, jtc=status("aborted"), attempt=plan,
+                                    outcome=PickOutcome(bundle_id=plan.id), fault_point="aborted", grasp_status=EMPTY)
+    outcome = board["outcome"]
+    assert outcome.result == "fail" and [scored.stage_failed for scored in outcome.attempts] == ["aborted"]
+    assert len(events.decisions) == 1
+    closed = PickOutcome(bundle_id=plan.id, result="success")
+    _, events, board = control_tick(tmp_path / "closed", jtc=status("aborted"), attempt=plan, outcome=closed,
+                                    fault_point="aborted", grasp_status=EMPTY)
+    assert board["outcome"] is closed and events.decisions == []
