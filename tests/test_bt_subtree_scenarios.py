@@ -616,6 +616,10 @@ DEFAULT_BLACKBOARD = {
     # the cell's True, which WindDown copies into {winding_down} (dispatcher ruling C2, 2026-12-02: a bool flag is
     # set by copying an entry the cell seeds, never by a literal, which the two engines type differently)
     "always_true": True,
+    # fake (b) of step 1b.1 (stage 2 addendum A4): the owner loop's own entries, one type per key (R11). The trees set
+    # `winding_down` and `recovering` by copying {always_true} (ruling C2), so they are bools here too; one tree hands
+    # nothing down, so its planning lead is 0.
+    "planning_lead_s": 0.0, "winding_down": False, "recovering": False,
 }
 
 
