@@ -1387,3 +1387,38 @@ def test_importing_the_loop_leaves_the_tree_engine_and_robot_controllers_out():
     # the check can fail: the same probe sees a module once it is imported
     done = subprocess.run([sys.executable, "-c", "import robot_bt; " + code], capture_output=True, text=True)
     assert done.returncode == 1 and "robot_bt" in done.stdout
+
+
+# ------------------------------------------------------------------------------------------------ handoff=None stays as it is
+# Stage 2 (TWO_LOOPS.md 4.1, 7.3): `run_period` gains the two-loop path behind `handoff=`. Without a hand-off it is
+# the period above, whatever else is passed: R2's "an exception ends the run" and R15's "a refused write ends the run"
+# hold, `planning` is never touched, and `stop_on_error` changes nothing.
+
+
+class Untouchable:
+    def __getattr__(self, name):
+        raise AssertionError(f"run_period(handoff=None) reached for planning.{name}")
+
+
+@pytest.mark.parametrize("stop_on_error", [False, True])
+def test_without_a_hand_off_an_exception_still_ends_the_run_and_planning_is_never_touched(stop_on_error):
+    def leaf(tree):
+        if tree.tick == 1:
+            raise ValueError("a leaf fell over")
+        return "RUNNING"
+
+    cell = FakeCell(leaf=leaf)
+    results = [bt_loop().run_period(cell.wiring, cell.tree, dt_s=DT, memory=cell.memory, handoff=None,
+                                    planning=Untouchable(), stop_on_error=stop_on_error) for _ in range(3)]
+    assert results[1].finished and results[1].stop_reason == bt_loop().LEAF_ERROR
+    assert cell.tree.ticks == 2
+
+
+@pytest.mark.parametrize("stop_on_error", [False, True])
+def test_without_a_hand_off_a_refused_write_still_ends_the_run(stop_on_error):
+    cell = FakeCell()
+    cell.hw.write_answers[1] = bt_loop().WriteRefusal("tripped")
+    results = [bt_loop().run_period(cell.wiring, cell.tree, dt_s=DT, memory=cell.memory, handoff=None,
+                                    planning=Untouchable(), stop_on_error=stop_on_error) for _ in range(3)]
+    assert results[1].finished and results[1].stop_reason == "tripped"
+    assert type(cell.memory).__name__ == "LoopMemory"
