@@ -195,6 +195,11 @@ def _flow(root, board: Blackboard) -> tuple[dict, dict, list]:
             if key_of(target) is None:
                 note(writes, at_root(node, target), f"SetBlackboard at {node.path}")
             note(reads, at_root(node, key_of(node.attrs.get("value"))), f"SetBlackboard at {node.path}")
+        elif node.tag == "UnsetBlackboard":
+            # an erase writes the entry, and only the node's OWN blackboard's (robot_bt engine.py: never through a
+            # remap), so it counts when the node sits in the root's own tree
+            if node.board is board:
+                note(writes, node.attrs.get("key"), f"UnsetBlackboard at {node.path}")
         for child in node.children:
             walk(child)
 
