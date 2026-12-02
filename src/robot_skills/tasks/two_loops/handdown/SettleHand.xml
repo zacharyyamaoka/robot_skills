@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The planning thread's body of SettleHand: thread control ticks the subtree itself (ControlTree), and this
+     leaf hands the call site's ports down and mirrors its answer (TWO_LOOPS.md 2.1). Generated from the
+     subtree's model by tasks/two_loops.py (its write command); never edited by hand. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="SettleHand">
+    <HandDownSettleHand motion="{motion}" jtc="{jtc}" state="{state}" grasp_status="{grasp_status}" executing="{executing}" outcome="{outcome}" attempt="{attempt}" submission="{submission}"/>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="HandDownSettleHand" _mock_duration_ms="0">
+      <input_port name="motion" type="">the trajectory that places what the hand holds (PlanPlace)</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+      <input_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to the last submit</input_port>
+    </Action>
+    <SubTree ID="SettleHand">
+      <input_port name="motion" type="">the trajectory that places what the hand holds (PlanPlace)</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

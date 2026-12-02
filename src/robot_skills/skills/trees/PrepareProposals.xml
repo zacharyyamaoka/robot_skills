@@ -12,7 +12,10 @@
      IDs. The camera's own numbers are literals on this file's leaves, never ports of the seam: a photo is used while
      it is younger than 10 s (the same number RefreshProposals gives its detection), and a request is awaited for
      1.5 s, then triggered again (IsFresh and AwaitPhoto get the same 1.5, so a tag is either awaited or re-triggered,
-     never both and never neither). -->
+     never both and never neither).
+     Two loops (TWO_LOOPS.md 3.4): ViewClearsAt finds the loop time the view clears and TriggerCamera stamps the
+     trigger then, so a planning loop slower than the control loop arms the photo for that instant; its `within_s`
+     is the leaf's default 0 here (at one rate that is the unsplit ViewIsClear and trigger-now). -->
 <root BTCPP_format="4">
   <BehaviorTree ID="PrepareProposals">
     <Fallback name="PrepareProposals">
@@ -22,9 +25,9 @@
           <IsFresh name="RequestOnItsWay" value="{request}" max_age_s="1.5"/>
           <Sequence name="TriggerWhenClear">
             <RetryUntilSuccessful name="WaitViewClear" num_attempts="-1">
-              <ViewIsClear jtc="{jtc}" executing="{executing}"/>
+              <ViewClearsAt jtc="{jtc}" executing="{executing}" clear_at_s="{clear_at_s}"/>
             </RetryUntilSuccessful>
-            <TriggerCamera photo_tag="{request}"/>
+            <TriggerCamera at_s="{clear_at_s}" photo_tag="{request}"/>
           </Sequence>
         </Fallback>
         <AwaitPhoto photo_tag="{request}" max_wait_s="1.5" photo="{sample}"/>
@@ -42,12 +45,15 @@
       <input_port name="max_age_s" type="double" default="inf">younger than this, in seconds</input_port>
     </Condition>
     <Action ID="TriggerCamera" _mock_duration_ms="0">
+      <input_port name="at_s" type="double">the loop time to capture at; unset or past: now</input_port>
       <output_port name="photo_tag" type="PhotoRequest">the photo asked for: its tag and the trigger time</output_port>
     </Action>
-    <Condition ID="ViewIsClear" _mock_duration_ms="0">
+    <Action ID="ViewClearsAt" _mock_duration_ms="0">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
-    </Condition>
+      <input_port name="within_s" type="double" default="0">how far ahead of now the clear time may be: the planning loop's lead</input_port>
+      <output_port name="clear_at_s" type="double">the loop time the view clears</output_port>
+    </Action>
     <SubTree ID="PrepareProposals">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>

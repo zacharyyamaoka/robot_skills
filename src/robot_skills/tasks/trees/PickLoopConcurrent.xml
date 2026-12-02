@@ -131,7 +131,7 @@
                           <Sequence name="RunGraspMotion">
                             <ForceSuccess name="UntilTheAttemptIsOver">
                               <ReactiveSequence name="ReactWhileMoving">
-                                <SubTree ID="ExecuteGraspMotion" plan="{plan}" jtc="{jtc}" grasp_status="{grasp_status}"
+                                <SubTree ID="ExecuteGraspMotion" _thread="control" plan="{plan}" jtc="{jtc}" grasp_status="{grasp_status}"
                                          state="{state}" stopping="false" decision_lead_ticks="{decision_lead_ticks}"
                                          executing="{executing}" outcome="{outcome}" attempt="{attempt}"
                                          submission="{submission}"/>
@@ -159,7 +159,7 @@
                  empty_looks="{empty_looks}" max_picks="{max_picks}"
                  empty_looks_to_stop="{empty_looks_to_stop}" executing="{executing}" outcome="{outcome}"
                  attempt="{attempt}" history="{history}" picks_done="{picks_done}"
-                 submission="{submission}"/>
+                 submission="{submission}" winding_down="{winding_down}"/>
         <Inverter name="EndedByItself">
           <IsStopRequested stop="{stop_requested}"/>
         </Inverter>
@@ -211,6 +211,7 @@
     <Action ID="StartFromRest" _mock_duration_ms="0">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: the hold after a controller abort counts as a rest (Recover's moves)</input_port>
       <output_port name="start" type="StartState">the controller's hold, from the next tick</output_port>
     </Action>
     <Action ID="StartOnTheMove" _mock_duration_ms="0">
@@ -292,6 +293,7 @@
       <inout_port name="history" type="PickHistory">the counts the trees decide on</inout_port>
       <inout_port name="picks_done" type="int">successes so far</inout_port>
       <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+      <output_port name="winding_down" type="">true from the wind-down's first tick: the planning loop hands it down as stopping</output_port>
     </SubTree>
   </TreeNodesModel>
 </root>

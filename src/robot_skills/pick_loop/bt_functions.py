@@ -209,6 +209,28 @@ def view_is_clear(jtc: JtcStatus | None, executing: Executing | None) -> bool:
     return jtc.status == "done" and active.ends_at == "ready"
 
 
+def view_clear_at_s(jtc: JtcStatus | None, executing: Executing | None) -> float | None:
+    """The loop time from which the arm is out of the camera's view and stays out, on the active segment: its own
+    clear time read on the loop clock (`jtc.stamp_s + view_clear_s - jtc.clock_s`), or now when the controller is done
+    on a segment that ends at ready; None when there is none, and while a switch is pending (the arm moves again).
+
+    WHY a time and not a yes/no (Zach, 2026-12-02: "the most accurate thing is like the JTC sending a trigger to the
+    camera when it knows its passing a certain point"; TWO_LOOPS.md 3.4): a planning loop that ticks slower than the
+    control loop arms the photo for that instant ahead of it. At a lead of 0 it answers what `view_is_clear` answers
+    (refusing every pending switch, as `view_is_clear` does, keeps the one-thread photo instant unchanged)."""
+    if jtc is None or executing is None or executing.active is None or executing.pending is not None:
+        return None
+    if jtc.pending is not None:
+        return None
+    active = executing.active
+    times = []
+    if active.view_clear_s is not None:
+        times.append(jtc.stamp_s + (active.view_clear_s - jtc.clock_s))  # in the past once it has cleared
+    if jtc.status == "done" and active.ends_at == "ready":
+        times.append(jtc.stamp_s)
+    return min(times) if times else None
+
+
 def plan_active(plan: PlanBundle | None, executing: Executing | None) -> bool:
     """The controller's active or pending segment is this bundle's primary or its place."""
     if plan is None or executing is None:
@@ -292,9 +314,12 @@ def proposals_unused(proposals: Proposals | None, spent_stamp: Any, pending_plan
 # ------------------------------------------------------------------------------------------------ where the next plan starts
 
 
-def at_rest(jtc: JtcStatus | None, executing: Executing | None) -> bool:
-    """The controller holds a finished trajectory and nothing is waiting to start. Never true after an abort."""
-    return (jtc is not None and jtc.status == "done" and jtc.pending is None
+def at_rest(jtc: JtcStatus | None, executing: Executing | None, after_abort: Any = False) -> bool:
+    """The controller holds a finished trajectory and nothing is waiting to start. Never true after an abort, unless
+    `after_abort`: then the abort hold counts as a rest too (the JTC latched it at the measured pose and takes a
+    from-rest submit there, joint_trajectory.py `submit`: "the one form taken after an abort")."""
+    holding = ("done", "aborted") if truthy(after_abort) else ("done",)
+    return (jtc is not None and jtc.status in holding and jtc.pending is None
             and (executing is None or executing.pending is None))
 
 
@@ -324,12 +349,13 @@ def _joint_names(joint_names: Sequence[str] | None, executing: Executing | None)
 
 
 def start_from_rest(jtc: JtcStatus | None, executing: Executing | None, *, predicted_state: PredictedStateQuery,
-                    joint_names: Sequence[str] | None = None) -> StartState | None:
-    """The controller's hold, from the next tick; None unless it is at rest with nothing pending.
+                    joint_names: Sequence[str] | None = None, after_abort: Any = False) -> StartState | None:
+    """The controller's hold, from the next tick; None unless it is at rest with nothing pending (`after_abort`: the
+    abort hold counts, for Recover's moves; TWO_LOOPS.md 4.4).
 
     WHY the hold and not the measured arm (loop.py:804-816, 2026-12-01): a servoed arm under gravity sits a few mrad
     off the point the controller holds; a plan started from the measured state made the command jump by that sag."""
-    if not at_rest(jtc, executing):
+    if not at_rest(jtc, executing, after_abort):
         return None
     predicted = predicted_state(jtc.clock_s)
     return start_state(jtc, predicted, _joint_names(joint_names, executing), at_s=None, bottleneck="perception")
@@ -574,20 +600,31 @@ def reaction_for(plan: PlanBundle | None, point: str, grasp_status: GraspStatus 
 
 
 def submit_request(motion: Any, jtc: JtcStatus | None, executing: Executing | None,
-                   from_rest: Any = False) -> SubmitRequest | SubmitRefusal | None:
+                   from_rest: Any = False, after_abort: Any = False) -> SubmitRequest | SubmitRefusal | None:
     """What a submit of `motion` (a PlanBundle, a ReadyMotion or a Reaction) sends, or why it is not sent.
 
     None: nothing to send (`motion` unset). A timed start goes as it is, checked by the controller for continuity
     against what it will be commanding then, with NO measured state (the pose now says nothing about a start in the
     future). A start from rest (the motion's own `at_s` is None, or `from_rest`) goes with the measured state, and
     only when the controller is at rest with nothing pending. WHY refused here otherwise: the controller skips the
-    continuity check for a start "on the next tick", so on a running arm it would command a position step."""
+    continuity check for a start "on the next tick", so on a running arm it would command a position step.
+
+    `after_abort`: a start from rest is also sent to an aborted controller with nothing pending (its one accepted
+    form after an abort; Recover's moves, TWO_LOOPS.md 4.4). A timed start planned on another segment than the one
+    now active is refused `owner_changed` (TWO_LOOPS.md 3.3, critique 8): the active clock restarts at every switch,
+    so a time on the old clock could read as a future time on the new one. A reaction is timed on its own bundle's
+    segment (its decision point is checked active by the row that picks it) and carries no start to check."""
     if motion is None:
         return None
     at_s = None if truthy(from_rest) else motion.at_s
     if at_s is not None:
+        start = getattr(motion, "valid_for", None)
+        if start is not None and jtc is not None and start.owner != jtc.active:
+            return SubmitRefusal(reason="owner_changed", at_s=float(at_s),
+                                 detail=f"{motion.segment.name!r} starts at {float(at_s):.4f} s on {start.owner!r}'s "
+                                        f"clock, but the controller is now on {jtc.active!r}")
         return SubmitRequest(segment=motion.segment, at_s=float(at_s), with_measured=False)
-    if not at_rest(jtc, executing):
+    if not at_rest(jtc, executing, after_abort):
         status = jtc.status if jtc is not None else "unknown"
         return SubmitRefusal(reason="not_at_rest", at_s=None,
                              detail=f"{motion.segment.name!r} starts from rest, but the controller is {status}"
@@ -621,7 +658,13 @@ def score_attempt(plan: PlanBundle, point: str, grasp_status: GraspStatus | None
     - a miss with a re-attempt accepted: that bundle becomes the open attempt and its start is decided; with a
       ready reaction or nothing: the pick is closed "fail";
     - release: held -> success; not held -> failed at "carry" (an empty carry);
-    - cancel, lost: closed "cancelled".
+    - cancel, lost: closed "cancelled";
+    - aborted, tripped (a controller abort, a plant trip; TWO_LOOPS.md 4.3): an open attempt is closed. "stranded"
+      when the hand holds what it closed on (the bottom verdict was taken and the monitor still says held), else
+      "fail" with the fault as `stage_failed`. WHY the bottom verdict (Zach, 2026-12-02, ruling R20: every failure is
+      a FAILURE with its reason, the loop ticks on): before it nothing is known to be in the jaw, and a stranded pick
+      sends the arm to settle a hand that may be empty;
+    - settled: a stranded pick whose object Recover has placed is closed "fail" at stage "fault".
     A reaction counts only when the controller accepted it. Deciding the same point twice changes nothing."""
     accepted = submission is not None and bool(getattr(submission, "accepted", False))
     if point == "start":
@@ -636,6 +679,12 @@ def score_attempt(plan: PlanBundle, point: str, grasp_status: GraspStatus | None
     if (plan.id, point) in outcome.decided:
         return outcome, attempt
     marks = (*outcome.decided, (plan.id, point))
+    if point == "settled" and outcome.result == "stranded":
+        settled = AttemptOutcome(segment=plan.primary.name, object_id=plan.grasp.object_id, attempt=plan.attempt,
+                                 result="fail", stage_failed="fault", reaction="", held_at_lift_top=None,
+                                 xyz=tuple(plan.grasp.xyz), t_s=now_s)
+        return PickOutcome(bundle_id=outcome.bundle_id, result="fail", decided=marks,
+                           attempts=(*outcome.attempts, settled)), attempt
     if outcome.result != "pending":
         return replace(outcome, decided=marks), attempt
 
@@ -653,6 +702,13 @@ def score_attempt(plan: PlanBundle, point: str, grasp_status: GraspStatus | None
 
     if point in ("cancel", "lost"):
         result = "cancelled"
+    elif point in ("aborted", "tripped"):
+        if held and (plan.id, "bottom") in outcome.decided:
+            result = "stranded"
+        else:
+            scored, result = score("fail", point), "fail"
+    elif point == "settled":
+        pass  # an open attempt is not settled: only a stranded one is (above)
     elif point == "release":
         if drops and (plan.id, "top") in outcome.decided:
             result = "success"  # scored at the top; the open only ends the pick
@@ -775,6 +831,7 @@ __all__ = [
     "switch_time",
     "tally",
     "truthy",
+    "view_clear_at_s",
     "view_is_clear",
     "with_reactions",
 ]

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Place what the hand holds after a fault, from where the arm is held: Recover's one command for a stranded pick.
+     Zach, 2026-12-02 (ruling R20: "if things trip, it shouldn't just, like, stop ... You just deal with it, and then
+     the behavior tree just keeps on ticking"; the hand-rolled loop: never drop or keep what the hand holds). Ticked by
+     thread control (ruling R18: every submit comes from the small tree). The place goes from the controller's hold on
+     the next tick, also after an abort (the one form the controller takes then); once it is accepted the stranded pick
+     is scored settled. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="SettleHand">
+    <ReactiveSequence name="SettleHand" _profile="reactive">
+      <SubmitTrajectory motion="{motion}" jtc="{jtc}" state="{state}" from_rest="true" after_abort="true"
+                        executing="{executing}" submission="{submission}"/>
+      <ScoreAttempt plan="{attempt}" point="settled" grasp_status="{grasp_status}" submission="{submission}"
+                    outcome="{outcome}" attempt="{attempt}"/>
+      <ForceSuccess name="Record">
+        <RecordDecision plan="{attempt}" point="settled" grasp_status="{grasp_status}" submission="{submission}"
+                        outcome="{outcome}"/>
+      </ForceSuccess>
+    </ReactiveSequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="RecordDecision" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>
+      <input_port name="point" type="string">bottom, top, release, cancel or lost</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="reaction" type="Reaction">the reaction submitted at this point, if any</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to this point's submit</input_port>
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+    </Action>
+    <Action ID="ScoreAttempt" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>
+      <input_port name="point" type="string">start, bottom, top, release, cancel or lost</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="reaction" type="Reaction">the reaction submitted at this point, if any</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to this point's submit</input_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+    </Action>
+    <Action ID="SubmitTrajectory" _mock_duration_ms="0">
+      <input_port name="motion" type="">a pick bundle, a ready motion or a reaction</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick, whatever the motion's own start time</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: a start from rest may also go to a controller holding after an abort</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer, or why nothing was sent</output_port>
+    </Action>
+    <SubTree ID="SettleHand">
+      <input_port name="motion" type="">the trajectory that places what the hand holds (PlanPlace)</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

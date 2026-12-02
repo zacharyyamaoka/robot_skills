@@ -189,6 +189,7 @@
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="state" type="JointState">measured joints of this period</input_port>
       <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick, whatever the motion's own start time</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: a start from rest may also go to a controller holding after an abort</input_port>
       <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
       <output_port name="submission" type="Submission">the controller's answer, or why nothing was sent</output_port>
     </Action>

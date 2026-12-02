@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hand one motion to the joint trajectory controller: GoToReady's submit and Recover's ready move, verbatim.
+     Zach, 2026-12-02 (ruling R18): "the control loop ... that's where we have like the joint trajectory controller";
+     it is the ONLY writer of the controller, so every submit a planning tree makes is this subtree, ticked by thread
+     control (its call sites say `_thread="control"`). In one thread it is exactly the SubmitTrajectory it replaces.
+     SUCCESS = the controller accepted it ({executing} names it pending); FAILURE = refused, with why on
+     {submission}. It answers in the tick it is ticked; the control loop ticks it under ControlTree's Commands row,
+     which is in the reactive profile and refuses anything slow beneath it. WHY no `_profile` on this file's own root
+     (unlike the other four): GoToReady calls it, and the two-engine replay ticks GoToReady's own scenarios with
+     tree_controller's scripted stand-ins, which drop REACTIVE (tests/test_bt_trees_two_engines.py names the gap
+     with a strict xfail for the profiled trees only); the profile is enforced where thread control ticks it. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="SubmitMotion">
+    <ReactiveSequence name="SubmitMotion">
+      <SubmitTrajectory motion="{motion}" jtc="{jtc}" state="{state}" from_rest="{from_rest}"
+                        after_abort="{after_abort}" executing="{executing}" submission="{submission}"/>
+    </ReactiveSequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="SubmitTrajectory" _mock_duration_ms="0">
+      <input_port name="motion" type="">a pick bundle, a ready motion or a reaction</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick, whatever the motion's own start time</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: a start from rest may also go to a controller holding after an abort</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer, or why nothing was sent</output_port>
+    </Action>
+    <SubTree ID="SubmitMotion">
+      <input_port name="motion" type="">a ready motion (or any motion with a segment and a start)</input_port>
+      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: a start from rest may also go to a controller holding after an abort</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Drop a queued pick that has not started: WindDown's cancel, score and record, verbatim.
+     Zach, 2026-12-02 (ruling R18): every cancel comes from the small tree in the control loop, so this is ticked by
+     thread control. The controller's pending trajectory is dropped only if it is this bundle's primary (by name) and
+     the pick is scored cancelled; FAILURE otherwise (the caller keeps its ForceSuccess). -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="CancelQueuedPick">
+    <ReactiveSequence name="CancelIfNotStarted" _profile="reactive">
+      <CancelPending plan="{plan}" jtc="{jtc}" executing="{executing}"/>
+      <ScoreAttempt plan="{plan}" point="cancel" grasp_status="{grasp_status}"
+                    outcome="{outcome}" attempt="{attempt}"/>
+      <ForceSuccess name="Record">
+        <RecordDecision plan="{plan}" point="cancel" grasp_status="{grasp_status}"
+                        outcome="{outcome}"/>
+      </ForceSuccess>
+    </ReactiveSequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="CancelPending" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the pick bundle whose queued primary may be dropped</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+    </Action>
+    <Action ID="RecordDecision" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>
+      <input_port name="point" type="string">bottom, top, release, cancel or lost</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="reaction" type="Reaction">the reaction submitted at this point, if any</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to this point's submit</input_port>
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+    </Action>
+    <Action ID="ScoreAttempt" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>
+      <input_port name="point" type="string">start, bottom, top, release, cancel or lost</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="reaction" type="Reaction">the reaction submitted at this point, if any</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to this point's submit</input_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+    </Action>
+    <SubTree ID="CancelQueuedPick">
+      <input_port name="plan" type="PlanBundle">the pick bundle whose queued primary may be dropped</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What thread control ticks every control period: the one small tree of the control loop.
+     Zach, 2026-12-02 (ruling R18): "The idea was we do have like this very small behavior tree that we are running
+     within the control loop ... the higher level behavior trees are ticking at a slower rate"; the control loop is
+     the ONLY writer of the controller: every submit and every cancel comes from this tree. And (ruling R20): "if things
+     trip, it shouldn't just, like, stop": on an abort or a trip this tree closes the open attempt and holds; the
+     planning tree recovers and picks on.
+     Rows, in order (each ForceSuccess-wrapped, so one row never blocks the next; contract TWO_LOOPS.md 1.2):
+     - CloseOnFault: the controller aborted, or the plant refuses writes, while an attempt is open -> score it at
+       {fault_point} ("aborted" / "tripped", written by the control period) and record it;
+     - HoldHere: while the plant refuses writes, re-hold the controller at this period's measured joints, so the first
+       accepted write commands where the arm is (K8, accepted by ruling R21);
+     - Commands, in the reactive profile, behind the trip guard: one row per subtree the planning tree addresses to
+       this thread, in the order the unsplit tree reaches those call sites in one tick (WindDown's cancel, the
+       reaction table, WindDown's turn-back, Recover's settle, GoToReady's submit last). A row runs when the control
+       period marks it due ({<subtree>_due}: a request it took from the planning loop, or ExecuteGraspMotion's open
+       attempt, which this loop owns to its end), and writes the subtree's answer to {<subtree>_answer}.
+     A handed-down port of a subtree is the control blackboard key `bt_handoff.down_key(subtree, port)`; the ports the
+     control loop publishes itself ({jtc}, {state}, {grasp_status}, {executing}, {outcome}, {attempt},
+     {submission}) keep their names. `tasks/two_loops.py` `check` refuses a row whose remaps differ from that rule.
+     KeepRunningUntilFailure: the tree never answers on its own (it is not a pick root; R15's "a root that answers ends
+     the tree" stays true for those). -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="ControlTree">
+    <KeepRunningUntilFailure name="EveryControlPeriod">
+      <ForceSuccess name="NeverEnds">
+        <Sequence name="ControlTree">
+          <ForceSuccess name="CloseOnFaultRow">
+            <ReactiveSequence name="CloseOnFault">
+              <ReactiveFallback name="AbortedOrTripped">
+                <JtcIs jtc="{jtc}" status="aborted"/>
+                <IsTrue value="{writes_refused}"/>
+              </ReactiveFallback>
+              <OutcomeIs outcome="{outcome}" result="pending"/>
+              <ScoreAttempt plan="{attempt}" point="{fault_point}" grasp_status="{grasp_status}"
+                            outcome="{outcome}" attempt="{attempt}"/>
+              <ForceSuccess name="Record">
+                <RecordDecision plan="{attempt}" point="{fault_point}" grasp_status="{grasp_status}"
+                                outcome="{outcome}"/>
+              </ForceSuccess>
+            </ReactiveSequence>
+          </ForceSuccess>
+          <ForceSuccess name="HoldHereRow">
+            <ReactiveSequence name="HoldHere">
+              <IsTrue value="{writes_refused}"/>
+              <HoldAtMeasured jtc="{jtc}" state="{state}"/>
+            </ReactiveSequence>
+          </ForceSuccess>
+          <ForceSuccess name="CommandsRow">
+            <ReactiveSequence name="Commands" _profile="reactive">
+              <Inverter name="WritesTaken">
+                <IsTrue value="{writes_refused}"/>
+              </Inverter>
+              <ForceSuccess name="CancelQueuedPickRow">
+                <ReactiveSequence name="CancelQueuedPickIfDue">
+                  <IsTrue value="{CancelQueuedPick_due}"/>
+                  <ReactiveFallback name="CancelQueuedPickAnswer">
+                    <ReactiveSequence name="CancelQueuedPickSucceeded">
+                      <SubTree ID="CancelQueuedPick" plan="{CancelQueuedPick_plan}" jtc="{jtc}" grasp_status="{grasp_status}" executing="{executing}" outcome="{outcome}" attempt="{attempt}"/>
+                      <SetBlackboard value="SUCCESS" output_key="CancelQueuedPick_answer"/>
+                    </ReactiveSequence>
+                    <SetBlackboard value="FAILURE" output_key="CancelQueuedPick_answer"/>
+                  </ReactiveFallback>
+                </ReactiveSequence>
+              </ForceSuccess>
+              <ForceSuccess name="ExecuteGraspMotionRow">
+                <ReactiveSequence name="ExecuteGraspMotionIfDue">
+                  <IsTrue value="{ExecuteGraspMotion_due}"/>
+                  <ReactiveFallback name="ExecuteGraspMotionAnswer">
+                    <ReactiveSequence name="ExecuteGraspMotionSucceeded">
+                      <SubTree ID="ExecuteGraspMotion" plan="{ExecuteGraspMotion_plan}" jtc="{jtc}" grasp_status="{grasp_status}" state="{state}" stopping="{ExecuteGraspMotion_stopping}" decision_lead_ticks="{ExecuteGraspMotion_decision_lead_ticks}" executing="{executing}" outcome="{outcome}" attempt="{attempt}" submission="{submission}"/>
+                      <SetBlackboard value="SUCCESS" output_key="ExecuteGraspMotion_answer"/>
+                    </ReactiveSequence>
+                    <SetBlackboard value="FAILURE" output_key="ExecuteGraspMotion_answer"/>
+                  </ReactiveFallback>
+                </ReactiveSequence>
+              </ForceSuccess>
+              <ForceSuccess name="TurnBackRow">
+                <ReactiveSequence name="TurnBackIfDue">
+                  <IsTrue value="{TurnBack_due}"/>
+                  <ReactiveFallback name="TurnBackAnswer">
+                    <ReactiveSequence name="TurnBackSucceeded">
+                      <SubTree ID="TurnBack" motion="{TurnBack_motion}" jtc="{jtc}" state="{state}" grasp_status="{grasp_status}" executing="{executing}" outcome="{outcome}" attempt="{attempt}" submission="{submission}"/>
+                      <SetBlackboard value="SUCCESS" output_key="TurnBack_answer"/>
+                    </ReactiveSequence>
+                    <SetBlackboard value="FAILURE" output_key="TurnBack_answer"/>
+                  </ReactiveFallback>
+                </ReactiveSequence>
+              </ForceSuccess>
+              <ForceSuccess name="SettleHandRow">
+                <ReactiveSequence name="SettleHandIfDue">
+                  <IsTrue value="{SettleHand_due}"/>
+                  <ReactiveFallback name="SettleHandAnswer">
+                    <ReactiveSequence name="SettleHandSucceeded">
+                      <SubTree ID="SettleHand" motion="{SettleHand_motion}" jtc="{jtc}" state="{state}" grasp_status="{grasp_status}" executing="{executing}" outcome="{outcome}" attempt="{attempt}" submission="{submission}"/>
+                      <SetBlackboard value="SUCCESS" output_key="SettleHand_answer"/>
+                    </ReactiveSequence>
+                    <SetBlackboard value="FAILURE" output_key="SettleHand_answer"/>
+                  </ReactiveFallback>
+                </ReactiveSequence>
+              </ForceSuccess>
+              <ForceSuccess name="SubmitMotionRow">
+                <ReactiveSequence name="SubmitMotionIfDue">
+                  <IsTrue value="{SubmitMotion_due}"/>
+                  <ReactiveFallback name="SubmitMotionAnswer">
+                    <ReactiveSequence name="SubmitMotionSucceeded">
+                      <SubTree ID="SubmitMotion" motion="{SubmitMotion_motion}" from_rest="{SubmitMotion_from_rest}" after_abort="{SubmitMotion_after_abort}" jtc="{jtc}" state="{state}" executing="{executing}" submission="{submission}"/>
+                      <SetBlackboard value="SUCCESS" output_key="SubmitMotion_answer"/>
+                    </ReactiveSequence>
+                    <SetBlackboard value="FAILURE" output_key="SubmitMotion_answer"/>
+                  </ReactiveFallback>
+                </ReactiveSequence>
+              </ForceSuccess>
+            </ReactiveSequence>
+          </ForceSuccess>
+        </Sequence>
+      </ForceSuccess>
+    </KeepRunningUntilFailure>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="HoldAtMeasured" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+    </Action>
+    <Condition ID="IsTrue" _mock_duration_ms="0">
+      <input_port name="value" type="">the flag: true, 1 or True pass; anything else, or no value, fails</input_port>
+    </Condition>
+    <Condition ID="JtcIs" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="status" type="string">one status or a comma list: running, done, aborted</input_port>
+    </Condition>
+    <Condition ID="OutcomeIs" _mock_duration_ms="0">
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+      <input_port name="result" type="string">one result or a comma list: pending, success, fail, cancelled, refused, stranded</input_port>
+    </Condition>
+    <Action ID="RecordDecision" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>
+      <input_port name="point" type="string">bottom, top, release, cancel or lost</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="reaction" type="Reaction">the reaction submitted at this point, if any</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to this point's submit</input_port>
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+    </Action>
+    <Action ID="ScoreAttempt" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>
+      <input_port name="point" type="string">start, bottom, top, release, cancel or lost</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="reaction" type="Reaction">the reaction submitted at this point, if any</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to this point's submit</input_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+    </Action>
+    <SubTree ID="CancelQueuedPick">
+      <input_port name="plan" type="PlanBundle">the pick bundle whose queued primary may be dropped</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+    </SubTree>
+    <SubTree ID="ExecuteGraspMotion">
+      <input_port name="plan" type="PlanBundle">the pick bundle to hand over and react on</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="stopping" type="bool" default="false">true: an empty hand goes to ready, never to a re-attempt</input_port>
+      <input_port name="decision_lead_ticks" type="int">1 = decide on the tick whose controller step crosses the decision time</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+    <SubTree ID="SettleHand">
+      <input_port name="motion" type="">the trajectory that places what the hand holds (PlanPlace)</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+    <SubTree ID="SubmitMotion">
+      <input_port name="motion" type="">a ready motion (or any motion with a segment and a start)</input_port>
+      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: a start from rest may also go to a controller holding after an abort</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+    <SubTree ID="TurnBack">
+      <input_port name="motion" type="">the turn-back to ready, planned while the pick was still turnable</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

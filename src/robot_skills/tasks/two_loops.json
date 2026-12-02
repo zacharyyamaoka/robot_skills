@@ -1,0 +1,379 @@
+{
+  "generated_by": "python -m robot_skills.tasks.two_loops --write",
+  "contract": "TWO_LOOPS.md (2026-12-02, round 2)",
+  "down_key": "<subtree>_<port>",
+  "subtrees": {
+    "ExecuteGraspMotion": {
+      "thread": "control",
+      "call_sites": [
+        "skills/trees/WindDown.xml:49",
+        "skills/trees/WindDown.xml:62",
+        "tasks/trees/PickLoopConcurrent.xml:134",
+        "tasks/trees/PickLoopContingent.xml:66",
+        "tasks/trees/PickLoopSequential.xml:63"
+      ],
+      "control_tree_row": "tasks/trees/ControlTree.xml:71",
+      "ports": {
+        "input": [
+          "plan",
+          "jtc",
+          "grasp_status",
+          "state",
+          "stopping",
+          "decision_lead_ticks"
+        ],
+        "inout": [
+          "executing",
+          "outcome",
+          "attempt"
+        ],
+        "output": [
+          "submission"
+        ]
+      },
+      "handed_down": [
+        "plan",
+        "stopping",
+        "decision_lead_ticks"
+      ],
+      "control_published": [
+        "jtc",
+        "grasp_status",
+        "state",
+        "executing",
+        "outcome",
+        "attempt",
+        "submission"
+      ],
+      "down_keys": {
+        "plan": "ExecuteGraspMotion_plan",
+        "stopping": "ExecuteGraspMotion_stopping",
+        "decision_lead_ticks": "ExecuteGraspMotion_decision_lead_ticks"
+      }
+    },
+    "SubmitMotion": {
+      "thread": "control",
+      "call_sites": [
+        "skills/trees/GoToReady.xml:30"
+      ],
+      "control_tree_row": "tasks/trees/ControlTree.xml:107",
+      "ports": {
+        "input": [
+          "motion",
+          "from_rest",
+          "after_abort",
+          "jtc",
+          "state"
+        ],
+        "inout": [
+          "executing"
+        ],
+        "output": [
+          "submission"
+        ]
+      },
+      "handed_down": [
+        "motion",
+        "from_rest",
+        "after_abort"
+      ],
+      "control_published": [
+        "jtc",
+        "state",
+        "executing",
+        "submission"
+      ],
+      "down_keys": {
+        "motion": "SubmitMotion_motion",
+        "from_rest": "SubmitMotion_from_rest",
+        "after_abort": "SubmitMotion_after_abort"
+      }
+    },
+    "TurnBack": {
+      "thread": "control",
+      "call_sites": [
+        "skills/trees/WindDown.xml:56"
+      ],
+      "control_tree_row": "tasks/trees/ControlTree.xml:83",
+      "ports": {
+        "input": [
+          "motion",
+          "jtc",
+          "state",
+          "grasp_status"
+        ],
+        "inout": [
+          "executing",
+          "outcome",
+          "attempt"
+        ],
+        "output": [
+          "submission"
+        ]
+      },
+      "handed_down": [
+        "motion"
+      ],
+      "control_published": [
+        "jtc",
+        "state",
+        "grasp_status",
+        "executing",
+        "outcome",
+        "attempt",
+        "submission"
+      ],
+      "down_keys": {
+        "motion": "TurnBack_motion"
+      }
+    },
+    "CancelQueuedPick": {
+      "thread": "control",
+      "call_sites": [
+        "skills/trees/WindDown.xml:29"
+      ],
+      "control_tree_row": "tasks/trees/ControlTree.xml:59",
+      "ports": {
+        "input": [
+          "plan",
+          "jtc",
+          "grasp_status"
+        ],
+        "inout": [
+          "executing",
+          "outcome",
+          "attempt"
+        ],
+        "output": []
+      },
+      "handed_down": [
+        "plan"
+      ],
+      "control_published": [
+        "jtc",
+        "grasp_status",
+        "executing",
+        "outcome",
+        "attempt"
+      ],
+      "down_keys": {
+        "plan": "CancelQueuedPick_plan"
+      }
+    },
+    "SettleHand": {
+      "thread": "control",
+      "call_sites": [],
+      "control_tree_row": "tasks/trees/ControlTree.xml:95",
+      "ports": {
+        "input": [
+          "motion",
+          "jtc",
+          "state",
+          "grasp_status"
+        ],
+        "inout": [
+          "executing",
+          "outcome",
+          "attempt"
+        ],
+        "output": [
+          "submission"
+        ]
+      },
+      "handed_down": [
+        "motion"
+      ],
+      "control_published": [
+        "jtc",
+        "state",
+        "grasp_status",
+        "executing",
+        "outcome",
+        "attempt",
+        "submission"
+      ],
+      "down_keys": {
+        "motion": "SettleHand_motion"
+      }
+    }
+  },
+  "down": {
+    "type": "HandedDown",
+    "writer": "planning",
+    "fields": [
+      {
+        "name": "stamp_s",
+        "type": "float",
+        "kind": "loop_value"
+      },
+      {
+        "name": "tick",
+        "type": "int",
+        "kind": "loop_value"
+      },
+      {
+        "name": "execute",
+        "type": "Request | None",
+        "kind": "call_site_port",
+        "ports": [
+          "ExecuteGraspMotion.plan",
+          "ExecuteGraspMotion.stopping",
+          "ExecuteGraspMotion.decision_lead_ticks"
+        ]
+      },
+      {
+        "name": "one_shots",
+        "type": "tuple[Request, ...]",
+        "kind": "call_site_port",
+        "ports": [
+          "SubmitMotion.motion",
+          "SubmitMotion.from_rest",
+          "SubmitMotion.after_abort",
+          "TurnBack.motion",
+          "CancelQueuedPick.plan",
+          "SettleHand.motion"
+        ]
+      },
+      {
+        "name": "stopping",
+        "type": "bool",
+        "kind": "loop_value"
+      },
+      {
+        "name": "camera_trigger",
+        "type": "PhotoRequest | None",
+        "kind": "loop_value"
+      },
+      {
+        "name": "cleared_faults",
+        "type": "tuple[str, ...]",
+        "kind": "loop_value"
+      }
+    ]
+  },
+  "up": {
+    "type": "ReportedUp",
+    "writer": "control",
+    "fields": [
+      {
+        "name": "period",
+        "type": "int",
+        "kind": "loop_value"
+      },
+      {
+        "name": "stamp_s",
+        "type": "float",
+        "kind": "loop_value"
+      },
+      {
+        "name": "state",
+        "type": "Any",
+        "kind": "call_site_port",
+        "ports": [
+          "ExecuteGraspMotion.state",
+          "SubmitMotion.state",
+          "TurnBack.state",
+          "SettleHand.state"
+        ]
+      },
+      {
+        "name": "grasp_status",
+        "type": "Any",
+        "kind": "call_site_port",
+        "ports": [
+          "ExecuteGraspMotion.grasp_status",
+          "TurnBack.grasp_status",
+          "CancelQueuedPick.grasp_status",
+          "SettleHand.grasp_status"
+        ]
+      },
+      {
+        "name": "jtc",
+        "type": "JtcStatus",
+        "kind": "call_site_port",
+        "ports": [
+          "ExecuteGraspMotion.jtc",
+          "SubmitMotion.jtc",
+          "TurnBack.jtc",
+          "CancelQueuedPick.jtc",
+          "SettleHand.jtc"
+        ]
+      },
+      {
+        "name": "executing",
+        "type": "Executing",
+        "kind": "call_site_port",
+        "ports": [
+          "ExecuteGraspMotion.executing",
+          "SubmitMotion.executing",
+          "TurnBack.executing",
+          "CancelQueuedPick.executing",
+          "SettleHand.executing"
+        ]
+      },
+      {
+        "name": "outcome",
+        "type": "PickOutcome | None",
+        "kind": "call_site_port",
+        "ports": [
+          "ExecuteGraspMotion.outcome",
+          "TurnBack.outcome",
+          "CancelQueuedPick.outcome",
+          "SettleHand.outcome"
+        ]
+      },
+      {
+        "name": "attempt",
+        "type": "PlanBundle | None",
+        "kind": "call_site_port",
+        "ports": [
+          "ExecuteGraspMotion.attempt",
+          "TurnBack.attempt",
+          "CancelQueuedPick.attempt",
+          "SettleHand.attempt"
+        ]
+      },
+      {
+        "name": "answers",
+        "type": "Mapping[str, Answer]",
+        "kind": "call_site_port",
+        "ports": [
+          "ExecuteGraspMotion.submission",
+          "SubmitMotion.submission",
+          "TurnBack.submission",
+          "SettleHand.submission"
+        ]
+      },
+      {
+        "name": "faults",
+        "type": "tuple[LoopFault, ...]",
+        "kind": "loop_value"
+      },
+      {
+        "name": "writes_refused",
+        "type": "bool",
+        "kind": "loop_value"
+      },
+      {
+        "name": "stop_requested",
+        "type": "bool",
+        "kind": "loop_value"
+      },
+      {
+        "name": "stop_reason",
+        "type": "str",
+        "kind": "loop_value"
+      },
+      {
+        "name": "photos",
+        "type": "tuple[Any, ...]",
+        "kind": "loop_value"
+      },
+      {
+        "name": "planning_stalled",
+        "type": "bool",
+        "kind": "loop_value"
+      }
+    ]
+  }
+}

@@ -79,6 +79,7 @@
     <Action ID="StartFromRest" _mock_duration_ms="0">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: the hold after a controller abort counts as a rest (Recover's moves)</input_port>
       <output_port name="start" type="StartState">the controller's hold, from the next tick</output_port>
     </Action>
     <Action ID="StartOnTheMove" _mock_duration_ms="0">

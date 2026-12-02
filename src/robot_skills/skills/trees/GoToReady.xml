@@ -7,7 +7,9 @@
      means "on its way": the caller does not wait for the arm to arrive.
      The plan has a deadline, not a Timeout (rulings R1 and R11): StartStillFresh is re-checked every tick in front of
      the planner call and halts it once the start it plans from is plan_deadline_s old. {start}, {ready} and
-     {plan_result} are this tree's own entries; the first two are cleared before each plan. -->
+     {plan_result} are this tree's own entries; the first two are cleared before each plan.
+     The submit is SubmitMotion, ticked by thread control (Zach, 2026-12-02, ruling R18: the control loop is the only
+     writer of the controller); the deciding and the plan stay here, on the caller's thread. -->
 <root BTCPP_format="4">
   <BehaviorTree ID="GoToReady">
     <Fallback name="GoToReady">
@@ -25,8 +27,8 @@
           <PlanReady start="{start}" executing="{executing}" ready="{ready}" plan_result="{plan_result}"/>
         </ReactiveSequence>
         <ViewClearTime motion="{ready}" enabled="{view_clear}"/>
-        <SubmitTrajectory motion="{ready}" jtc="{jtc}" state="{state}" from_rest="false"
-                          executing="{executing}" submission="{submission}"/>
+        <SubTree ID="SubmitMotion" _thread="control" motion="{ready}" from_rest="false" after_abort="false"
+                 jtc="{jtc}" state="{state}" executing="{executing}" submission="{submission}"/>
       </Sequence>
     </Fallback>
   </BehaviorTree>
@@ -47,6 +49,7 @@
     <Action ID="StartFromRest" _mock_duration_ms="0">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: the hold after a controller abort counts as a rest (Recover's moves)</input_port>
       <output_port name="start" type="StartState">the controller's hold, from the next tick</output_port>
     </Action>
     <Action ID="StartOnTheMove" _mock_duration_ms="0">
@@ -56,14 +59,6 @@
       <input_port name="at" type="string">never, end, handover or now: the time on the running segment</input_port>
       <input_port name="lead_margin_s" type="double" default="0.05">added to the slowest recent plan</input_port>
       <output_port name="start" type="StartState">the predicted state at that time</output_port>
-    </Action>
-    <Action ID="SubmitTrajectory" _mock_duration_ms="0">
-      <input_port name="motion" type="">a pick bundle, a ready motion or a reaction</input_port>
-      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
-      <input_port name="state" type="JointState">measured joints of this period</input_port>
-      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick, whatever the motion's own start time</input_port>
-      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
-      <output_port name="submission" type="Submission">the controller's answer, or why nothing was sent</output_port>
     </Action>
     <Action ID="ViewClearTime" _mock_duration_ms="0">
       <inout_port name="motion" type="">a planned pick or a ready motion</inout_port>
@@ -75,6 +70,15 @@
       <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
       <input_port name="view_clear" type="bool" default="true">false: no trajectory carries a view-clear time</input_port>
       <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+    <SubTree ID="SubmitMotion">
+      <input_port name="motion" type="">a ready motion (or any motion with a segment and a start)</input_port>
+      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: a start from rest may also go to a controller holding after an abort</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
       <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
       <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
     </SubTree>

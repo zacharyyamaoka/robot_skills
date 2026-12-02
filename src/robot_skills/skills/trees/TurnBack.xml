@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Turn a pick back to ready before the jaw closes: WindDown's submit, score and record of the turn-back, verbatim.
+     Zach, 2026-12-02 (ruling R18): every submit comes from the small tree in the control loop, so the command part of
+     WindDown's turn-back is this subtree, ticked by thread control; the deciding (may it still turn back, the plan)
+     stays in WindDown on thread planning. The turn-back is sent for its own start time; the open attempt is scored
+     cancelled when the controller took it. A Sequence in WindDown, a ReactiveSequence here: every child answers in its
+     tick, so the two behave the same, and the reactive profile refuses at load anything slow on the control thread. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="TurnBack">
+    <ReactiveSequence name="TurnBack" _profile="reactive">
+      <SubmitTrajectory motion="{motion}" jtc="{jtc}" state="{state}" from_rest="false"
+                        executing="{executing}" submission="{submission}"/>
+      <ScoreAttempt plan="{attempt}" point="cancel" grasp_status="{grasp_status}" submission="{submission}"
+                    outcome="{outcome}" attempt="{attempt}"/>
+      <ForceSuccess name="Record">
+        <RecordDecision plan="{attempt}" point="cancel" grasp_status="{grasp_status}" submission="{submission}"
+                        outcome="{outcome}"/>
+      </ForceSuccess>
+    </ReactiveSequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="RecordDecision" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>
+      <input_port name="point" type="string">bottom, top, release, cancel or lost</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="reaction" type="Reaction">the reaction submitted at this point, if any</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to this point's submit</input_port>
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+    </Action>
+    <Action ID="ScoreAttempt" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>
+      <input_port name="point" type="string">start, bottom, top, release, cancel or lost</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="reaction" type="Reaction">the reaction submitted at this point, if any</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to this point's submit</input_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+    </Action>
+    <Action ID="SubmitTrajectory" _mock_duration_ms="0">
+      <input_port name="motion" type="">a pick bundle, a ready motion or a reaction</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick, whatever the motion's own start time</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: a start from rest may also go to a controller holding after an abort</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer, or why nothing was sent</output_port>
+    </Action>
+    <SubTree ID="TurnBack">
+      <input_port name="motion" type="">the turn-back to ready, planned while the pick was still turnable</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The planning thread's body of SubmitMotion: thread control ticks the subtree itself (ControlTree), and this
+     leaf hands the call site's ports down and mirrors its answer (TWO_LOOPS.md 2.1). Generated from the
+     subtree's model by tasks/two_loops.py (its write command); never edited by hand. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="SubmitMotion">
+    <HandDownSubmitMotion motion="{motion}" from_rest="{from_rest}" after_abort="{after_abort}" jtc="{jtc}" state="{state}" executing="{executing}" submission="{submission}"/>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="HandDownSubmitMotion" _mock_duration_ms="0">
+      <input_port name="motion" type="">a ready motion (or any motion with a segment and a start)</input_port>
+      <input_port name="from_rest" type="bool">true: start from the controller's hold on the next tick</input_port>
+      <input_port name="after_abort" type="bool">true: a start from rest may also go to a controller holding after an abort</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="submission" type="Submission">the controller's answer to the last submit</input_port>
+    </Action>
+    <SubTree ID="SubmitMotion">
+      <input_port name="motion" type="">a ready motion (or any motion with a segment and a start)</input_port>
+      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: a start from rest may also go to a controller holding after an abort</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

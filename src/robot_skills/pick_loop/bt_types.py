@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Literal
 
 import numpy as np
@@ -38,7 +39,9 @@ REACTION_KINDS = ("place", "reattempt", "ready")
 # "stranded" = held at the top of the lift and no place could be submitted.
 PICK_RESULTS = ("pending", "success", "fail", "cancelled", "refused", "stranded")
 # The decision points of one bundle, in the order they come. "cancel" and "lost" close it without a grasp verdict.
-DECISION_POINTS = ("start", "bottom", "top", "release", "cancel", "lost")
+# "aborted" and "tripped" close the open attempt on a fault, "settled" closes a stranded one once the hand is empty
+# (Zach, 2026-12-02, ruling R20: a failure never ends the run; TWO_LOOPS.md 4.3).
+DECISION_POINTS = ("start", "bottom", "top", "release", "cancel", "lost", "aborted", "tripped", "settled")
 
 
 def duration_of(trajectory: JointTrajectory) -> float:
@@ -279,6 +282,13 @@ class JtcStatus:
     pending: tuple[str, float | None] | None  # (name, at_s) of the trajectory waiting for its switch time
     dt_s: float  # the control period: what makes "the next controller step crosses this time" computable
     stamp_s: float  # loop time of the snapshot
+    # The controller's own `prediction()`, taken ONCE when the snapshot was: `prediction.predicted_state(at_s)` is what
+    # it will command at `at_s` on the active clock. WHY on the snapshot (Zach, 2026-12-02, ruling R18: planning is not
+    # in the control loop; TWO_LOOPS.md P4): a planning-thread leaf never reaches the controller itself, whose state
+    # the control thread's tick replaces. compare=False: two snapshots of one instant are equal whatever object each
+    # carries. None: the controller has no prediction() (then no start can be computed from this snapshot).
+    prediction: Any = field(default=None, compare=False)
+    joint_names: tuple[str, ...] = ()  # the controller's joints, in its trajectory's order
 
 
 @dataclass(frozen=True)
@@ -296,6 +306,31 @@ class SubmitRequest:
     segment: MotionSegment
     at_s: float | None  # None = from rest, on the next tick
     with_measured: bool  # True: pass the measured state, so the start is checked against where the arm is
+
+
+@dataclass(frozen=True)
+class SubmitAnswer:
+    """The one type on `{submission}`: the controller's answer to a submit, or why nothing was sent, as one frozen
+    value (robot_controllers `Submission`'s five attributes).
+
+    WHY one type (TWO_LOOPS.md P3; ruling R11: a blackboard key holds one type for its whole life): a refusal before
+    sending and the controller's own answer used to be two types on one key."""
+
+    accepted: bool
+    reason: str
+    detail: str = ""
+    at_s: float | None = None
+    replaced: str = ""
+
+    @classmethod
+    def of(cls, answer: Any) -> SubmitAnswer | None:
+        """Any answer read by attribute (`Submission`, `SubmitRefusal`, this) as a SubmitAnswer; None stays None."""
+        if answer is None or isinstance(answer, SubmitAnswer):
+            return answer
+        at_s = getattr(answer, "at_s", None)
+        return cls(accepted=bool(getattr(answer, "accepted", False)), reason=str(getattr(answer, "reason", "") or ""),
+                   detail=str(getattr(answer, "detail", "") or ""), at_s=None if at_s is None else float(at_s),
+                   replaced=str(getattr(answer, "replaced", "") or ""))
 
 
 @dataclass(frozen=True)
@@ -342,6 +377,93 @@ class PickOutcome:
     attempts: tuple[AttemptOutcome, ...] = ()
 
 
+# ------------------------------------------------------------------------------------------------ the two loops
+
+
+@dataclass(frozen=True)
+class Request:
+    """One addressed call site in one planning tick: what the planning loop hands the control loop to run.
+
+    `id` is the bundle id for ExecuteGraspMotion (re-staged every tick: the control loop ignores an id it holds), and
+    `"<subtree>-<planning tick>-<n>"` for a one-shot (run once per id). `inputs` are the call site's handed-down
+    ports only, as they are (no copy)."""
+
+    subtree: str
+    id: str
+    inputs: Mapping[str, Any]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.inputs, MappingProxyType):
+            object.__setattr__(self, "inputs", MappingProxyType(dict(self.inputs)))
+
+
+@dataclass(frozen=True)
+class HandedDown:
+    """DOWN: written by thread `planning` only, replaced whole once per planning tick (TWO_LOOPS.md 3.1)."""
+
+    stamp_s: float  # loop time of the up record this planning tick read: also the planning loop's heartbeat
+    tick: int  # the planning tick that wrote it
+    execute: Request | None  # the newest ExecuteGraspMotion request staged this tick; None changes nothing
+    one_shots: tuple[Request, ...]  # at most one per one-shot subtree
+    stopping: bool  # winding down, recovering, or a fault open
+    camera_trigger: PhotoRequest | None  # a photo the planning tree asked for (the camera is the control thread's)
+    cleared_faults: tuple[str, ...]  # LoopFault ids the planning tree has cleared: the control side drops them
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What one addressed subtree answered the control loop's tick of one request: SUCCESS or FAILURE (for
+    ExecuteGraspMotion SUCCESS = the attempt is open, FAILURE = it is over), and its submit's answer."""
+
+    subtree: str
+    id: str
+    status: str
+    period: int  # the control period it was given in
+    submission: SubmitAnswer | None = None
+
+
+@dataclass(frozen=True)
+class LoopFault:
+    """A fault of one loop that the planning tree must recover from (Zach, 2026-12-02, ruling R20: "you just deal
+    with it, and then the behavior tree just keeps on ticking")."""
+
+    kind: str  # "write_refused" | "control_tree_error" | "planning_tree_error" | "planning_stalled"
+    reason: str
+    detail: str
+    stamp_s: float
+    id: str  # "<side>-<count>": unique per fault, so a cleared fault is never raised again
+
+
+@dataclass(frozen=True)
+class ReportedUp:
+    """UP: written by thread `control` only, replaced whole once per control period (TWO_LOOPS.md 3.1)."""
+
+    period: int
+    stamp_s: float
+    state: Any  # JointState: measured this period
+    grasp_status: Any  # GraspStatus
+    jtc: JtcStatus  # with its frozen prediction
+    executing: Executing
+    outcome: PickOutcome | None
+    attempt: PlanBundle | None
+    answers: Mapping[str, Answer]  # per subtree, the NEWEST answer; kept until a newer request id of it runs
+    faults: tuple[LoopFault, ...]  # control-side faults not yet acknowledged by HandedDown (oldest first, at most 8)
+    writes_refused: bool
+    stop_requested: bool
+    stop_reason: str
+    photos: tuple[Any, ...]  # the last 8 tagged frames the control period polled
+    planning_stalled: bool
+
+
+@dataclass(frozen=True)
+class ClearVerdict:
+    """The cell's answer to "clear this fault" (`clear(fault, jtc)`): the rig binds its in-session trip recovery, sim
+    binds a function that always clears. A refusal ends the run with its reason (ruling R20)."""
+
+    cleared: bool
+    reason: str = ""
+
+
 @dataclass(frozen=True)
 class PickHistory:
     """The counts the trees decide on (never the ledger's)."""
@@ -359,10 +481,14 @@ __all__ = [
     "PICK_RESULTS",
     "REACTION_KINDS",
     "SEGMENT_KINDS",
+    "Answer",
     "AttemptOutcome",
+    "ClearVerdict",
     "Executing",
+    "HandedDown",
     "JtcStatus",
     "Leg",
+    "LoopFault",
     "MotionSegment",
     "PhotoRequest",
     "PickHistory",
@@ -374,8 +500,11 @@ __all__ = [
     "Proposals",
     "Reaction",
     "ReadyMotion",
+    "ReportedUp",
+    "Request",
     "Stage",
     "StartState",
+    "SubmitAnswer",
     "SubmitRefusal",
     "SubmitRequest",
     "duration_of",
