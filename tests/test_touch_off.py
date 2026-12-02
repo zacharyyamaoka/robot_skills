@@ -441,3 +441,32 @@ def test_the_contact_is_read_from_the_press_not_from_the_hold_after_the_trip():
              "trip_index": trip, "t_s": t.tolist()}
     travel = contact_travel(trace)
     assert abs(travel - s0) < 1e-4, f"contact read {(travel - s0) * 1e3:+.3f} mm off"
+
+
+def test_a_leg_into_a_touch_passes_through_its_vias():
+    """The touch-scene planner routes a leg around a post with vias: the approach must command each via point in order
+    (joint moves through them), then the touch reads as before."""
+    from robot_skills.skills.calibrate.touch_off import Touch, TouchOffController, TouchOffSpec
+
+    vias = ((0.26, 0.05, 0.03), (0.23, -0.04, 0.025))
+    spec = _spec(samples=1, touches=(Touch("t000", (0.2, 0.0, 0.010)), Touch("t001", (0.21, 0.0, 0.010), via_xyz_m=vias)))
+    again = TouchOffSpec.from_dict(json.loads(json.dumps(spec.to_dict())))
+    assert again == spec and again.touches[1].via_xyz_m == vias
+    c = TouchOffController(_copy(), spec, NAMES)
+    plant = _Slide(0.0004, seed=5)
+    t, effort, commanded = 0.0, plant.effort(0.0), []
+    x, y = 0.2, 0.0
+    while not c.done and t < 120:
+        cmd = c.step(t, {"x_slide": x, "y_slide": y, "z_slide": plant.z}, {"x_slide": 0.0, "y_slide": 0.0, "z_slide": effort})
+        if cmd is None:
+            break
+        x, y = cmd.position["x_slide"], cmd.position["y_slide"]       # x, y follow their command (no friction)
+        commanded.append((cmd.touch, cmd.phase, x, y, cmd.position["z_slide"]))
+        effort = plant.effort(t)
+        t += 0.02
+        plant.step(t, cmd.position["z_slide"], cmd.feedforward["z_slide"])
+    leg = [r for r in commanded if r[0] == "t001" and r[1] == "approach"]
+    hits = [min(range(len(leg)), key=lambda i, v=v: math.dist(leg[i][2:], v)) for v in vias]
+    assert all(math.dist(leg[i][2:], v) < 1e-9 for i, v in zip(hits, vias)), "the leg must pass through each via"
+    assert hits == sorted(hits), "in order"
+    assert len(c.calls) == 2 and c.calls[1]["out"]["stopped_by"] == "force"

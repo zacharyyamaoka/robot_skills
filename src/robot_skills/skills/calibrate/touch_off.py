@@ -57,12 +57,16 @@ SPEC_SCHEMA = "bam-touch-off-spec/1"
 @dataclass(frozen=True)
 class Touch:
     """One proposed touch. `start_xyz_m` is the commanded tool point the guarded move starts from (above the surface's
-    seed), `approach_dir` the unit direction it moves along (base frame; (0, 0, -1) = straight down in a z-up frame)."""
+    seed), `approach_dir` the unit direction it moves along (base frame; (0, 0, -1) = straight down in a z-up frame).
+    `via_xyz_m`: tool points the leg INTO this touch passes through first, each a joint-space move (none: one move
+    straight to the touch's lifted top). WHY (the touch-scene planner, 2026-12-01): a leg from one face of a post to the
+    next, or past another post, cuts through the post; vias take it around."""
 
     name: str
     start_xyz_m: tuple[float, float, float]
     approach_dir: tuple[float, float, float] = (0.0, 0.0, -1.0)
     surface: str = "belt"
+    via_xyz_m: tuple[tuple[float, float, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -151,7 +155,9 @@ class TouchOffSpec:
         if data.pop("schema", SPEC_SCHEMA) != SPEC_SCHEMA:
             raise ValueError(f"not a {SPEC_SCHEMA} spec")
         data["touches"] = tuple(Touch(**{**t, "start_xyz_m": tuple(t["start_xyz_m"]),
-                                         "approach_dir": tuple(t["approach_dir"])}) for t in data["touches"])
+                                         "approach_dir": tuple(t["approach_dir"]),
+                                         "via_xyz_m": tuple(tuple(v) for v in t.get("via_xyz_m", ()))})
+                                for t in data["touches"])
         data["safety"] = SafetyTrip(**data["safety"])
         data["up_axis"] = tuple(data["up_axis"])
         return cls(**data)
@@ -381,7 +387,19 @@ class TouchOffController:
         above = -(spec.travel_z_m if spec.travel_z_m is not None else spec.retract_m + 0.004)
         self._tables = {t.name: _Table(rd, self.joint_names, t.start_xyz_m, _unit(t.approach_dir), above,
                                        spec.max_travel_m + 0.003, spec.table_step_m) for t in spec.touches}
+        # the vias' joints, solved here (no IK in a tick), each seeded from the next point along the leg (back from the top)
+        self._vias: dict[str, list[tuple[Any, Any]]] = {}
+        for t in spec.touches:
+            seed = dict(zip(self.joint_names, self._tables[t.name].q[0]))
+            chain = []
+            for via in reversed(t.via_xyz_m):
+                q = rd.inverse_kinematics(tuple(float(v) for v in via), seed=seed)
+                chain.append((np.array([float(q[j]) for j in self.joint_names]),
+                              np.array([float(rd.gravity_effort(q)[j]) for j in self.joint_names])))
+                seed = q
+            self._vias[t.name] = chain[::-1]
         self._queue = list(spec.touches)
+        self._legs: list[_JointLeg] = []
         self._phase = "idle"
         self._touch: Touch | None = None
         self._samples: list[dict[str, Any]] | None = None
@@ -489,9 +507,13 @@ class TouchOffController:
         q_top, ff_top, p_top, _ = tab.at(tab.s[0])
         here = np.asarray(self.rd.tool_position(dict(zip(self.joint_names, q_meas))), float)  # once per leg, not per tick
         ff_here = self._sent_ff if self._sent_ff is not None else ff_top
-        dist = float(np.linalg.norm(p_top - here))
-        self._leg = _JointLeg(q_meas.copy(), q_top, np.asarray(ff_here, float), ff_top,
-                              max(dist / self.spec.approach_speed_m_s, 0.2))
+        points = [(q_meas.copy(), np.asarray(ff_here, float), here)]
+        points += [(q, ff, np.asarray(self.rd.tool_position(dict(zip(self.joint_names, q))), float))
+                   for q, ff in self._vias.get(touch.name, ())]
+        points.append((q_top, ff_top, p_top))
+        self._legs = [_JointLeg(a[0], b[0], a[1], b[1], max(float(np.linalg.norm(b[2] - a[2])) / self.spec.approach_speed_m_s,
+                                                              0.2)) for a, b in zip(points, points[1:])]
+        self._leg = self._legs.pop(0)
         self._s_cmd = float(tab.s[0])
         self._settle_from = None
         self._phase = "approach"
@@ -507,6 +529,8 @@ class TouchOffController:
 
     def _approach(self, t, q_meas, effort=None) -> TouchCommand:
         np, spec, tab, leg = self._np, self.spec, self._table, self._leg
+        if leg.u >= 1.0 and self._legs:
+            self._leg = leg = self._legs.pop(0)
         if leg.u < 1.0:
             q_cmd = leg.q_from + leg.u * (leg.q_to - leg.q_from)
             # WHY bound the legs' lead too (the owner's review), on the drives that push (the watched ones): the wrists'
