@@ -171,8 +171,12 @@ SERVO = _gates("servo", "servo", [
 
 # ---- pendulum (child: its servo) ------------------------------------------------------------------------------------
 PENDULUM = _gates("pendulum", "pendulum", [
+    # WHY the CAD as the reference (2026-12-02, the rack's DAT push): the old target quoted "4.66 N.m measured" (the 10-23 sweep) with no
+    # source in the gate; the description's mass is the independent number, and 5 % of it holds both sweeps' spread (4.42 on 11-15)
     ("P1", "Gravity torque m*g*r within 5 % of the description", "identity",
-     "robot_skills.skills.system_id.mass_id.identify_masses", "|m*g*r - model| <= 5 % (pendulum_can11: 4.66 N.m measured)",
+     "robot_skills.skills.system_id.mass_id.identify_masses (on the rack: the runner's staircase holds, both sides paired)",
+     "|m*g*r - description| <= 5 % (pendulum_can11: CAD v1 one_dof_arm 1.99 kg x 9.81 x 0.217 m = 4.24 N.m; pendulum_can15: no CAD "
+     "mass, its twin of record's 0.117 N.m)",
      "his", "in_place", "auto", 120, "add a 10 % mass to the link"),
     ("P2", "Comes up from cold on its own", "bringup", COMMISSIONING + " (calibrate, home, electrical ramp)",
      "PreflightCheck SUCCESS from cold", "his", "in_place", "auto", 120, "make Home fail (unplug the encoder)"),
