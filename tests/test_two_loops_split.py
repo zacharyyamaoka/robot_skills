@@ -160,6 +160,19 @@ def test_s3_check_refuses_a_key_written_on_both_threads(tmp_path):
         two_loops.check(Repo.load(package), "PickLoopSequential", handdown=package / "tasks" / "two_loops" / "handdown")
 
 
+def test_s3_check_counts_an_erase_as_a_write(tmp_path):
+    """An UnsetBlackboard erases an entry, so it writes it: the planning tree erasing {outcome}, which ScoreAttempt
+    writes on thread control and the up record carries, is a second writer (TWO_LOOPS 2.4, one writer per key)."""
+    package = copy_package(tmp_path)
+    root_file = package / "tasks" / "trees" / "PickLoopSequential.xml"
+    text = root_file.read_text()
+    tally = '<Tally outcome="{outcome}" history="{history}" picks_done="{picks_done}"/>'
+    assert text.count(tally) == 1
+    root_file.write_text(text.replace(tally, '<UnsetBlackboard key="outcome"/>\n                ' + tally))
+    with pytest.raises(two_loops.SplitRefused, match="'outcome' is written on both threads.*UnsetBlackboard"):
+        two_loops.check(Repo.load(package), "PickLoopSequential", handdown=package / "tasks" / "two_loops" / "handdown")
+
+
 def test_s3_check_refuses_a_planning_leaf_that_uses_the_controller(tmp_path):
     package = copy_package(tmp_path)
     leaf = package / "skills" / "leaves" / "start_from_rest.py"
