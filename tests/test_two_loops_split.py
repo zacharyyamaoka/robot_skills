@@ -201,6 +201,77 @@ def test_wind_down_raises_its_flag_by_copying_the_cell_s_true_never_a_literal():
         assert (call.get("always_true"), call.get("winding_down")) == ("{always_true}", "{winding_down}"), root_id
 
 
+def checked(package: Path, root_id: str = "PickLoopSequential", **options) -> None:
+    """`two_loops.check` on a planted copy of the package: its hand-down bodies and its ControlTree."""
+    two_loops.check(Repo.load(package), root_id, handdown=package / "tasks" / "two_loops" / "handdown",
+                    control_tree=package / "tasks" / "two_loops" / "ControlTree.xml", **options)
+
+
+def plant(path: Path, old: str, new: str) -> None:
+    text = path.read_text()
+    assert text.count(old) == 1, f"{path.name}: {old!r}"
+    path.write_text(text.replace(old, new))
+
+
+TALLY = '<Tally outcome="{outcome}" history="{history}" picks_done="{picks_done}"/>'
+
+
+@pytest.mark.parametrize("key", ["fault_point", "submission", "ExecuteGraspMotion_answer", "SubmitMotion_due"])
+def test_s3_check_refuses_a_planning_leaf_that_reads_a_key_only_thread_control_has(tmp_path, key):
+    """TWO_LOOPS 2.4: {fault_point}, {submission}, the rows' answers and due flags live on the control blackboard and
+    are read across the cut by nobody (the up record carries what planning may read). A planning leaf reading one
+    would read a key nothing on its thread writes."""
+    package = copy_package(tmp_path)
+    checked(package)  # the unplanted copy fits
+    plant(package / "tasks" / "trees" / "PickLoopSequential.xml", TALLY,
+          f'<ForceSuccess><IsTrue value="{{{key}}}"/></ForceSuccess>\n                ' + TALLY)
+    with pytest.raises(two_loops.SplitRefused, match=f"IsTrue .*reads '{key}' on thread planning"):
+        checked(package)
+
+
+def test_s3_check_refuses_a_control_tree_that_reads_a_key_nobody_gives_it(tmp_path):
+    package = copy_package(tmp_path)
+    marker = '<Inverter name="WritesTaken">'
+    plant(package / "tasks" / "two_loops" / "ControlTree.xml", marker,
+          '<IsTrue value="{a_key_nobody_gives}"/>\n              ' + marker)
+    with pytest.raises(two_loops.SplitRefused, match="ControlTree reads 'a_key_nobody_gives'"):
+        checked(package)
+
+
+def test_s3_check_refuses_a_control_tree_row_with_a_port_its_subtree_does_not_declare(tmp_path):
+    package = copy_package(tmp_path)
+    call = '<SubTree ID="SubmitMotion" motion='
+    plant(package / "tasks" / "two_loops" / "ControlTree.xml", call,
+          f'<SubTree ID="SubmitMotion" speed_scale="{{{down_key("SubmitMotion", "speed_scale")}}}" motion=')
+    with pytest.raises(two_loops.SplitRefused, match=r"row SubmitMotion gives \['speed_scale'\]"):
+        checked(package)
+
+
+def test_s3_check_refuses_a_hand_down_body_that_remaps_a_port_elsewhere(tmp_path):
+    """Every port of the hand-down body is remapped 1:1 to the call site's entry of the same name (TWO_LOOPS 2.1)."""
+    package = copy_package(tmp_path)
+    plant(package / "tasks" / "two_loops" / "handdown" / "ExecuteGraspMotion.xml", 'plan="{plan}"', 'plan="{other}"')
+    with pytest.raises(two_loops.SplitRefused, match="hand-down body .* of ExecuteGraspMotion"):
+        checked(package)
+
+
+def test_s3_check_refuses_a_wiring_table_without_a_hand_off_or_with_a_part_a_planning_leaf_uses_unbound():
+    from dataclasses import replace
+
+    from robot_skills.pick_loop import bt_parts
+
+    names = (*bt_parts.LOOP_PARTS, *bt_parts.DEVICE_PARTS, *bt_parts.FUNCTION_PARTS)
+    bound = bt_parts.CellWiring(**{name: object() for name in names})
+    for root_id in ROOTS:
+        two_loops.check(repo(), root_id, wiring=bound)
+    with pytest.raises(two_loops.SplitRefused, match="binds a handoff"):
+        two_loops.check(repo(), "PickLoopSequential", wiring=replace(bound, handoff=None))
+    with pytest.raises(two_loops.SplitRefused, match="DetectGrasps .*uses 'detect'.* does not bind"):
+        two_loops.check(repo(), "PickLoopSequential", wiring=replace(bound, detect=None))
+    # the controller is never a planning leaf's part: a planning wiring built with jtc=None still fits
+    two_loops.check(repo(), "PickLoopSequential", wiring=replace(bound, jtc=None))
+
+
 # ------------------------------------------------------------------------------------------------ S4
 
 
