@@ -182,6 +182,35 @@ def hold_at(position):
     return trajectory
 
 
+def predicted(trajectory, clock_s: float, pending, at_s: float):
+    """What the scripted controller commands at `at_s` on its active clock: the active trajectory, or the pending one
+    from its switch time; held at rest after the end."""
+    clock = float(at_s)
+    if pending is not None:
+        switch_s = clock_s if pending[1] is None else pending[1]
+        if at_s >= switch_s:
+            trajectory, clock = pending[2], float(at_s) - switch_s
+    times = np.asarray(trajectory.t, dtype=float) - float(trajectory.t[0])
+    position = np.array([np.interp(clock, times, trajectory.positions[:, joint]) for joint in range(len(JOINTS))])
+    velocity = np.array([np.interp(clock, times, trajectory.velocities[:, joint]) for joint in range(len(JOINTS))])
+    if clock >= times[-1]:
+        velocity = np.zeros(len(JOINTS))
+    return position, velocity, np.zeros(len(JOINTS))
+
+
+@dataclass(frozen=True)
+class ScriptedPrediction:
+    """The scripted controller's `prediction()`: its trajectory, clock and pending switch at one instant (each is
+    replaced whole by the controller, never changed in place)."""
+
+    trajectory: object
+    clock_s: float
+    pending: tuple | None
+
+    def predicted_state(self, at_s: float):
+        return predicted(self.trajectory, self.clock_s, self.pending, at_s)
+
+
 class ScriptedController:
     """The `jtc` part: one active trajectory, one pending one, and a switch that is exact in time.
 
@@ -251,17 +280,12 @@ class ScriptedController:
         return dropped is not None
 
     def predicted_state(self, at_s: float):
-        trajectory, clock = self.trajectory, float(at_s)
-        if self._pending is not None:
-            switch_s = self.clock_s if self._pending[1] is None else self._pending[1]
-            if at_s >= switch_s:
-                trajectory, clock = self._pending[2], float(at_s) - switch_s
-        times = np.asarray(trajectory.t, dtype=float) - float(trajectory.t[0])
-        position = np.array([np.interp(clock, times, trajectory.positions[:, joint]) for joint in range(len(JOINTS))])
-        velocity = np.array([np.interp(clock, times, trajectory.velocities[:, joint]) for joint in range(len(JOINTS))])
-        if clock >= times[-1]:
-            velocity = np.zeros(len(JOINTS))
-        return position, velocity, np.zeros(len(JOINTS))
+        return predicted(self.trajectory, self.clock_s, self._pending, at_s)
+
+    def prediction(self) -> "ScriptedPrediction":
+        """`predicted_state` frozen at this instant (robot_controllers `prediction()`): the loop puts it on the
+        `{jtc}` snapshot, and later ticks and submits never change it."""
+        return ScriptedPrediction(self.trajectory, self.clock_s, self._pending)
 
     def tick(self, state, dt: float):
         self.ticks += 1
