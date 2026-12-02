@@ -1,8 +1,8 @@
 """FitHandEye's second pass: refit once without the stops the left-out grade flags (Dec 2, after the sim proof).
 
 WHY: on the bam_fb_v2 twin, fitting on all 38 face-on stops put the worst belt pick place 0.64 mm off (median over 8
-hidden truths); refitting without the stops whose left-out error was over 3x the median gave 0.47 mm, better on all 8
-(box hand_eye_calibration_agent, analysis/hand-eye-subtree-2026-12-02.md). The cause was one stop where the arm itself
+hidden truths); refitting without the stops whose left-out error was over 3x the median gave 0.47 mm: better on 5 of 8,
+the same on the 3 where nothing was flagged (box hand_eye_calibration_agent, analysis/hand-eye-subtree-2026-12-02.md). The cause was one stop where the arm itself
 was 1.2 mm off. Zach's "fit on all" (2026-12-02: "I prefer to overfit to reality") still holds as the first pass and
 the grade; the second pass only drops a stop the arm's own model disagrees with.
 
