@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  HandEyeCalibration: where the overhead camera is, from marker #20 on the hand held face-on to it, checked against the
+  belt the arm feels. Zach, 2026-12-02: "I want a skill Hand Eye Calibration. I want to just run it and it should do all
+  of this ... I just want a sub tree for hand eye calibration."
+
+  Steps:
+    IsHandEyeFresh     the installed camera_pose is younger than 24 h and its own last check passed -> skip all
+    EnsureBeltFelt     IsBeltFeltFresh (>= 3 touches, not in a line, < 24 h old, since the current homing)
+                       else TouchBelt (four guarded touch-offs at the box's corners)
+    PlanHandEyeStops   face-on stops: a grid over the workspace box at each height + N random, the hand turned so
+                       marker #20 faces the camera; grid points it cannot reach face-on are listed, never dropped
+    CollectHandEye     move, settle, capture at each stop; park; one look at the empty belt
+    FitHandEye         camera (+ #20's mount) fitted on ALL stops; each stop left out once, as its grade; then
+                       refit once without the few stops (at most a quarter) the grade flags, > 3x the median
+    CheckHandEye       (a) per stop: error at the marker, px and mm across the line of sight, left out of the fit
+                       (b) belt: felt minus seen per touch through the candidate camera, and the deviation map; gates
+    PromoteHandEye     install camera_pose only if every gate passed; the report and run.rrd are saved either way
+
+  In:  the robot's description (rd): hand_eye_arm() (FK of the marker's link, the claw's floor points, joint limits,
+       seeds), fiducials (#20's mount on the hand), intrinsics, camera_prior (CAD is enough to face the camera),
+       hand_eye_workspace (x/y ranges, heights over the belt, grid step, N random, the claw's 15 mm belt floor),
+       hand_eye_park, tool_pose(joint_state), joint_limits(); the driver: run(HwCommandSequence), touch_off(spec),
+       save_hand_eye(report), clock_s(). Blackboard: {camera_pose}, {camera_pose_check}, {belt_touches}, {homed_at_s}.
+       Thresholds: max_age_s and the gates are ports below.
+  Out: {camera_pose} (PoseStamped, stamped), written only on a pass, with {camera_pose_check}; {hand_eye_report}, the
+       HandEyeReport (per stop: where, facing angle, fit and left-out residual in px and mm; per touch: felt minus seen
+       in mm; the belt deviation map; the verdict and each gate's reason); run.rrd, written by the driver.
+-->
+<root BTCPP_format="4">
+  <BehaviorTree ID="HandEyeCalibration">
+    <Fallback name="HandEyeCalibration">
+      <IsHandEyeFresh camera_pose="{camera_pose}" check="{camera_pose_check}" max_age_s="86400"/>
+      <Sequence name="Recalibrate">
+        <Fallback name="EnsureBeltFelt">
+          <IsBeltFeltFresh touches="{belt_touches}" homed_at_s="{homed_at_s}" max_age_s="86400"/>
+          <TouchBelt touches="{belt_touches}"/>
+        </Fallback>
+        <PlanHandEyeStops camera_pose="{camera_pose}" plan="{hand_eye_plan}"/>
+        <CollectHandEye plan="{hand_eye_plan}" views="{hand_eye_views}" belt_look="{belt_look}"/>
+        <FitHandEye views="{hand_eye_views}" camera_pose="{camera_pose}" fit="{hand_eye_fit}"/>
+        <CheckHandEye fit="{hand_eye_fit}" plan="{hand_eye_plan}" touches="{belt_touches}" belt_look="{belt_look}"
+                      report="{hand_eye_report}"/>
+        <PromoteHandEye report="{hand_eye_report}" camera_pose="{camera_pose}" check="{camera_pose_check}"/>
+      </Sequence>
+    </Fallback>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="CheckHandEye" _mock_duration_ms="1000">
+      <input_port name="fit" type="HandEyeFit" default="{hand_eye_fit}">FitHandEye's fit</input_port>
+      <input_port name="plan" type="HandEyeStopPlan" default="{hand_eye_plan}">the stop plan (where each stop is, its facing angle, the points not reached)</input_port>
+      <input_port name="touches" type="BeltTouches" default="{belt_touches}">the felt belt points</input_port>
+      <input_port name="belt_look" type="BeltLook" default="{belt_look}">the belt as the camera sees it, camera frame</input_port>
+      <input_port name="min_stops_seen" type="int" default="12">the camera must see the marker at this many stops</input_port>
+      <input_port name="max_left_out_p95_mm" type="double" default="1.0">95 % of stops, each left out, within this across the line of sight, mm</input_port>
+      <input_port name="min_touches" type="int" default="3">belt touches, not in a line</input_port>
+      <input_port name="belt_tolerance_mm" type="double" default="1.0">every touch: felt minus seen within this, mm</input_port>
+      <output_port name="report" type="HandEyeReport">per stop and per touch rows, the belt map, every gate and its verdict</output_port>
+    </Action>
+    <Action ID="CollectHandEye" _mock_duration_ms="150000">
+      <input_port name="plan" type="HandEyeStopPlan" default="{hand_eye_plan}">PlanHandEyeStops' plan</input_port>
+      <input_port name="camera" type="string" default="overhead">the camera's device address in the driver</input_port>
+      <input_port name="marker_id" type="int" default="20">the hand marker's id</input_port>
+      <input_port name="max_belt_points" type="int" default="20000">thin the belt look to at most this many points</input_port>
+      <output_port name="views" type="HandEyeViews">per stop: measured joints, tool pose on the model, the marker's corners (or none)</output_port>
+      <output_port name="belt_look" type="BeltLook">the empty belt as the camera sees it: {points_camera_m, stamp}</output_port>
+    </Action>
+    <Action ID="FitHandEye" _mock_duration_ms="5000">
+      <input_port name="views" type="HandEyeViews" default="{hand_eye_views}">CollectHandEye's views</input_port>
+      <input_port name="camera_pose" type="PoseStamped" default="{camera_pose}">the installed camera pose, if any: the fit starts there</input_port>
+      <input_port name="marker_id" type="int" default="20">the hand marker's id</input_port>
+      <output_port name="fit" type="HandEyeFit">the camera fitted on all stops (less the few the grade flags) and one row per stop (fit and left-out residual, px and mm)</output_port>
+    </Action>
+    <Condition ID="IsBeltFeltFresh" _mock_duration_ms="0">
+      <input_port name="touches" type="BeltTouches" default="{belt_touches}">felt belt points {points: [{name, xyz_base_m, stamp}]}</input_port>
+      <input_port name="homed_at_s" type="double" default="{homed_at_s}">when the arm was last homed, unix s</input_port>
+      <input_port name="max_age_s" type="double" default="86400">younger than this, s (24 h)</input_port>
+    </Condition>
+    <Condition ID="IsHandEyeFresh" _mock_duration_ms="0">
+      <input_port name="camera_pose" type="PoseStamped" default="{camera_pose}">the installed camera pose, base from camera, stamped</input_port>
+      <input_port name="check" type="HandEyeCheck" default="{camera_pose_check}">the last check of that pose: passed, camera_pose_stamp, stamp</input_port>
+      <input_port name="max_age_s" type="double" default="86400">younger than this, s (24 h)</input_port>
+    </Condition>
+    <Action ID="PlanHandEyeStops" _mock_duration_ms="2000">
+      <input_port name="camera_pose" type="PoseStamped" default="{camera_pose}">the installed camera pose, if any: the stops face it (else the description's prior)</input_port>
+      <input_port name="marker_id" type="int" default="20">the hand marker's id</input_port>
+      <output_port name="plan" type="HandEyeStopPlan">the stops in flying order, the points not reached, the box</output_port>
+    </Action>
+    <Action ID="PromoteHandEye" _mock_duration_ms="0">
+      <input_port name="report" type="HandEyeReport" default="{hand_eye_report}">CheckHandEye's report</input_port>
+      <output_port name="camera_pose" type="PoseStamped">the installed camera pose, written only on a pass</output_port>
+      <output_port name="check" type="HandEyeCheck">{passed, camera_pose_stamp, stamp, gates} of the installed pose, written only on a pass</output_port>
+    </Action>
+    <Action ID="TouchBelt" _mock_duration_ms="120000">
+      <output_port name="touches" type="BeltTouches">the felt belt points {points: [{name, xyz_base_m, stamp}], stamp}</output_port>
+    </Action>
+  </TreeNodesModel>
+</root>
