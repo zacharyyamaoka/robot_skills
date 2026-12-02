@@ -16,6 +16,9 @@ dependencies = ["robot-msgs"]
 # behaviour trees with robot_bt, the tool; a skill-only user (a homing agent) never installs it. robot_bt no longer
 # imports robot_skills, so there is no cycle. `pip install robot-skills[bt]`.
 bt = ["robot-bt"]
+# WHY an extra: only skills/contact (follow_surface) drives a controller; it imports robot_controllers lazily, so the
+# rest of the package never needs it. `pip install robot-skills[contact]`.
+contact = ["robot-controllers"]
 
 [dependency-groups]
 # WHY bam-belt-background (test only): tests/test_capture_background.py drives CaptureBackground against the real world-model
@@ -27,6 +30,7 @@ dev = ["pytest", "robot-bt", "bam-belt-background"]
 # WHY path sources: local repos, not on PyPI (robot_bt's pyproject does the same)
 robot-msgs = { path = "../robot_msgs", editable = true }
 robot-bt = { path = "../robot_bt", editable = true }
+robot-controllers = { path = "../robot_controllers", editable = true }
 bam-belt-background = { path = "../mdp/agent/world_model/bam_belt_background", editable = true }
 
 [project.scripts]

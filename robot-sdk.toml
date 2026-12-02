@@ -7,7 +7,7 @@ role = "library"
 # import robot_bt (the `bt` extra). skills/ stays leaf-like inside it: imports point down only (tests/test_layers.py).
 layer = "outer"
 one_line = "Everything the robot can do: skills (pick and place, homing, calibration, system id, recovery) as typed plans, and the tasks and missions that compose them as behaviour trees"
-summary = "Robot operations a script, an operator interface or a behaviour tree can call. Planners return typed plans (robot_msgs.control sequences) for run_sequence / run_hw_sequence; identifiers read the resulting recordings back into fitted values. The robot-specific executor comes from the deployment, so a skill is written once and runs on the twin and the rig."
+summary = "Robot operations a script, an operator interface or a behaviour tree can call, including following a surface at a set force and naming where it ends (follow_surface, on robot_controllers' force admittance controller). Planners return typed plans (robot_msgs.control sequences) for run_sequence / run_hw_sequence; identifiers read the resulting recordings back into fitted values. The robot-specific executor comes from the deployment, so a skill is written once and runs on the twin and the rig."
 use_when = "Writing a robot operation that a behaviour tree or an operator calls (a skill: pick and place, homing, calibration, system identification, recovery, speed and tracking checks), or a job composed of skills (a task: PreflightCheck before every script, Bringup, acceptance tests) or a cell goal (a mission). Grow it here before writing one inside a deployment; robot_bt is only the tool that ticks the trees."
 
 [links]
@@ -246,6 +246,11 @@ symbol = "robot_skills.skills.conditions.slip"
 
 [[boxes]]
 place = "mind.policy.skill.motion"
+name = "Follow a surface at a set force (names the surface step)"
+symbol = "robot_skills.skills.contact.follow_surface.FollowSurface"
+
+[[boxes]]
+place = "mind.policy.skill.motion"
 name = "Recover to ready"
 symbol = "robot_skills.skills.recover"
 
@@ -296,3 +301,9 @@ note = "power-cycle handling, homing, warm up (trees/Bringup.xml, BringupForTest
 place = "mind.policy.skill.calibration"
 name = "Warm up (is this arm safe to run fast today)"
 path = "src/robot_skills/tasks/trees/WarmUp.xml"
+
+[[consumes]]
+type = "robot_msgs.sensor.JointState"
+symbols = [
+  "robot_skills.skills.contact.follow_surface.FollowSurface.tick",
+]

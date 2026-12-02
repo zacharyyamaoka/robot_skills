@@ -42,6 +42,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 import numpy as np
+from robot_msgs.sensor import JointState
 
 PHASES: tuple[str, ...] = ("tare", "approach", "follow", "step_hold", "end_hold", "abort_hold", "recheck_lift",
                            "recheck_back", "recheck_approach", "recheck_follow")
@@ -295,7 +296,7 @@ class FollowSurface:
         velocity = (end - start) / duration if w < 1.0 else np.zeros(3)
         return AdmittanceSetpoint(position, velocity, self._rotation), w >= 1.0
 
-    def tick(self, state: Any, dt: float):
+    def tick(self, state: JointState, dt: float):
         from robot_controllers.controllers.cartesian_admittance import AdmittanceSetpoint
 
         spec, ctrl = self.spec, self.controller
