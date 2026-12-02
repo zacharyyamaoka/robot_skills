@@ -60,6 +60,10 @@ SCENARIO_DIR = PACKAGE / "tasks" / "scenarios" / "pick_trees"
 PICK_SUBTREES = ("GetGrasp", "PlanGraspMotion", "ExecuteGraspMotion", "GoToReady", "WindDown", "RefreshProposals",
                  "PrepareProposals")
 PICK_LOOPS = ("PickLoopSequential", "PickLoopContingent", "PickLoopConcurrent")
+#: The subtrees the two-loop split extracts from the ten (TWO_LOOPS.md 1.1, 4.4: the controller commands of GoToReady
+#: and WindDown, Recover's settle, Recover). Linked beside the ten so the trees that call them load; each is ticked
+#: only through its caller, and one that is not written yet is not linked.
+SPLIT_SUBTREES = ("SubmitMotion", "TurnBack", "CancelQueuedPick", "SettleHand", "Recover")
 READY = (0.0, 0.0)
 BIN = (-0.6, 0.3)
 TOLERANCE_S = 1e-9
@@ -115,10 +119,13 @@ def make_tree_folder(folder: Path) -> Path:
     for path in sorted((PACKAGE / "skills" / "leaves").glob("*.py")):
         if path.name.startswith("_") or "\nUSES = " in path.read_text():
             os.symlink(path, leaves / path.name)
-    for layer, names in (("skills", PICK_SUBTREES), ("tasks", PICK_LOOPS)):
+    for layer, names in (("skills", PICK_SUBTREES + SPLIT_SUBTREES), ("tasks", PICK_LOOPS)):
         (folder / layer / "trees").mkdir(parents=True, exist_ok=True)
         for name in names:
-            os.symlink(PACKAGE / layer / "trees" / f"{name}.xml", folder / layer / "trees" / f"{name}.xml")
+            source = PACKAGE / layer / "trees" / f"{name}.xml"
+            if name in SPLIT_SUBTREES and not source.exists():
+                continue
+            os.symlink(source, folder / layer / "trees" / f"{name}.xml")
     for name, body in HARNESSES.items():
         (folder / "tasks" / "trees" / f"{name}.xml").write_text(
             f'<root BTCPP_format="4">\n  <BehaviorTree ID="{name}">\n    {body}\n  </BehaviorTree>\n</root>\n')
