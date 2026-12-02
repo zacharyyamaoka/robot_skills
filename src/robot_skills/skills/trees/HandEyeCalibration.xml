@@ -11,7 +11,8 @@
     PlanHandEyeStops   face-on stops: a grid over the workspace box at each height + N random, the hand turned so
                        marker #20 faces the camera; grid points it cannot reach face-on are listed, never dropped
     CollectHandEye     move, settle, capture at each stop; park; one look at the empty belt
-    FitHandEye         camera (+ #20's mount) fitted on ALL stops; each stop left out once, as its grade
+    FitHandEye         camera (+ #20's mount) fitted on ALL stops; each stop left out once, as its grade; then
+                       refit once without the few stops (at most a quarter) the grade flags, > 3x the median
     CheckHandEye       (a) per stop: error at the marker, px and mm across the line of sight, left out of the fit
                        (b) belt: felt minus seen per touch through the candidate camera, and the deviation map; gates
     PromoteHandEye     install camera_pose only if every gate passed; the report and run.rrd are saved either way
@@ -68,7 +69,7 @@
       <input_port name="views" type="HandEyeViews" default="{hand_eye_views}">CollectHandEye's views</input_port>
       <input_port name="camera_pose" type="PoseStamped" default="{camera_pose}">the installed camera pose, if any: the fit starts there</input_port>
       <input_port name="marker_id" type="int" default="20">the hand marker's id</input_port>
-      <output_port name="fit" type="HandEyeFit">the camera fitted on all stops and one row per stop (fit and left-out residual, px and mm)</output_port>
+      <output_port name="fit" type="HandEyeFit">the camera fitted on all stops (less the few the grade flags) and one row per stop (fit and left-out residual, px and mm)</output_port>
     </Action>
     <Condition ID="IsBeltFeltFresh" _mock_duration_ms="0">
       <input_port name="touches" type="BeltTouches" default="{belt_touches}">felt belt points {points: [{name, xyz_base_m, stamp}]}</input_port>
