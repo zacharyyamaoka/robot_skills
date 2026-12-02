@@ -290,7 +290,11 @@ class ScriptedController:
     def tick(self, state, dt: float):
         self.ticks += 1
         if self.aborted:
-            return None, {}
+            if self._pending is None or self._pending[1] is not None:
+                return None, {}
+            # after an abort the one submit taken is from rest, and it runs from the next tick (joint_trajectory.py
+            # `submit`: "the one form taken after an abort"); tests/test_scripted_controller_matches_jtc.py pins it
+            self.aborted = False
         clock = self.clock_s + float(dt)
         if self._pending is not None:
             name, at_s, trajectory = self._pending
