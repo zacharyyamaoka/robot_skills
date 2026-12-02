@@ -418,3 +418,26 @@ def test_a_touch_that_cannot_read_lifts_after_the_press_timeout_and_aborts():
     assert pressing and pressing[-1][0] - pressing[0][0] <= 5.0 + 0.5, "pressed longer than the press timeout"
     lift = [r for r in rows if r[1] == "lift"]
     assert lift and max(r[4] for r in lift) <= max(r[4] for r in descent) + 1e-9
+
+
+def test_the_contact_is_read_from_the_press_not_from_the_hold_after_the_trip():
+    """UR5e post touches (2026-12-01): a hard surface stops the tool within ~3 exchanges, then the hold after the trip
+    drops the push (the force reads ~-18 N). The selection's centred mean pulled those post-trip readings onto the trip's
+    own samples, found no loaded stretch, and fell back to the 0.3 s tail of free-air travel: 0.2-0.6 mm early."""
+    from robot_skills.skills.calibrate.touch_off import contact_travel
+
+    rng = np.random.default_rng(7)
+    dt, speed, s0 = 0.01, 0.005, 0.025
+    t = np.arange(0.0, 5.5, dt)
+    s = np.minimum(speed * t, s0)
+    force = 0.6 * rng.standard_normal(t.size)
+    hit = int(np.argmax(s >= s0))
+    press = [2.1, 2.0, 4.1, 4.7]
+    trip = hit + len(press) - 1
+    force[hit:trip + 1] = press
+    force[trip + 1:] = -18.0
+    tared = np.arange(t.size) < trip - 1
+    trace = {"stopped_by": "force", "force_n": force.tolist(), "s_m": s.tolist(), "tared": tared.tolist(),
+             "trip_index": trip, "t_s": t.tolist()}
+    travel = contact_travel(trace)
+    assert abs(travel - s0) < 1e-4, f"contact read {(travel - s0) * 1e3:+.3f} mm off"

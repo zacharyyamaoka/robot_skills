@@ -222,11 +222,15 @@ def contact_travel(trace: Mapping[str, Any], low_sigma: float = 2.0, low_n: floa
     f = np.asarray(trace["force_n"], float)
     s = np.asarray(trace["s_m"], float)
     tared = np.asarray(trace["tared"], bool)
+    trip = int(trace["trip_index"])
     # WHY select on a smoothed force but fit the raw one: the loaded samples are found where the press clears the noise
-    # (a centred 5-sample mean, after the fact), the line is fitted on the raw readings so the smoothing adds no lag
+    # (a centred 5-sample mean, after the fact), the line is fitted on the raw readings so the smoothing adds no lag.
+    # WHY smooth only up to the trip (UR5e post touches, 2026-12-01): after the trip the hold drops the push, the force
+    # reads -18 N there, and a centred mean over it pulled the trip's own samples under the line, so the selection fell
+    # back to the 0.3 s tail of free-air travel and read the contact 0.2-0.6 mm early on a hard surface
     k = 5
-    smooth = np.convolve(np.pad(f, (k // 2, k // 2), mode="edge"), np.ones(k) / k, mode="valid")
-    free = smooth[tared]
+    smooth = np.convolve(np.pad(f[: trip + 1], (k // 2, k // 2), mode="edge"), np.ones(k) / k, mode="valid")
+    free = smooth[tared[: trip + 1]]
     if len(free) < 5:
         # a repeat tared with the last sample's tare: the force is tared already (baseline 0); the free-air noise is
         # read off this descent's first samples
@@ -238,8 +242,7 @@ def contact_travel(trace: Mapping[str, Any], low_sigma: float = 2.0, low_n: floa
         baseline = float(np.median(free))
     noise = 1.4826 * float(np.median(np.abs(free - baseline)))
     low = baseline + max(low_n, low_sigma * noise)
-    trip = int(trace["trip_index"])
-    head = smooth[: trip + 1]
+    head = smooth
     below = np.flatnonzero(head < low)
     start = int(below[-1]) + 1 if len(below) else 0
     sel = np.arange(max(0, start - 1), trip + 1)
