@@ -83,6 +83,44 @@ def test_the_records_are_frozen_values():
     assert SubmitAnswer.of(None) is None
 
 
+def test_a_record_copies_the_containers_it_is_given_so_its_writer_s_later_changes_never_show_through():
+    """TWO_LOOPS 3.1: the records are frozen and the values inside them immutable. The control period keeps its
+    answers in a dict whose entries it replaces (3.3) while the planning tick reads the up record on another thread;
+    a record holding the writer's own dict or list would change under its reader mid-tick, a torn read across threads
+    that breaks "one snapshot per planning tick" (checker defect 2 of the stage-1 fix). A read-only view over the
+    writer's live dict is still that dict, so it is copied too. The same holds for the down record and a request."""
+    older = Answer("TurnBack", "TurnBack-3-1", "SUCCESS", 7)
+    newer = Answer("TurnBack", "TurnBack-4-1", "FAILURE", 8)
+    trip = LoopFault("write_refused", "trip", "", 1.0, "control-1")
+    frame = Frame("snapshot-400", 0.42)
+    plain, behind_a_view = {"TurnBack": older}, {"TurnBack": older}
+    for answers, given in ((plain, plain), (behind_a_view, MappingProxyType(behind_a_view))):
+        faults, photos = [trip], [frame]
+        record = ReportedUp(period=1, stamp_s=1.0, state=None, grasp_status=None, jtc=jtc(), executing=Executing(),
+                            outcome=None, attempt=None, answers=given, faults=faults, writes_refused=False,
+                            stop_requested=False, stop_reason="", photos=photos, planning_stalled=False)
+        answers["TurnBack"] = newer  # the control period moves on: a newer request of the subtree ran
+        answers["SubmitMotion"] = Answer("SubmitMotion", "SubmitMotion-4-1", "SUCCESS", 8)
+        faults.append(LoopFault("write_refused", "trip", "", 1.1, "control-2"))
+        photos.append(Frame("snapshot-500", 0.52))
+        assert dict(record.answers) == {"TurnBack": older}, type(given).__name__
+        assert record.faults == (trip,) and record.photos == (frame,), type(given).__name__
+        assert isinstance(record.answers, MappingProxyType)
+        with pytest.raises(TypeError):
+            record.answers["TurnBack"] = newer
+    one_shots, cleared = [Request("TurnBack", "TurnBack-3-1", {"motion": "ready"})], ["control-1"]
+    down = HandedDown(stamp_s=1.0, tick=3, execute=None, one_shots=one_shots, stopping=False, camera_trigger=None,
+                      cleared_faults=cleared)
+    first = one_shots[0]
+    one_shots.append(Request("SubmitMotion", "SubmitMotion-3-1", {"motion": "ready"}))
+    cleared.append("control-2")
+    assert down.one_shots == (first,) and down.cleared_faults == ("control-1",)
+    inputs = {"motion": "ready"}
+    request = Request("TurnBack", "TurnBack-3-1", MappingProxyType(inputs))
+    inputs["motion"] = "somewhere else"
+    assert request.inputs["motion"] == "ready", "a request's inputs are what was staged, whatever the stager does next"
+
+
 def test_one_snapshot_per_planning_tick_and_one_down_record_per_tick():
     handoff = Handoff()
     assert handoff.up is None and handoff.down is None and handoff.take_down() is None
