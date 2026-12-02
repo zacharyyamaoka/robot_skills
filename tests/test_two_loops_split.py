@@ -13,7 +13,8 @@ Pinned here, each with a planted case that must be refused:
 - S2 each committed hand-down body has the ports of its subtree's model;
 - S2b a port added to one subtree's model makes `check` fail on ControlTree's row and on the hand-down body;
 - S3 `check` refuses a tree that writes {outcome} on both threads and a planning leaf that uses the controller, and
-  passes the three roots;
+  passes the three roots; every rule of TWO_LOOPS 2.4 has its own planted case (a part only thread control reaches,
+  each key the planning period writes from up, a hand-down leaf out of its subtree's port order, ...);
 - S4 ControlTree loads in both tree controllers and its reactive profile refuses an async leaf in the Commands row;
   it is loaded by tasks/two_loops.py from its own home, holds only stock nodes, leaves and the five subtrees, and its
   model is in sync;
@@ -226,6 +227,57 @@ def test_s3_check_refuses_a_planning_leaf_that_reads_a_key_only_thread_control_h
     plant(package / "tasks" / "trees" / "PickLoopSequential.xml", TALLY,
           f'<ForceSuccess><IsTrue value="{{{key}}}"/></ForceSuccess>\n                ' + TALLY)
     with pytest.raises(two_loops.SplitRefused, match=f"IsTrue .*reads '{key}' on thread planning"):
+        checked(package)
+
+
+@pytest.mark.parametrize("part", ["jtc", "hw", "grasp_monitor"])
+def test_s3_check_refuses_a_planning_leaf_that_uses_any_part_only_thread_control_reaches(tmp_path, part):
+    """TWO_LOOPS 1.2 and 2.4: a planning-thread leaf whose USES names the controller, the plant or the grasp monitor
+    is refused at build; those three are the control loop's alone (checker defect 5 of the stage-1 fix: only `jtc`
+    had a planted case, so a check that forgot `hw` and `grasp_monitor` stayed green)."""
+    package = copy_package(tmp_path)
+    checked(package)  # the unplanted copy fits
+    plant(package / "skills" / "leaves" / "start_from_rest.py", "USES = ()", f'USES = ("{part}",)')
+    refused = rf"StartFromRest at .* runs on thread planning and uses \['{part}'\]"
+    with pytest.raises(two_loops.SplitRefused, match=refused):
+        checked(package)
+
+
+#: What the planning period writes from ONE up record before every planning tick, as the contract lists it
+#: (TWO_LOOPS 2.3), written out here so the check's own list cannot drift from it unseen.
+CONTRACT_UP_KEYS = ("state", "grasp_status", "jtc", "executing", "outcome", "attempt", "writes_refused",
+                    "stop_requested", "stop_reason", "recover_fault", "planning_lead_s")
+
+
+def test_the_check_s_up_keys_are_the_contract_s():
+    assert sorted(two_loops.UP_KEYS) == sorted(CONTRACT_UP_KEYS)
+
+
+@pytest.mark.parametrize("key", CONTRACT_UP_KEYS)
+def test_s3_check_refuses_a_planning_node_that_writes_a_key_the_planning_period_writes_from_up(tmp_path, key):
+    """TWO_LOOPS 2.3 and 2.4: the planning period is the only writer of the up record's keys on thread planning, so
+    a node of the planning tree that writes one is a second writer, also for the keys no control-side NODE writes
+    (`writes_refused`, `planning_lead_s`, `recover_fault`: the periods' own; checker defect 5 of the stage-1 fix)."""
+    package = copy_package(tmp_path)
+    checked(package)
+    plant(package / "tasks" / "trees" / "PickLoopSequential.xml", TALLY,
+          f'<SetBlackboard value="{{always_true}}" output_key="{key}"/>\n                ' + TALLY)
+    with pytest.raises(two_loops.SplitRefused, match=f"'{key}' is written on both threads"):
+        checked(package)
+
+
+def test_s3_check_refuses_a_hand_down_leaf_whose_ports_are_out_of_its_subtree_s_order(tmp_path):
+    """TWO_LOOPS 2.1 and 2.4: a hand-down leaf has its subtree's ports one for one and in the model's order, as its
+    generated body declares them (checker defect 5 of the stage-1 fix: the rule had no planted case)."""
+    package = copy_package(tmp_path)
+    checked(package)
+    leaf = package / "skills" / "leaves" / "hand_down_turn_back.py"
+    lines = leaf.read_text().splitlines(keepends=True)
+    (motion,) = [line for line in lines if line.startswith('    "motion": ')]
+    (jtc,) = [line for line in lines if line.startswith('    "jtc": ')]
+    plant(leaf, motion + jtc, jtc + motion)
+    refused = "the leaf HandDownTurnBack must have TurnBack's ports in its order"
+    with pytest.raises(two_loops.SplitRefused, match=refused):
         checked(package)
 
 
