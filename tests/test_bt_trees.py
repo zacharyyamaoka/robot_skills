@@ -55,7 +55,8 @@ def test_one_tree_per_file_named_after_its_id():
         assert root.tag == "root" and root.get("BTCPP_format") == "4", path.name
         trees = root.findall("BehaviorTree")
         assert len(trees) == 1 and trees[0].get("ID") == path.stem, path.name
-        if path.stem in PICK_TREES:
+        if path.stem in (*PICK_TREES, "ControlTree"):
+            # (ControlTree: the control loop's root, scoped too; its rules are tests/test_two_loops_split.py's)
             # WHY not these (Zach, 2026-12-02, pick stack redo: "all data moves through ports; subtrees are scoped"):
             # the pick trees connect every port at the call site; their rule is test_the_pick_trees_are_scoped below
             continue
@@ -149,7 +150,7 @@ def test_the_pick_trees_are_scoped():
         for sub in body.iter("SubTree"):
             assert sub.get("_autoremap") is None, f"{path.name}: SubTree {sub.get('ID')} is scoped"
             declared = repo.subtrees[sub.get("ID")].ports
-            given = {name for name in sub.attrib if name not in ("ID", "name")}
+            given = {name for name in sub.attrib if name not in ("ID", "name", *ADDRESS_ATTRIBUTES)}
             assert given <= set(declared), f"{path.name}: {sub.get('ID')} has no port {sorted(given - set(declared))}"
             missing = {name for name, port in declared.items() if port["direction"] != "input"} - given
             assert not missing, f"{path.name}: {sub.get('ID')} outputs {sorted(missing)} are not connected"

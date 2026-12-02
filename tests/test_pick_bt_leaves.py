@@ -520,8 +520,9 @@ def test_submit_trajectory_sends_a_timed_start_as_it_is():
     on_the_move = rest_start(owner="place-1", at_s=0.5)
     bundle = bundle_for(start=on_the_move)
     measured = JointState(name=JOINTS, position=np.zeros(2), velocity=np.zeros(2))
-    result, written = tick("SubmitTrajectory", wiring(jtc=controller), motion=bundle, jtc=status("running"),
-                           state=measured, executing=Executing())
+    # the controller is still on the segment the start was planned on (else: owner_changed, TWO_LOOPS.md 3.3)
+    result, written = tick("SubmitTrajectory", wiring(jtc=controller), motion=bundle,
+                           jtc=status("running", active="place-1"), state=measured, executing=Executing())
     name, at_s, sent_measured, trajectory = controller.submits[0]
     assert result == "SUCCESS" and (name, at_s, sent_measured) == (bundle.primary.name, 0.5, None)
     assert trajectory is bundle.primary.trajectory  # the object itself: no copy
@@ -549,9 +550,13 @@ def test_submit_trajectory_starts_from_rest_only_at_rest_and_with_the_measured_j
 def test_submit_trajectory_reports_a_refusal_and_an_unset_motion_as_data():
     refusing = Controller(answer=REFUSED)
     timed = bundle_for(start=rest_start(owner="place-1", at_s=0.5))
-    result, written = tick("SubmitTrajectory", wiring(jtc=refusing), motion=timed, jtc=status("running"),
+    result, written = tick("SubmitTrajectory", wiring(jtc=refusing), motion=timed, jtc=status("running", active="place-1"),
                            executing=Executing())
     assert result == "FAILURE" and written == {"submission": SubmitAnswer.of(REFUSED)}  # executing keeps what it had
+    # planned on a segment the controller has left: refused before anything is sent
+    result, written = tick("SubmitTrajectory", wiring(jtc=refusing), motion=timed, jtc=status("running", active="ready-9"),
+                           executing=Executing())
+    assert result == "FAILURE" and written["submission"].reason == "owner_changed" and len(refusing.submits) == 1
     result, written = tick("SubmitTrajectory", wiring(jtc=refusing), motion=None, jtc=status("done"),
                            executing=Executing())
     assert result == "FAILURE" and written["submission"].reason == "no_motion" and len(refusing.submits) == 1

@@ -704,7 +704,8 @@ def test_submit_request_sends_a_timed_start_as_it_is_and_a_rest_start_only_at_re
     assert fn.submit_request(bundle, status("aborted"), Executing()).reason == "not_at_rest"
     # a bundle planned for a hand-over time carries that time
     timed = bundle_for(start=rest_start(owner="place-1", at_s=1.2))
-    assert fn.submit_request(timed, running, nothing) == SubmitRequest(timed.primary, 1.2, False)
+    on_the_place = status("running", active="place-1")  # the segment the start was planned on (TWO_LOOPS.md 3.3)
+    assert fn.submit_request(timed, on_the_place, nothing) == SubmitRequest(timed.primary, 1.2, False)
     ready = fn.ready_motion(place.segment.trajectory, rest_start())
     assert fn.submit_request(ready, done, Executing()) == SubmitRequest(ready.segment, None, True)
 
