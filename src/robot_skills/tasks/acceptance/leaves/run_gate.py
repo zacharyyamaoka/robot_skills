@@ -9,7 +9,8 @@ Real (a robot): calls `robot.run_gate(gate_id)` -> {"status", "evidence", option
 "value", "unit", "low", "high", "outcome"}]} (optional "duration_s", else the robot's
 `clock_s()` delta). A driver without `run_gate`, or a gate with
 `has_check="false"` (nothing proves it yet), records not_run: never a pass.
-`fail_reason` set: records the gate as failed at once (the bringup stage's PreflightCheck failed before it).
+`fail_reason` set: records the gate as failed at once (the bringup stage's PreflightCheck failed before it), or not_run when
+the driver says it refused to move (`robot.motion_refused`, a read-only driver: nothing was measured).
 """
 
 ID = "RunGate"
@@ -42,10 +43,16 @@ def _record(blackboard, gate_id, status, evidence, duration_s, measurements=()):
 
 def tick(blackboard, params):
     gate_id = params.get("gate_id") or ""
+    robot = params.get("robot")
     if params.get("fail_reason"):
+        # WHY not_run when the driver refused (2026-12-02, a rack `--ladder` run read S3 FAIL with nothing measured): a read-only
+        # driver (one that never moves the robot) cannot home, so PreflightCheck fails without the robot being tried; the driver
+        # says so in `motion_refused`, and "not measured" is not_run. A driver that tried and failed is still a fail.
+        refused = str(getattr(robot, "motion_refused", "") or "") if robot is not None else ""
+        if refused:
+            return _record(blackboard, gate_id, "not_run", {"reason": f"{params['fail_reason']}: {refused}"}, 0.0)
         return _record(blackboard, gate_id, "fail",
                        {"reason": params["fail_reason"], "last_error": blackboard.get("last_error")}, 0.0)
-    robot = params.get("robot")
     if robot is None:
         injected = gate_id in (blackboard.get("inject_fail") or [])
         return _record(blackboard, gate_id, "fail" if injected else "pass",
