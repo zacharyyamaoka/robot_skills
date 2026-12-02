@@ -12,7 +12,7 @@
         "tasks/trees/PickLoopContingent.xml:66",
         "tasks/trees/PickLoopSequential.xml:63"
       ],
-      "control_tree_row": "tasks/trees/ControlTree.xml:71",
+      "control_tree_row": "tasks/two_loops/ControlTree.xml:74",
       "ports": {
         "input": [
           "plan",
@@ -56,7 +56,7 @@
       "call_sites": [
         "skills/trees/GoToReady.xml:30"
       ],
-      "control_tree_row": "tasks/trees/ControlTree.xml:107",
+      "control_tree_row": "tasks/two_loops/ControlTree.xml:110",
       "ports": {
         "input": [
           "motion",
@@ -94,7 +94,7 @@
       "call_sites": [
         "skills/trees/WindDown.xml:56"
       ],
-      "control_tree_row": "tasks/trees/ControlTree.xml:83",
+      "control_tree_row": "tasks/two_loops/ControlTree.xml:86",
       "ports": {
         "input": [
           "motion",
@@ -132,7 +132,7 @@
       "call_sites": [
         "skills/trees/WindDown.xml:29"
       ],
-      "control_tree_row": "tasks/trees/ControlTree.xml:59",
+      "control_tree_row": "tasks/two_loops/ControlTree.xml:62",
       "ports": {
         "input": [
           "plan",
@@ -163,7 +163,7 @@
     "SettleHand": {
       "thread": "control",
       "call_sites": [],
-      "control_tree_row": "tasks/trees/ControlTree.xml:95",
+      "control_tree_row": "tasks/two_loops/ControlTree.xml:98",
       "ports": {
         "input": [
           "motion",
