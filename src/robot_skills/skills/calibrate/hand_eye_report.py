@@ -164,8 +164,9 @@ def check_hand_eye(fit: Any, plan: Any, touches: Any, belt_points_camera: Any, *
         if not passed:
             reasons.append(words)
 
-    gate("stops_seen", fit.stops_used, gates.min_stops_seen, fit.stops_used >= gates.min_stops_seen,
-         f"the camera saw the marker at {fit.stops_used} stops (need {gates.min_stops_seen})")
+    seen = sum(1 for row in fit.rows if row.get("seen"))     # seen, not installed: a dropped stop was still seen
+    gate("stops_seen", seen, gates.min_stops_seen, seen >= gates.min_stops_seen,
+         f"the camera saw the marker at {seen} stops (need {gates.min_stops_seen})")
     gate("left_out_p95_mm", p95, gates.max_left_out_p95_mm,
          fit.converged and math.isfinite(p95) and p95 <= gates.max_left_out_p95_mm,
          "the fit did not converge" if not fit.converged else

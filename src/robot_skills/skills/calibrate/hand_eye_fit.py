@@ -2,14 +2,24 @@
 
     views, belt = views_from_recording(description, recording, plan)       # what CollectHandEye captured
     fit = fit_hand_eye(views, intrinsics=camera_info, mount=marker_mount, camera_prior=prior_pose)
-    fit.camera        # base-from-camera, fitted on ALL stops: the pose that gets installed
+    fit.camera        # base-from-camera: the pose that gets installed (all stops, less any the grade flags)
     fit.rows          # per stop: the fit's residual and the residual with that stop left out, px and mm
+    fit.dropped       # the stops the second pass left out of the installed fit (usually none)
 
 WHY fit on all stops (Zach, 2026-12-02: "is it better to fit on the poses or not? I feel it's better to fit on them,
 no need for hold out ... I prefer to overfit to reality and just make sure we have examples that cover the
 distribution"): the installed camera uses every stop. Leaving one stop out at a time is kept only as the grade, because
 a refit costs compute, not arm time. The independent check that never enters the fit is the belt touch-off
 (hand_eye_report.check_hand_eye).
+
+WHY a second pass that drops flagged stops (the box's sim proof, Dec 2, hand_eye_calibration_agent
+analysis/hand-eye-subtree-2026-12-02.md): over 8 hidden truths on the bam_fb_v2 twin, the worst belt pick place was
+0.64 mm off fitted on all 38 stops and 0.47 mm refitted without the stops whose left-out error was over 3x the median,
+better on all 8. The cause was one stop where the arm itself was 1.2 mm off: the arm's model is held fixed, so a stop it
+gets wrong moves the camera. So the first pass still fits on all and grades each stop left out; then, if a few stops
+(at most a quarter) are over `drop_over_median` x the median left-out error, it refits once without them. More than a
+quarter flagged means the model is wrong, not one stop: nothing is dropped and the gates judge it. The grade (each
+row's left-out error) stays the first pass's, so a dropped stop still shows how far off it was.
 
 The fit: the camera's six numbers and the marker mount's six, damped Gauss-Newton on the marker's four corners at every
 stop (pixels, Huber-weighted so one bad detection cannot drag the rest), with the mount held near its CAD value by a
@@ -40,6 +50,9 @@ CAMERA_SIGMA_DEG = 20.0
 PIXEL_SIGMA_PX = 0.5
 HUBER_PX = 2.0
 ITERATIONS = 60
+DROP_OVER_MEDIAN = 3.0       # a stop is flagged when its left-out error is over 3x the median (the report's own rule)
+MAX_DROP_FRACTION = 0.25     # flag more than this and the model is wrong, not a stop: drop nothing
+MIN_STOPS_KEPT = 6
 LEFT_OUT_ITERATIONS = 25
 
 
@@ -82,6 +95,7 @@ class HandEyeFit:
     iterations: int
     base_frame: str = "base_link"
     marker_length: float = 0.0
+    dropped: tuple[str, ...] = ()   # seen stops the second pass left out of the installed fit
 
     def camera_pose(self) -> Any:
         from robot_msgs.geometry import Pose, PoseStamped
@@ -102,7 +116,7 @@ class HandEyeFit:
                 "mount_prior": np.asarray(self.mount_prior, float).tolist(), "k": np.asarray(self.k, float).tolist(),
                 "stamp": float(self.stamp), "rows": [dict(row) for row in self.rows], "stops_used": self.stops_used,
                 "fit_rms_px": self.fit_rms_px, "converged": self.converged, "iterations": self.iterations,
-                "base_frame": self.base_frame, "marker_length": self.marker_length,
+                "base_frame": self.base_frame, "marker_length": self.marker_length, "dropped": list(self.dropped),
                 "mount_change_mm": round(mm, 4), "mount_change_deg": round(deg, 4)}
 
     @classmethod
@@ -112,7 +126,8 @@ class HandEyeFit:
                    stamp=float(data["stamp"]), rows=tuple(dict(row) for row in data["rows"]),
                    stops_used=int(data["stops_used"]), fit_rms_px=data["fit_rms_px"], converged=bool(data["converged"]),
                    iterations=int(data["iterations"]), base_frame=data.get("base_frame", "base_link"),
-                   marker_length=float(data.get("marker_length", 0.0)))
+                   marker_length=float(data.get("marker_length", 0.0)),
+                   dropped=tuple(data.get("dropped", ())))
 
 
 def _angle_deg(rotation: np.ndarray) -> float:
@@ -193,9 +208,10 @@ class _Problem:
 def fit_hand_eye(views: Sequence[HandEyeView], *, intrinsics: Any, mount: Any, camera_prior: Any,
                  marker_length: float | None = None, base_frame: str = "base_link",
                  mount_sigma_m: float = MOUNT_SIGMA_M, mount_sigma_deg: float = MOUNT_SIGMA_DEG,
-                 left_out: bool = True) -> HandEyeFit:
+                 left_out: bool = True, drop_over_median: float | None = DROP_OVER_MEDIAN) -> HandEyeFit:
     """Fit the camera and the marker mount on every stop where the marker was seen; then refit once per stop with that
-    stop left out and predict it. `intrinsics`: a CameraInfo (or a 3x3 K), rectified; `mount`: the marker's
+    stop left out and predict it; then, unless `drop_over_median` is None, refit once without the few stops whose
+    left-out error is over that many times the median (see the module's WHY). `intrinsics`: a CameraInfo (or a 3x3 K), rectified; `mount`: the marker's
     FiducialMount (its CAD pose is the prior); `camera_prior`: base-from-camera to start from (CAD or the last pose)."""
     from robot_msgs.fiducial import marker_object_points
 
@@ -220,6 +236,20 @@ def fit_hand_eye(views: Sequence[HandEyeView], *, intrinsics: Any, mount: Any, c
                           fit_rms_px=math.nan, converged=False, iterations=0, base_frame=base_frame,
                           marker_length=length)
     x, converged, iterations = problem.solve(np.zeros(12), keep_all, ITERATIONS)
+    left_out_px: dict[int, np.ndarray] = {}
+    if left_out:
+        for i in seen:
+            keep = keep_all.copy()
+            keep[i] = False
+            x_out, _, _ = problem.solve(x, keep, LEFT_OUT_ITERATIONS)
+            left_out_px[i] = problem.project(x_out, tools[i:i + 1])[0][0]
+    first_depth = problem.project(x)[1]
+    flagged = _flagged(left_out_px, pixels, first_depth, 0.5 * (k[0, 0] + k[1, 1]), drop_over_median, len(seen))
+    keep_installed = keep_all.copy()
+    keep_installed[list(flagged)] = False
+    if flagged:
+        x, converged, extra = problem.solve(x, keep_installed, ITERATIONS)
+        iterations += extra
     fitted, depth = problem.project(x)
     f = 0.5 * (k[0, 0] + k[1, 1])
     rows = []
@@ -227,22 +257,37 @@ def fit_hand_eye(views: Sequence[HandEyeView], *, intrinsics: Any, mount: Any, c
         if not keep_all[i]:
             rows.append(_row(view, False, None, None, None, None, None, k))
             continue
-        predicted_left_out = None
-        if left_out:
-            keep = keep_all.copy()
-            keep[i] = False
-            x_out, _, _ = problem.solve(x, keep, LEFT_OUT_ITERATIONS)
-            predicted_left_out = problem.project(x_out, tools[i:i + 1])[0][0]
-        rows.append(_row(view, True, fitted[i], predicted_left_out, float(depth[i]), pixels[i], f, k))
-    corner_error = np.linalg.norm(fitted[keep_all] - pixels[keep_all], axis=2)
+        row = _row(view, True, fitted[i], left_out_px.get(i), float(depth[i]), pixels[i], f, k)
+        if row["left_out_px"] is not None:      # the grade is the first pass's: its depth too
+            row["left_out_mm"] = row["left_out_px"] * float(first_depth[i]) / f * 1e3
+        rows.append({**row, "used": bool(keep_installed[i]), "flagged": i in flagged})
+    corner_error = np.linalg.norm(fitted[keep_installed] - pixels[keep_installed], axis=2)
     return HandEyeFit(camera=camera0 @ _small(x[:6]), mount=mount0 @ _small(x[6:]), mount_prior=mount0, k=k,
-                      stamp=stamp, rows=tuple(rows), stops_used=len(seen),
+                      stamp=stamp, rows=tuple(rows), stops_used=int(keep_installed.sum()),
                       fit_rms_px=float(np.sqrt(np.mean(corner_error ** 2))), converged=converged,
-                      iterations=iterations, base_frame=base_frame, marker_length=length)
+                      iterations=iterations, base_frame=base_frame, marker_length=length,
+                      dropped=tuple(views[i].name for i in sorted(flagged)))
+
+
+def _flagged(left_out_px: Mapping[int, np.ndarray], pixels: np.ndarray, depth: np.ndarray, f: float,
+             factor: float | None, n_seen: int) -> set[int]:
+    """The stops whose left-out error in mm (the row's left_out_mm: |mean corner vector| x depth / f) is over `factor`
+    x the median: none when off, when more than a quarter would go (the model is wrong, not a stop), or when fewer than
+    MIN_STOPS_KEPT would stay."""
+    if not factor or len(left_out_px) < 3:
+        return set()
+    size = {i: float(np.linalg.norm((np.asarray(p) - pixels[i]).mean(axis=0))) * float(depth[i]) / f
+            for i, p in left_out_px.items()}
+    median = float(np.median(list(size.values())))
+    flagged = {i for i, value in size.items() if value > factor * median}
+    if len(flagged) > MAX_DROP_FRACTION * n_seen or n_seen - len(flagged) < MIN_STOPS_KEPT:
+        return set()
+    return flagged
 
 
 def _row(view, seen, fitted, left_out, depth, detected, f, k) -> dict:
-    row = {"name": view.name, "seen": bool(seen), "stamp": float(view.stamp), "depth_m": depth,
+    row = {"name": view.name, "seen": bool(seen), "used": False, "flagged": False, "stamp": float(view.stamp),
+           "depth_m": depth,
            "fit_px": None, "fit_mm": None, "left_out_px": None, "left_out_mm": None,
            "fit_corners_px": None, "left_out_corners_px": None,
            "detected_px": None if detected is None else np.asarray(detected, float).tolist()}

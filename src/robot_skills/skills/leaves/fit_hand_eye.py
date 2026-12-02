@@ -17,7 +17,7 @@ PORTS = {
                     "description": "the installed camera pose, if any: the fit starts there"},
     "marker_id": {"direction": "input", "type": "int", "default": "20", "description": "the hand marker's id"},
     "fit": {"direction": "output", "type": "HandEyeFit", "default": "",
-            "description": "the camera fitted on all stops and one row per stop (fit and left-out residual, px and mm)"},
+            "description": "the camera fitted on all stops (less the few the grade flags) and one row per stop (fit and left-out residual, px and mm)"},
 }
 MOCK_DURATION_S = 5.0
 
