@@ -1,4 +1,4 @@
-# TuneGains: the contract (v1, frozen 2026-12-02)
+# TuneGains: the contract (v1.1, frozen 2026-12-02; §11 amends v1 for real boards)
 
 The PD auto-tune as a behaviour-tree skill you drop onto a robot and run, at the BENCH and at DEPLOYMENT. The ruler is
 `tests/acceptance/test_tune_gains_skill.py` (pendulum, must pass) and `tests/acceptance/test_tune_gains_arm.py` (2-DOF arm, reported
@@ -148,3 +148,39 @@ Runtime: the bench tree runs once per module (two tunes, FF on and off); budget 
   truth. A pidtuna matter; the ruler gates the canary, not the band, at deployment.
 - `fine_tune`'s drift read inertia +36 % from four deployment logs (truth +5 %): `model_stale` may raise on such logs; reported only.
 - The tuned gains sat 1.3 % past the linear-range bound on the truth in the prototype (gravity +4 %); not one of A1's gates.
+- On an integrating board the deployed stage's twin (pidtuna ServoSim, PD only) cannot reproduce logs made with the integral on, so
+  the stage says "stay" there (CAN 11 rehearsal: fidelity 0.21, predicted 1.0). `model_stale` came back True on the CAN 11 twin whose
+  given model IS the twin (J -25 %, viscous +37 %, Coulomb -46 %): a re-identification artefact; still reported only.
+
+## 11. Amendment v1.1 (2026-12-02, from the CAN 11 dress rehearsal): real boards
+
+The v1 ruler's pendulum has no integrator, a gentle envelope and no per-command gain scale. The deployment's own twin
+(`examples/tune_gains_can11.py`, `docs/tune_gains/can11-rehearsal-2026-12-02.json`) broke the skill on all three. Gated by
+`tests/acceptance/test_tune_gains_real_boards.py` (A9-A12, written before the fix, frozen like the rest).
+
+- **R1 aborts (A9).** A tape aborts only by pidtuna ServoSim's own rules: the joint leaves the envelope (ServoSim's travel margin)
+  or breaks its overspeed rule. No reference-tracking guard (v1's 0.15 rad guard aborted the fast identification tape on the CAN 11
+  envelope: `docs/tune_gains/repro_tracking_abort.py`). After any abort the plant holds where the joint is until it is at rest
+  before the next approach. Gate: the bench on the ruler's pendulum with the CAN 11 deployment envelope (origin 0.263 rad, travel
+  3.045 rad, 11.92 rad/s) ends SUCCESS, and whatever it writes passes A1's stability gates on the truth (damping band, gain margin).
+- **R2 the controller scored is the controller written (A10).** Every tape plays the candidate's whole board state: kp and kd per
+  command, and the integral as the candidate states it. A PD candidate (ki 0) plays with the board's integral off (`ilimit` 0 for
+  that tape, through `configure`); the as-found reference plays the board as found, integral included. On a real backend whose board
+  integrates, that toggle is a board write: refused without `allow_board_write`, before any motion. Gate: on an integrating board,
+  the held-out cost of the board AS WRITTEN (read back) is within 5 % of the cost the tune reported for the deployed gains, on the
+  same tapes.
+- **R3 kept means not written (A11).** When no candidate beats the as-found by `min_improvement`, the bench writes nothing new: every
+  board setting (kp, kd, ki, ilimit) reads back as it was found; memory records `kept_as_found: true` with the as-found gains, ki and
+  ilimit; the ledger still gains one record. `write_board_gains` writes exactly the gains it is given: ki / ilimit when the gains
+  carry them, the integral off only for a PD gain.
+- **R4 the command path's gain scale (A12).** A targets entry may carry `command_gain_scale: {kp, kd}` (default 1.0): the factor the
+  deployment's command path multiplies the board's stored gains by (the CAN 11 runner sends kp_scale = kd_scale = 2.0). Memory,
+  reports and the ledger hold EFFECTIVE gains (what the joint runs); the board stores effective / scale; `IsBoardAtGains` compares
+  stored x scale; the backup holds the raw stored values. The tune's own per-command stiffness / damping are effective already.
+
+## 12. Open: Zach's call (the default holds until he says otherwise)
+
+PD only (§1) on a board whose deployment runs an integral. Default: the tuner scores PD candidates against the integrating as-found
+controller and keeps the as-found unless PD wins by 10 % (R2, R3), so it never writes a worse controller. On CAN 11's twin, PD loses:
+written PD x5.15 on the deployment suite, x6.79 on pidtuna's tapes; tuned kp/kd with the integral left on: x1.21 / x0.53. The
+alternative is a mode that keeps the board's integral as found and tunes kp/kd around it.
