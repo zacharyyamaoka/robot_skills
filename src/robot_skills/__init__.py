@@ -158,6 +158,37 @@ def _alias_old_paths() -> None:
 
 _alias_old_paths()
 
+# Probe surfaces (skills/calibrate/probe_surfaces): `from robot_skills import plan_probe_surfaces, Surface, Taps`.
+# WHY resolved on first use and not imported above, and why they are not in __all__ (2026-12-02): the planner reuses
+# touch_scene, which imports numpy and robot_msgs, and tests/test_layout_compat.py pins both that `import robot_skills`
+# loads neither and that __all__ is the 2026-11-29 baseline. So `import robot_skills` stays as light as it was and the
+# names load their package the first time one is asked for (PEP 562).
+_PROBE_SURFACES = (
+    "Follow",
+    "ProbeContact",
+    "ProbeContacts",
+    "ProbeSurfacesPlan",
+    "ProbeSwipe",
+    "ProbeTap",
+    "Surface",
+    "Taps",
+    "plan_probe_surfaces",
+    "probe_contacts",
+    "rederive_contacts",
+    "tap_layout",
+)
+
+
+def __getattr__(name: str):
+    if name in _PROBE_SURFACES:
+        from importlib import import_module
+
+        value = getattr(import_module(f"{__name__}.skills.calibrate.probe_surfaces"), name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 __all__ = [
     "CalibrationResult",
     "FoldEscape",
