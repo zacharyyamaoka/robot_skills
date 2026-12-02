@@ -22,18 +22,23 @@ bt = ["robot-bt"]
 # MuJoCo bench; under mujoco 4.1 the vertical_facing_away plane reads as reachable and the suite goes red (43/43 on 3.11,
 # robot_controllers' locked version; 42/43 on 4.1, measured 2026-12-01). Re-check before lifting the cap.
 contact = ["robot-controllers", "mujoco>=3.11,<4"]
+# WHY an extra: only skills/tune_gains (the TuneGains PD auto-tune) imports pidtuna, lazily; its tuning maths is pidtuna's
+# (docs/TUNE_GAINS_CONTRACT.md), so a skill-only user who never tunes gains never installs it. `pip install robot-skills[pid]`.
+pid = ["pidtuna"]
 
 [dependency-groups]
 # WHY bam-belt-background (test only): tests/test_capture_background.py drives CaptureBackground against the real world-model
 # builder on a synthetic moving belt; the skill itself imports nothing from it (a duck-typed request client). The path is
 # relative to this repo's real home, bam_ws/src/core/robot_skills (/home/bam/robot_skills is a symlink to it).
-dev = ["pytest", "robot-bt", "bam-belt-background"]
+# WHY pidtuna here too: the TuneGains rulers (tests/acceptance/test_tune_gains_*.py) grade with pidtuna's oracle.
+dev = ["pytest", "robot-bt", "bam-belt-background", "pidtuna"]
 
 [tool.uv.sources]
 # WHY path sources: local repos, not on PyPI (robot_bt's pyproject does the same)
 robot-msgs = { path = "../robot_msgs", editable = true }
 robot-bt = { path = "../robot_bt", editable = true }
 robot-controllers = { path = "../robot_controllers", editable = true }
+pidtuna = { path = "../pidtuna", editable = true }
 bam-belt-background = { path = "../mdp/agent/world_model/bam_belt_background", editable = true }
 
 [project.scripts]
