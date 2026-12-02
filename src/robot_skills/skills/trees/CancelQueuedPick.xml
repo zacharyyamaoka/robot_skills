@@ -2,10 +2,12 @@
 <!-- Drop a queued pick that has not started: WindDown's cancel, score and record, verbatim.
      Zach, 2026-12-02 (ruling R18): every cancel comes from the small tree in the control loop, so this is ticked by
      thread control. The controller's pending trajectory is dropped only if it is this bundle's primary (by name) and
-     the pick is scored cancelled; FAILURE otherwise (the caller keeps its ForceSuccess). -->
+     the pick is scored cancelled; FAILURE otherwise (the caller keeps its ForceSuccess). No `_profile` on this file
+     (the pick trees' rule: ExecuteGraspMotion's alone, dispatcher ruling C1, 2026-12-02): ControlTree's Commands row,
+     in the reactive profile, refuses at load anything slow beneath it on the control thread. -->
 <root BTCPP_format="4">
   <BehaviorTree ID="CancelQueuedPick">
-    <ReactiveSequence name="CancelIfNotStarted" _profile="reactive">
+    <ReactiveSequence name="CancelIfNotStarted">
       <CancelPending plan="{plan}" jtc="{jtc}" executing="{executing}"/>
       <ScoreAttempt plan="{plan}" point="cancel" grasp_status="{grasp_status}"
                     outcome="{outcome}" attempt="{attempt}"/>
