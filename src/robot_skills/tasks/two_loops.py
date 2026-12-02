@@ -291,7 +291,10 @@ def problems(repo: Repo, root_id: str, address: dict | None = None, wiring=None,
     mirrored = {f"HandDown{name}" for name in ADDRESSED}
     crossing = {key: [who for who in readers if who.split(" at ")[0] not in mirrored]
                 for key, readers in planning_reads.items()}
-    for key in sorted(key for key, readers in crossing.items() if readers and key in control_writes
+    # the control blackboard's own keys: what its nodes write, what the control period writes, what is handed down
+    # to it; the planning thread reads only what the up record carries (TWO_LOOPS 2.4: read across the cut by nobody)
+    control_side_keys = set(control_writes) | set(CONTROL_OWN) | handed
+    for key in sorted(key for key, readers in crossing.items() if readers and key in control_side_keys
                       and key not in UP_KEYS and key not in planning_writes):
         found.append(f"{crossing[key][0]} reads {key!r} on thread planning, which only thread control writes and the "
                      f"up record does not carry")
