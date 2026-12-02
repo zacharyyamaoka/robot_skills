@@ -18,7 +18,8 @@
      is {planning_lead_s}, the lead the planning period writes (dispatcher ruling C9, 2026-12-02; TWO_LOOPS.md 5.1).
      At one rate the lead is 0, and an unset lead reads as 0: the unsplit ViewIsClear and trigger-now. The port's
      default is the caller's own {planning_lead_s} (a remap, never a number: ruling R11), so a caller that does not
-     connect it (GetGrasp's look) keeps the lead 0 until it does. -->
+     connect it reads its own entry; every caller on the way down from the three roots connects it (RefreshProposals,
+     GetGrasp's look), so every photo trigger reads the lead the planning period writes. -->
 <root BTCPP_format="4">
   <BehaviorTree ID="PrepareProposals">
     <Fallback name="PrepareProposals">

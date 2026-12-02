@@ -9,7 +9,10 @@
      (start_at), unless the controller refused the last hand-over (then wait for the arm to stop). Then the rank.
      "No grasp" is ChooseGrasp failing with the proposals marked spent by their stamp: the next entry refreshes.
      Nobody unsets {proposals}: its one writer is the source. "Repeat at x Hz" is a freshness condition on a stamp,
-     never a RateController (ruling R1); the rank has a deadline on the start's own stamp, never a Timeout (R11). -->
+     never a RateController (ruling R1); the rank has a deadline on the start's own stamp, never a Timeout (R11).
+     {planning_lead_s} is passed through to RefreshProposals, so the look's photo is armed for the instant the view
+     clears on a planning loop slower than the control loop too (dispatcher ruling C9, 2026-12-02: "so Sequential and
+     Concurrent get the lead too"; TWO_LOOPS.md 3.4). -->
 <root BTCPP_format="4">
   <BehaviorTree ID="GetGrasp">
     <Sequence name="GetGrasp">
@@ -26,7 +29,8 @@
             </Sequence>
           </ForceSuccess>
           <SubTree ID="RefreshProposals" jtc="{jtc}" executing="{executing}" request="{request}"
-                   sample="{sample}" empty_looks="{empty_looks}" proposals="{proposals}"/>
+                   sample="{sample}" empty_looks="{empty_looks}" planning_lead_s="{planning_lead_s}"
+                   proposals="{proposals}"/>
         </Sequence>
       </Fallback>
       <RetryUntilSuccessful name="WaitForStart" num_attempts="-1">
@@ -101,6 +105,7 @@
       <input_port name="view_clear" type="bool" default="true">false: no trajectory carries a view-clear time</input_port>
       <input_port name="proposals_max_age_s" type="double">proposals older than this are not used</input_port>
       <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
+      <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">the planning loop's lead, passed to RefreshProposals: how far ahead of now the look's photo may be armed</input_port>
       <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
