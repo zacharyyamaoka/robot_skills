@@ -621,6 +621,50 @@ def test_a_base_exception_out_of_the_tree_tick_is_never_caught():
     assert caught.value is interrupt and cell.periods == 3
 
 
+def test_a_halt_that_raises_does_not_keep_the_controller_from_being_ticked():
+    """Left to the builder: the tree that will not be ticked again is halted (a leaf left RUNNING is a planner call
+    nobody watches). If that halt raises, the error is kept and the period goes on."""
+    cell = FakeCell()
+
+    def leaf(tree):
+        if tree.tick == 0:
+            cell.jtc.run("move", ticks=4)
+        if tree.tick == 1:
+            raise ValueError("scripted: a leaf fell over")
+        return "RUNNING"
+
+    def halt():
+        raise RuntimeError("scripted: the halt fell over too")
+
+    cell.tree.leaf, cell.tree.halt = leaf, halt
+    results = cell.run(5)  # neither exception leaves run_period
+    assert "a leaf fell over" in results[1].error and "the halt fell over too" in results[1].error
+    assert cell.tree.ticks == 2 and cell.jtc.ticks == 5 and cell.hw.writes == 5
+    assert [result.finished for result in results] == [False, False, False, True, True]
+
+
+def test_a_run_that_ends_on_an_aborted_controller_says_aborted():
+    """Left to the builder (DESIGN 5.1: the loop "records stop_reason aborted"): the tree answers FAILURE on an
+    aborted controller (its own guard); the run is over at once, since an aborted controller holds, and the result
+    names the abort before any stop that was asked for. The records see the abort themselves, in observe."""
+    cell = FakeCell()
+
+    def leaf(tree):
+        if tree.tick == 0:
+            cell.jtc.run("move", ticks=20)
+        return "FAILURE" if tree.blackboard["jtc"].status == "aborted" else "RUNNING"
+
+    cell.tree.leaf = leaf
+    cell.run(2)
+    cell.period(stop_requested=True, stop_reason="stop_file")
+    cell.jtc.status = "aborted"  # the path tolerance tripped in the last controller tick
+    last = cell.period()
+    assert [result.stop_reason for result in cell.results] == ["", "", "stop_file", "aborted"]
+    assert last.finished and last.root_status == "FAILURE" and last.error == "" and last.write_refusal is None
+    assert cell.entries("events.observe")[3][2].status == "aborted"
+    assert cell.entries("events.loop") == [] and cell.tree.halts == 0
+
+
 # ------------------------------------------------------------------------------------------------ 6: the cell's faults
 
 
@@ -703,6 +747,16 @@ def test_7_a_refusal_that_names_no_reason_still_ends_the_run_with_one():
     cell.hw.write_answers[1] = SimpleNamespace(accepted=False)
     results = cell.run(2)
     assert results[1].finished and results[1].stop_reason == "write_refused"
+
+
+def test_7_the_records_are_told_what_the_refusal_said():
+    cell = FakeCell()
+    cell.hw.write_answers[2] = refusal_of("WriteRefusal")
+    cell.run(3)
+    stop, finished = cell.entries("events.loop")
+    assert (stop[1], stop[2]["reason"], stop[2]["detail"]) == ("stop", "pose_guard", "j2 would end 40 mm over the belt")
+    assert (finished[1], finished[2]["reason"]) == ("finished", "pose_guard")
+    assert stop[3] == finished[3] == cell.entries("events.observe")[2][1], "stamped with the end of that period"
 
 
 @pytest.mark.parametrize("answer", [None, True, 0, {"ok": True}, SimpleNamespace(accepted=True, reason="")],
@@ -1007,6 +1061,38 @@ def test_8_after_the_hold_helper_a_start_from_rest_on_period_0_is_accepted_and_n
     assert cell.jtc.status == "done"
 
 
+class StubbornController:
+    """A controller that will not take the start-up hold (`refuses`), or takes it and is not done after one tick."""
+
+    status, pending = "running", None
+    trajectory = SimpleNamespace(joint_names=JOINTS)
+
+    def __init__(self, refuses: bool) -> None:
+        self.refuses, self.ticks = refuses, 0
+
+    def submit(self, trajectory, *, at_s=None, name="", measured=None) -> Answer:
+        return Answer(False, "bad_trajectory", "scripted") if self.refuses else Answer(True)
+
+    def tick(self, state, dt):
+        self.ticks += 1
+        return Command("hold", 0), {}
+
+    def drain_events(self) -> list:
+        return []
+
+
+@pytest.mark.parametrize("refuses", [True, False], ids=["the hold is refused", "not done after one tick"])
+def test_8_the_hold_helper_raises_when_the_controller_will_not_be_done(refuses):
+    """Left to the builder: a start-up that cannot leave the controller done is a wiring mistake, said before
+    period 0 instead of as a first pick refused `not_at_rest`."""
+    jtc = StubbornController(refuses)
+    wiring = wiring_of(hw=None, jtc=jtc, camera=None, events=FakeEvents([]), grasp_monitor=None, clock=Clock())
+    with pytest.raises(RuntimeError) as caught:
+        bt_loop().hold_until_first_period(wiring, joint_state((0.0, 0.0)), DT)
+    assert ("bad_trajectory" in str(caught.value)) is refuses
+    assert jtc.ticks == (0 if refuses else 1)
+
+
 # ------------------------------------------------------------------------------------------------ 9: same bytes; memory
 
 
@@ -1282,6 +1368,11 @@ def test_two_cells_in_one_process_share_nothing():
     kept = {name: type(value).__name__ for name, value in vars(bt_loop()).items()
             if not name.startswith("__") and isinstance(value, (list, dict, set, bytearray, collections.deque))}
     assert kept == {}
+
+
+def test_the_module_names_the_blackboard_keys_it_owns():
+    """So a cell's builder, or a view of the tree, can tell the loop's entries from the cell's own."""
+    assert tuple(bt_loop().LOOP_KEYS) == LOOP_KEYS
 
 
 # ------------------------------------------------------------------------------------------------ layering
