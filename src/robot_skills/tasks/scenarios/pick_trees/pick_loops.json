@@ -1,0 +1,208 @@
+{
+  "sequential__picks_the_tray_empty_and_ends_by_itself": {
+    "why": "His baseline list, nothing overlapped: every pick starts from rest; two empty looks end the run at rest at ready, SUCCESS.",
+    "tree": "PickLoopSequential", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "expect": {"root": "SUCCESS", "placed": ["a", "b"], "tray": [], "picks_done": 2, "successes": 2, "failures": 0,
+               "stop_reason": "tray_empty", "ledger_outcome": "succeeded", "arm_at": "ready", "in_jaw": null,
+               "primary_at_s": [null, null], "triggers_while_moving": 0, "regrasps": 0, "empty_looks": 2,
+               "loops": [["stop", "tray_empty"], ["finished", "tray_empty"]],
+               "calls": {"plan_contingencies": 2, "view_clear_time": 0}, "empty_releases": 0}
+  },
+  "sequential__a_miss_is_waited_out_at_the_top_then_the_arm_parks_and_looks_again": {
+    "why": "No contingency in the sequential loop: the missed grasp is reported once the controller holds at the top; the next GetGrasp sends the resting arm to ready and looks again.",
+    "tree": "PickLoopSequential", "ticks": 3000,
+    "world": {"tray": ["a"], "miss": {"a": ["bottom"]}},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "expect": {"root": "SUCCESS", "placed": ["a"], "successes": 1, "failures": 1, "tries": {"a": 2},
+               "regrasps": 0, "empty_releases": 0, "stop_reason": "tray_empty", "arm_at": "ready"}
+  },
+  "sequential__max_picks_ends_the_run": {
+    "why": "max_picks counts successes; reaching it is a natural end.",
+    "tree": "PickLoopSequential", "ticks": 3000,
+    "blackboard": {"max_picks": 1},
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "expect": {"root": "SUCCESS", "placed": ["a"], "tray": ["b"], "picks_done": 1, "stop_reason": "max_picks",
+               "ledger_outcome": "succeeded", "arm_at": "ready"}
+  },
+  "sequential__stop_while_planning_cancels_the_plan_and_sends_nothing": {
+    "why": "A stop halts the loop wherever it is: the trajectory generation in flight is cancelled (its result is never delivered), no pick is handed over, and with nothing in the hand the wind-down only waits for the arm to hold.",
+    "tree": "PickLoopSequential", "ticks": 1000,
+    "world": {"tray": ["a"]},
+    "cell": {"latency_s": {"detect": 0.35, "generate_trajectory": 1.0}},
+    "events": [{"do": "stop", "at_tick": 150}],
+    "expect": {"root": "FAILURE", "ended_on_tick": [150, 150], "submits": [["ready-0", null, "accepted"]],
+               "outcome": null, "placed": [], "tray": ["a"], "in_jaw": null, "arm_at": "ready",
+               "leaf_halts": {"GenerateJointTrajectory": 1}, "cancelled_calls": ["generate_trajectory"],
+               "stop_reason": "cancelled", "ledger_outcome": "cancelled", "unset": ["plan"],
+               "calls": {"generate_trajectory": 1, "plan_contingencies": 0}, "tries": {}}
+  },
+  "sequential__stop_mid_approach_turns_back_before_the_close": {
+    "why": "A stop while nothing can be in the hand: the turn-back takes over before the jaw closes, the attempt is cancelled, the arm ends at ready. FAILURE = stopped.",
+    "tree": "PickLoopSequential", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "stop", "after": "pick", "nth": 1, "plus_ticks": 30}],
+    "expect": {"root": "FAILURE", "outcome": "cancelled", "placed": [], "tray": ["a", "b"], "in_jaw": null,
+               "successes": 0, "failures": 0, "stop_reason": "cancelled", "ledger_outcome": "cancelled",
+               "arm_at": "ready", "decisions": [["cancel", "held", null]],
+               "loops": [["stop", "cancelled"], ["finished", "cancelled"]]}
+  },
+  "sequential__stop_mid_carry_still_places_the_object": {
+    "why": "A cancelled loop must never drop or keep what it holds: the pick is finished through the reaction table, then the run ends at ready. FAILURE = stopped.",
+    "tree": "PickLoopSequential", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "stop", "after": "place", "nth": 1, "plus_ticks": 50}],
+    "expect": {"root": "FAILURE", "outcome": "success", "placed": ["a"], "tray": ["b"], "in_jaw": null,
+               "picks_done": 1, "stop_reason": "cancelled", "arm_at": "ready", "tries": {"a": 1}}
+  },
+  "sequential__a_controller_abort_fails_the_root_and_commands_nothing": {
+    "why": "A fault is not a stop: the root fails on that tick, above the wind-down; nothing is submitted afterwards.",
+    "tree": "PickLoopSequential", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "abort", "after": "pick", "nth": 1, "plus_ticks": 100}],
+    "expect": {"root": "FAILURE", "outcome": "pending", "placed": [], "stop_reason": "aborted",
+               "ledger_outcome": "aborted", "loops": [], "leaf_ticks": {"RecordLoop": 0}}
+  },
+  "sequential__a_place_the_controller_refuses_leaves_the_object_held_at_the_top": {
+    "why": "Held at the top and the place refused: stranded. The loop stops, the wind-down does not go to ready with an object in the jaw, and the run ends FAILURE.",
+    "tree": "PickLoopSequential", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}, "refuse_submit": {"place-*": ["discontinuous_position"]}},
+    "expect": {"root": "FAILURE", "outcome": "stranded", "in_jaw": "a", "placed": [], "arm_at": "lift_top",
+               "stop_reason": "object_in_hand", "ledger_outcome": "failed", "tries": {"a": 1}}
+  },
+  "contingent__regrasps_on_a_miss_and_takes_the_next_photo_en_route": {
+    "why": "His main design: the re-attempt planned ahead is switched to at the bottom; the next photo is triggered while the arm flies; the next plan starts where the flying trajectory ends.",
+    "tree": "PickLoopContingent", "ticks": 4000,
+    "world": {"tray": ["a", "b"], "miss": {"a": ["bottom"]}},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "expect": {"root": "SUCCESS", "placed": ["b", "a"], "tray": [], "successes": 2, "failures": 1, "regrasps": 1,
+               "stop_reason": "tray_empty", "ledger_outcome": "succeeded", "arm_at": "ready", "empty_releases": 0,
+               "every_plan_has_contingencies": true, "min": {"triggers_while_moving": 2}}
+  },
+  "contingent__stop_mid_approach_turns_back_before_the_close": {
+    "why": "As the sequential loop: before the close a stop turns the arm back and cancels the attempt.",
+    "tree": "PickLoopContingent", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "stop", "after": "pick", "nth": 1, "plus_ticks": 30}],
+    "expect": {"root": "FAILURE", "outcome": "cancelled", "placed": [], "in_jaw": null, "arm_at": "ready",
+               "stop_reason": "cancelled", "successes": 0, "failures": 0}
+  },
+  "contingent__stop_mid_carry_still_places_the_object": {
+    "why": "As the sequential loop: from the close on a stop finishes the pick.",
+    "tree": "PickLoopContingent", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "stop", "after": "place", "nth": 1, "plus_ticks": 50}],
+    "expect": {"root": "FAILURE", "outcome": "success", "placed": ["a"], "in_jaw": null, "arm_at": "ready",
+               "picks_done": 1, "tries": {"a": 1}}
+  },
+  "contingent__stop_after_a_miss_goes_to_ready_not_to_the_reattempt": {
+    "why": "A stop before the bottom decision of a grasp that then misses: the miss is answered by the ready trajectory planned beside the re-attempt.",
+    "tree": "PickLoopContingent", "ticks": 3000,
+    "world": {"tray": ["a", "b"], "miss": {"a": ["bottom"]}},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "stop", "after": "pick", "nth": 1, "plus_ticks": 140}],
+    "expect": {"root": "FAILURE", "outcome": "fail", "attempts": ["fail@close"], "placed": [], "in_jaw": null,
+               "regrasps": 0, "arm_at": "ready", "tries": {"a": 1}, "failures": 1}
+  },
+  "contingent__a_stop_with_a_slow_planner_finishes_the_pick_instead_of_turning_back_late": {
+    "why": "The turn-back's switch time (the plan lead ahead) is tested against the close BEFORE planning: 0.3 s before the close with a 2 s lead the pick is finished, not turned back after the jaw closed.",
+    "tree": "PickLoopContingent", "ticks": 3000,
+    "world": {"tray": ["a"]},
+    "cell": {"latency_s": {"detect": 0.35, "generate_trajectory": 2.0}},
+    "events": [{"do": "stop", "after": "pick", "nth": 1, "plus_ticks": 90}],
+    "expect": {"root": "FAILURE", "outcome": "success", "placed": ["a"], "in_jaw": null, "arm_at": "ready",
+               "calls": {"plan_ready": 1}, "leaf_ticks": {"StartsBefore": 0}}
+  },
+  "contingent__a_turn_back_planned_too_slowly_is_refused_and_the_pick_is_finished": {
+    "why": "The turn-back is planned while the reaction table keeps running; arriving after its own switch time it is refused for the past time, and the pick is finished.",
+    "tree": "PickLoopContingent", "ticks": 3000,
+    "world": {"tray": ["a"]},
+    "cell": {"latency_s": {"detect": 0.35, "plan_ready": 0.5}},
+    "events": [{"do": "stop", "after": "pick", "nth": 1, "plus_ticks": 30}],
+    "expect": {"root": "FAILURE", "outcome": "success", "placed": ["a"], "in_jaw": null, "arm_at": "ready",
+               "refused_submits": ["in_the_past"]}
+  },
+  "contingent__a_controller_abort_fails_the_root_and_commands_nothing": {
+    "why": "A fault is not a stop.",
+    "tree": "PickLoopContingent", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "abort", "after": "place", "nth": 1, "plus_ticks": 20}],
+    "expect": {"root": "FAILURE", "stop_reason": "aborted", "ledger_outcome": "aborted", "loops": [],
+               "placed": [], "in_jaw": "a"}
+  },
+  "concurrent__hands_the_next_pick_over_at_the_end_of_the_release": {
+    "why": "Three keep-fresh loops coupled only by stamped ports: the next pick is planned from where the arm will be and switched to at the end of the release; the return leg is never flown between picks.",
+    "tree": "PickLoopConcurrent", "ticks": 4000,
+    "world": {"tray": ["a", "b", "c"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "expect": {"root": "SUCCESS", "placed": ["a", "b", "c"], "tray": [], "successes": 3, "failures": 0,
+               "primary_at_s": [null, 1.2, 1.2], "stop_reason": "tray_empty", "ledger_outcome": "succeeded",
+               "arm_at": "ready", "every_plan_has_contingencies": true, "empty_releases": 0,
+               "unset": ["next_plan"], "min": {"triggers_while_moving": 3}}
+  },
+  "concurrent__with_a_slow_planner_no_bundle_is_executed_twice_and_none_without_its_reactions": {
+    "why": "With a second of planning latency the races a zero latency hides are open: a bundle is published whole, taken once, handed over once.",
+    "tree": "PickLoopConcurrent", "ticks": 6000,
+    "world": {"tray": ["a", "b", "c"], "miss": {"b": ["bottom"]}},
+    "cell": {"latency_s": {"detect": 0.35, "generate_trajectory": 0.4, "plan_contingencies": 0.6}, "assumed_plan_s": 1.2},
+    "expect": {"root": "SUCCESS", "placed_set": ["a", "b", "c"], "tray": [], "successes": 3, "failures": 1,
+               "regrasps": 1, "every_plan_has_contingencies": true, "empty_releases": 0, "arm_at": "ready",
+               "stop_reason": "tray_empty"}
+  },
+  "concurrent__max_picks_does_not_plan_past_the_last_pick": {
+    "why": "The pick in hand may be the last: no next plan is made while one more success would reach max_picks.",
+    "tree": "PickLoopConcurrent", "ticks": 4000,
+    "blackboard": {"max_picks": 2},
+    "world": {"tray": ["a", "b", "c"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "expect": {"root": "SUCCESS", "placed": ["a", "b"], "tray": ["c"], "picks_done": 2, "stop_reason": "max_picks",
+               "calls": {"build_waypoints": 2}, "arm_at": "ready", "tries": {"a": 1, "b": 1}}
+  },
+  "concurrent__stop_mid_approach_turns_back_before_the_close": {
+    "why": "As the other loops.",
+    "tree": "PickLoopConcurrent", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "stop", "after": "pick", "nth": 1, "plus_ticks": 30}],
+    "expect": {"root": "FAILURE", "outcome": "cancelled", "placed": [], "in_jaw": null, "arm_at": "ready",
+               "stop_reason": "cancelled"}
+  },
+  "concurrent__stop_mid_carry_still_places_the_object": {
+    "why": "As the other loops.",
+    "tree": "PickLoopConcurrent", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "stop", "after": "place", "nth": 1, "plus_ticks": 50}],
+    "expect": {"root": "FAILURE", "outcome": "success", "placed": ["a"], "in_jaw": null, "arm_at": "ready",
+               "picks_done": 1, "tries": {"a": 1}}
+  },
+  "concurrent__stop_with_the_next_pick_queued_drops_it_by_name": {
+    "why": "The next pick was handed to the controller for the end of the release and has not started: the stop drops it, scores it cancelled, and it is never flown.",
+    "tree": "PickLoopConcurrent", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "stop", "after": "place", "nth": 1, "plus_ticks": 110}],
+    "expect": {"root": "FAILURE", "outcome": "cancelled", "placed": ["a"], "tray": ["b"], "in_jaw": null,
+               "arm_at": "ready", "picks_done": 1, "tries": {"a": 1},
+               "decisions": [["bottom", "held", null], ["top", "held", "place"], ["release", "held", null],
+                             ["cancel", "held", null]],
+               "primary_at_s": [null, 1.2], "leaf_ticks": {"CancelPending": 1}}
+  },
+  "concurrent__a_controller_abort_fails_the_root_and_commands_nothing": {
+    "why": "A fault is not a stop.",
+    "tree": "PickLoopConcurrent", "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "abort", "after": "pick", "nth": 1, "plus_ticks": 100}],
+    "expect": {"root": "FAILURE", "stop_reason": "aborted", "ledger_outcome": "aborted", "loops": [], "placed": []}
+  }
+}

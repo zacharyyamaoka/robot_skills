@@ -1,0 +1,99 @@
+{
+  "get_grasp__unused_proposals_are_used_without_a_look": {
+    "why": "Unused proposals are kept: with a list in hand nothing is triggered, detected or moved; the start and the rank are all that is left.",
+    "tree": "GetGraspHarness", "ticks": 50,
+    "blackboard": {"start_at": "never"},
+    "world": {"tray": ["a", "b"]},
+    "given": {"proposals": {"objects": ["a", "b"], "stamp_s": -0.5}},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [1, 1], "triggers": 0, "submits": [],
+               "calls": {"detect": 0, "rank": 1}, "grasp_object": "a", "start_at_s": null}
+  },
+  "get_grasp__an_arm_resting_off_ready_is_parked_and_the_photo_waits_for_the_view": {
+    "why": "If robot in camera view, go to ready; take the photo as soon as the robot is no longer in the view. Nothing is triggered while the arm is in it.",
+    "tree": "GetGraspHarness", "ticks": 300,
+    "blackboard": {"start_at": "never"},
+    "world": {"tray": ["a", "b"]},
+    "cell": {"arm_at": [0.5, 0.2], "latency_s": {"detect": 0.35}},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [66, 72], "submits": [["ready-0", null, "accepted"]],
+               "triggers": 1, "first_trigger_at": [0.3, 0.32], "triggers_while_moving": 1,
+               "calls": {"detect": 1, "rank": 1, "plan_ready": 1, "view_clear_time": 1},
+               "grasp_object": "a", "empty_looks": 0, "arm_at": "ready", "unset": ["source_sample", "source_request"]}
+  },
+  "get_grasp__a_stale_photo_is_not_used": {
+    "why": "A photo older than the source's age limit is not looked at: a new one is taken.",
+    "tree": "GetGraspHarness", "ticks": 300,
+    "blackboard": {"start_at": "never"},
+    "world": {"tray": ["a"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "given": {"arm": {"on": "ready", "clock_s": "end"}, "sample": {"stamp_s": -12.0, "objects": ["old"]}},
+    "expect": {"root": "SUCCESS", "triggers": 1, "calls": {"detect": 1}, "proposals_stamp_min": 0.0,
+               "grasp_object": "a", "submits": []}
+  },
+  "get_grasp__a_photo_taken_en_route_is_used": {
+    "why": "The photo the look-ahead left on the carry port is what gets detected: no second trigger.",
+    "tree": "GetGraspHarness", "ticks": 300,
+    "blackboard": {"start_at": "never"},
+    "world": {"tray": ["a"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "given": {"arm": {"on": "ready", "clock_s": "end"}, "sample": {"stamp_s": -0.2, "objects": ["a"]}},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [35, 37], "triggers": 0, "calls": {"detect": 1},
+               "grasp_object": "a", "unset": ["source_sample"]}
+  },
+  "get_grasp__a_request_on_its_way_is_awaited_not_repeated": {
+    "why": "The tree was halted between trigger and frame: the tag still on its port is awaited, the camera is not triggered again.",
+    "tree": "GetGraspHarness", "ticks": 300,
+    "blackboard": {"start_at": "never"},
+    "world": {"tray": ["a"]},
+    "given": {"arm": {"on": "ready", "clock_s": "end"}, "request": {"stamp_s": -0.01, "tag": "snapshot--10"}},
+    "expect": {"root": "SUCCESS", "triggers": 0, "calls": {"detect": 1}, "grasp_object": "a",
+               "unset": ["source_request"]}
+  },
+  "get_grasp__a_dead_camera_is_given_up_and_the_next_entry_triggers_again": {
+    "why": "A tag is awaited for the source's wait and then given up: FAILURE, and the next entry triggers a new one (never both, never neither).",
+    "tree": "GetGraspHarness", "ticks": 400, "reenter": 2,
+    "blackboard": {"start_at": "never"},
+    "world": {"tray": ["a"]},
+    "cell": {"dead_triggers": 1},
+    "given": {"arm": {"on": "ready", "clock_s": "end"}},
+    "expect": {"completions": ["FAILURE", "SUCCESS"], "triggers": 2, "calls": {"detect": 1}, "grasp_object": "a",
+               "leaf_ticks": {"TriggerCamera": 2}}
+  },
+  "get_grasp__no_grasps_is_data": {
+    "why": "An empty tray gives an empty proposal list, which is a result: the look succeeds, the choice fails, the list is spent by its stamp and the next entry looks again.",
+    "tree": "GetGraspHarness", "ticks": 400, "reenter": 3,
+    "blackboard": {"start_at": "never"},
+    "world": {"tray": []},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "given": {"arm": {"on": "ready", "clock_s": "end"}},
+    "expect": {"completions": ["FAILURE", "FAILURE", "FAILURE"], "triggers": 3, "empty_looks": 3,
+               "calls": {"detect": 3, "rank": 3}, "set": ["proposals"], "unset": ["grasp", "ranked"],
+               "leaf_ticks": {"DetectGrasps": 108}}
+  },
+  "get_grasp__after_a_refused_hand_over_the_start_waits_for_the_arm_to_stop": {
+    "why": "The controller refused the last hand-over: no start on the move until the next pick opens; the plan starts from rest once the arm has stopped.",
+    "tree": "GetGraspHarness", "ticks": 300,
+    "blackboard": {"start_at": "handover"},
+    "world": {"tray": ["a"]},
+    "given": {"arm": {"on": "place", "clock_s": 1.3}, "proposals": {"objects": ["a"], "stamp_s": -0.5},
+              "outcome": "refused"},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [70, 73], "start_at_s": null, "grasp_object": "a"}
+  },
+  "get_grasp__on_the_move_the_start_is_at_the_hand_over_time": {
+    "why": "The same arm with no refusal behind it: the start is fixed on the tick the proposals are there, at a time on the running place.",
+    "tree": "GetGraspHarness", "ticks": 300,
+    "blackboard": {"start_at": "handover"},
+    "world": {"tray": ["a"]},
+    "given": {"arm": {"on": "place", "clock_s": 0.9}, "proposals": {"objects": ["a"], "stamp_s": -0.5}},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [1, 1], "start_at_s": 1.2, "grasp_object": "a"}
+  },
+  "get_grasp__a_rank_that_outlives_its_deadline_is_cancelled": {
+    "why": "A deadline is a condition on a stamp: the tick the start is plan_deadline_s old the guard fails and halts the call.",
+    "tree": "GetGraspHarness", "ticks": 300,
+    "blackboard": {"start_at": "never", "plan_deadline_s": 1.0},
+    "world": {"tray": ["a"]},
+    "cell": {"latency_s": {"rank": 3.0}},
+    "given": {"proposals": {"objects": ["a"], "stamp_s": -0.5}},
+    "expect": {"root": "FAILURE", "ended_on_tick": [101, 101], "leaf_halts": {"ChooseGrasp": 1},
+               "cancelled_calls": ["rank"], "unset": ["grasp"]}
+  }
+}

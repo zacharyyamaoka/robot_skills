@@ -1,0 +1,222 @@
+{
+  "execute__held_all_the_way": {
+    "why": "The primary from rest, the place for the top decision time, scored at the release. One decision per row.",
+    "tree": "RunGraspMotionHarness", "ticks": 400,
+    "world": {"tray": ["a"]},
+    "given": {"plan": {"object": "a", "max_attempts": 0}},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [302, 302],
+               "submits": [["pick-0", null, "accepted"], ["place-0", 2.0, "accepted"]],
+               "outcome": "success", "attempts": ["success"],
+               "decisions": [["bottom", "held", null], ["top", "held", "place"], ["release", "held", null]],
+               "placed": ["a"], "in_jaw": null, "empty_releases": 0}
+  },
+  "execute__held__halted_on_the_bottom_decision_tick": {
+    "why": "A halt on the exact tick of a decision loses nothing: the latch is on a port (the wind-down re-enters like this).",
+    "tree": "RunGraspMotionHarness", "ticks": 400,
+    "world": {"tray": ["a"]},
+    "given": {"plan": {"object": "a", "max_attempts": 0}},
+    "events": [{"do": "halt", "at_decision": "bottom"}],
+    "expect": {"root": "SUCCESS", "ended_on_tick": [302, 302], "halts": 1,
+               "submits": [["pick-0", null, "accepted"], ["place-0", 2.0, "accepted"]],
+               "outcome": "success", "attempts": ["success"],
+               "decisions": [["bottom", "held", null], ["top", "held", "place"], ["release", "held", null]],
+               "placed": ["a"]}
+  },
+  "execute__held__halted_on_the_top_decision_tick": {
+    "why": "The place was submitted on the tick of the halt: it is not submitted again, and it is not lost.",
+    "tree": "RunGraspMotionHarness", "ticks": 400,
+    "world": {"tray": ["a"]},
+    "given": {"plan": {"object": "a", "max_attempts": 0}},
+    "events": [{"do": "halt", "at_decision": "top"}],
+    "expect": {"root": "SUCCESS", "ended_on_tick": [302, 302], "halts": 1,
+               "submits": [["pick-0", null, "accepted"], ["place-0", 2.0, "accepted"]],
+               "outcome": "success", "attempts": ["success"], "placed": ["a"]}
+  },
+  "execute__held__halted_on_every_tick": {
+    "why": "Nothing under the reaction table remembers: halted after every tick it sends and scores exactly the same.",
+    "tree": "RunGraspMotionHarness", "ticks": 400,
+    "world": {"tray": ["a"]},
+    "given": {"plan": {"object": "a", "max_attempts": 0}},
+    "events": [{"do": "halt", "every_tick": true}],
+    "expect": {"root": "SUCCESS", "ended_on_tick": [302, 302], "halts": 301,
+               "submits": [["pick-0", null, "accepted"], ["place-0", 2.0, "accepted"]],
+               "outcome": "success", "attempts": ["success"],
+               "decisions": [["bottom", "held", null], ["top", "held", "place"], ["release", "held", null]],
+               "placed": ["a"]}
+  },
+  "execute__missed_at_the_bottom__reattempt": {
+    "why": "An empty hand after the close: the pre-planned re-attempt is switched to at the bottom decision time, then scored on its own rows.",
+    "tree": "RunGraspMotionHarness", "ticks": 600,
+    "world": {"tray": ["a", "b"], "miss": {"a": ["bottom"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 2, "others": ["b"]}},
+    "expect": {"root": "SUCCESS",
+               "submits": [["pick-0", null, "accepted"], ["regrasp-0@bottom", 1.6, "accepted"],
+                           ["place-0@bottom", 2.0, "accepted"]],
+               "outcome": "success", "attempts": ["fail@close", "success"],
+               "decisions": [["bottom", "empty", "reattempt"], ["bottom", "held", null], ["top", "held", "place"],
+                             ["release", "held", null]],
+               "placed": ["b"], "tray": ["a"], "regrasps": 1}
+  },
+  "execute__missed_at_the_bottom__reattempt__halted_on_the_decision_tick": {
+    "why": "The halt lands on the tick the re-attempt was submitted and the open attempt switched: both are on ports.",
+    "tree": "RunGraspMotionHarness", "ticks": 600,
+    "world": {"tray": ["a", "b"], "miss": {"a": ["bottom"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 2, "others": ["b"]}},
+    "events": [{"do": "halt", "at_decision": "bottom"}],
+    "expect": {"root": "SUCCESS", "halts": 1,
+               "submits": [["pick-0", null, "accepted"], ["regrasp-0@bottom", 1.6, "accepted"],
+                           ["place-0@bottom", 2.0, "accepted"]],
+               "outcome": "success", "attempts": ["fail@close", "success"], "placed": ["b"]}
+  },
+  "execute__missed_at_the_bottom__nothing_planned": {
+    "why": "Report and wait: with no reaction nothing is sent, the arm finishes its lift and the failure is reported when the controller holds.",
+    "tree": "RunGraspMotionHarness", "ticks": 400, "settle_ticks": 5,
+    "world": {"tray": ["a"], "miss": {"a": ["bottom"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 0}},
+    "expect": {"root": "FAILURE", "ended_on_tick": [202, 203],
+               "submits": [["pick-0", null, "accepted"]],
+               "outcome": "fail", "attempts": ["fail@close"], "decisions": [["bottom", "empty", null]],
+               "placed": [], "in_jaw": null, "arm_at": "lift_top", "empty_releases": 0}
+  },
+  "execute__missed_at_the_bottom__ready_planned": {
+    "why": "A ready reaction is switched to at the bottom decision time, and the failure is reported at once.",
+    "tree": "RunGraspMotionHarness", "ticks": 400, "settle_ticks": 80,
+    "world": {"tray": ["a"], "miss": {"a": ["bottom"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 1}},
+    "expect": {"root": "FAILURE", "ended_on_tick": [161, 161],
+               "submits": [["pick-0", null, "accepted"], ["ready-0@bottom", 1.6, "accepted"]],
+               "outcome": "fail", "attempts": ["fail@close"], "decisions": [["bottom", "empty", "ready"]],
+               "arm_at": "ready"}
+  },
+  "execute__missed_at_the_bottom__reattempt_refused": {
+    "why": "A refused submit is data: the reaction the controller did not take is neither scored nor recorded as taken.",
+    "tree": "RunGraspMotionHarness", "ticks": 400, "settle_ticks": 5,
+    "world": {"tray": ["a", "b"], "miss": {"a": ["bottom"]}},
+    "cell": {"refuse_submit": {"regrasp-0@bottom": ["discontinuous_position"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 2, "others": ["b"]}},
+    "expect": {"root": "FAILURE", "ended_on_tick": [202, 203],
+               "submits": [["pick-0", null, "accepted"], ["regrasp-0@bottom", 1.6, "discontinuous_position"]],
+               "outcome": "fail", "attempts": ["fail@close"], "decisions": [["bottom", "empty", null]],
+               "regrasps": 0, "arm_at": "lift_top"}
+  },
+  "execute__slipped_in_the_lift__reattempt_at_the_top": {
+    "why": "Held at the bottom, empty at the top: the top row switches to its re-attempt.",
+    "tree": "RunGraspMotionHarness", "ticks": 600,
+    "world": {"tray": ["a", "b"], "miss": {"a": ["top"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 2, "others": ["b"]}},
+    "expect": {"root": "SUCCESS",
+               "submits": [["pick-0", null, "accepted"], ["regrasp-0@top", 2.0, "accepted"],
+                           ["place-0@top", 2.0, "accepted"]],
+               "outcome": "success", "attempts": ["fail@lift", "success"],
+               "decisions": [["bottom", "held", null], ["top", "empty", "reattempt"], ["bottom", "held", null],
+                             ["top", "held", "place"], ["release", "held", null]],
+               "placed": ["b"]}
+  },
+  "execute__slipped_in_the_lift__ready_planned": {
+    "why": "Empty at the top with a ready reaction: to ready from the top, never to the bin.",
+    "tree": "RunGraspMotionHarness", "ticks": 400,
+    "world": {"tray": ["a"], "miss": {"a": ["top"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 1}},
+    "expect": {"root": "FAILURE", "ended_on_tick": [201, 201],
+               "submits": [["pick-0", null, "accepted"], ["ready-0@top", 2.0, "accepted"]],
+               "outcome": "fail", "attempts": ["fail@lift"], "placed": [], "empty_releases": 0}
+  },
+  "execute__slipped_in_the_carry": {
+    "why": "The one empty carry the monitor cannot prevent: the release row scores it as a failure at carry.",
+    "tree": "RunGraspMotionHarness", "ticks": 400,
+    "world": {"tray": ["a"], "miss": {"a": ["carry"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 2}},
+    "expect": {"root": "FAILURE", "ended_on_tick": [302, 302],
+               "outcome": "fail", "attempts": ["fail@carry"],
+               "decisions": [["bottom", "held", null], ["top", "held", "place"], ["release", "empty", null]],
+               "placed": [], "empty_releases": 1}
+  },
+  "execute__primary_refused": {
+    "why": "A primary whose start time is behind the controller's clock is refused as data: closed, nothing else sent.",
+    "tree": "RunGraspMotionHarness", "ticks": 50,
+    "world": {"tray": ["a"]},
+    "given": {"plan": {"object": "a", "max_attempts": 2, "at_s": -1.0}},
+    "expect": {"root": "FAILURE", "ended_on_tick": [1, 1], "submits": [["pick-0", -1.0, "in_the_past"]],
+               "outcome": "refused", "attempts": [], "decisions": []}
+  },
+  "execute__tree_not_ticked_across_the_top": {
+    "why": "The tree misses the top by a tenth of a second: the timed place is refused for the past time, and the same place starts from rest.",
+    "tree": "RunGraspMotionHarness", "ticks": 500,
+    "world": {"tray": ["a"]},
+    "given": {"plan": {"object": "a", "max_attempts": 0}},
+    "events": [{"do": "skip_tree", "from_tick": 195, "to_tick": 210}],
+    "expect": {"root": "SUCCESS", "ended_on_tick": [312, 313],
+               "submits": [["pick-0", null, "accepted"], ["place-0", 2.0, "in_the_past"], ["place-0", null, "accepted"]],
+               "outcome": "success", "attempts": ["success"], "placed": ["a"]}
+  },
+  "execute__late_dt_across_the_top": {
+    "why": "One control period six periods long carries the controller's clock over the top: the place still goes out, from rest.",
+    "tree": "RunGraspMotionHarness", "ticks": 500,
+    "world": {"tray": ["a"]},
+    "given": {"plan": {"object": "a", "max_attempts": 0}},
+    "events": [{"do": "late", "at_tick": 198, "periods": 6}],
+    "expect": {"root": "SUCCESS",
+               "submits": [["pick-0", null, "accepted"], ["place-0", 2.0, "in_the_past"], ["place-0", null, "accepted"]],
+               "outcome": "success", "attempts": ["success"], "placed": ["a"]}
+  },
+  "execute__late_dt_across_the_bottom": {
+    "why": "A period that jumps the bottom decision gives the re-attempt up (its time is past) and never sends it late: the arm stops at the top.",
+    "tree": "RunGraspMotionHarness", "ticks": 400, "settle_ticks": 5,
+    "world": {"tray": ["a", "b"], "miss": {"a": ["bottom"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 2, "others": ["b"]}},
+    "events": [{"do": "late", "at_tick": 158, "periods": 6}],
+    "expect": {"root": "FAILURE", "ended_on_tick": [196, 198],
+               "submits": [["pick-0", null, "accepted"], ["regrasp-0@bottom", 1.6, "in_the_past"]],
+               "outcome": "fail", "attempts": ["fail@close"], "decisions": [["bottom", "empty", null]],
+               "arm_at": "lift_top"}
+  },
+  "execute__held_with_no_place": {
+    "why": "Held at the top and nobody planned a place: stranded, reported when the controller holds, the object still in the jaw.",
+    "tree": "RunGraspMotionHarness", "ticks": 400, "settle_ticks": 5,
+    "world": {"tray": ["a"]},
+    "given": {"plan": {"object": "a", "max_attempts": 0, "place": false}},
+    "expect": {"root": "FAILURE", "ended_on_tick": [202, 203], "submits": [["pick-0", null, "accepted"]],
+               "outcome": "stranded", "attempts": [], "in_jaw": "a", "arm_at": "lift_top",
+               "decisions": [["bottom", "held", null], ["top", "held", null]]}
+  },
+  "execute__held__place_refused_at_the_top_and_from_rest": {
+    "why": "The controller refuses the place for its time and again from rest: the object is held still at the top and the outcome says stranded.",
+    "tree": "RunGraspMotionHarness", "ticks": 400, "settle_ticks": 5,
+    "world": {"tray": ["a"]},
+    "cell": {"refuse_submit": {"place-0": ["discontinuous_position", "start_far_from_measured"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 0}},
+    "events": [{"do": "skip_tree", "from_tick": 195, "to_tick": 210}],
+    "expect": {"root": "FAILURE",
+               "submits": [["pick-0", null, "accepted"], ["place-0", 2.0, "discontinuous_position"],
+                           ["place-0", null, "start_far_from_measured"]],
+               "outcome": "stranded", "in_jaw": "a", "arm_at": "lift_top", "placed": []}
+  },
+  "execute__stopping__an_empty_hand_goes_to_ready_not_to_the_reattempt": {
+    "why": "While stopping, a miss is answered by the ready trajectory planned beside the re-attempt.",
+    "tree": "FinishThePickHarness", "ticks": 400, "settle_ticks": 80,
+    "world": {"tray": ["a", "b"], "miss": {"a": ["bottom"]}},
+    "given": {"plan": {"object": "a", "max_attempts": 2, "others": ["b"]}},
+    "expect": {"root": "FAILURE", "ended_on_tick": [161, 161],
+               "submits": [["pick-0", null, "accepted"], ["ready-0@bottom", 1.6, "accepted"]],
+               "outcome": "fail", "attempts": ["fail@close"], "decisions": [["bottom", "empty", "ready"]],
+               "regrasps": 0, "arm_at": "ready"}
+  },
+  "execute__pending_start_dropped_by_the_controller": {
+    "why": "A primary waiting for its start time that the controller no longer has is scored lost (cancelled), not waited for.",
+    "tree": "RunGraspMotionHarness", "ticks": 100,
+    "world": {"tray": ["a"]},
+    "given": {"arm": {"on": "ready", "clock_s": 0.0}, "plan": {"object": "a", "max_attempts": 0, "at_s": 0.3}},
+    "events": [{"do": "drop_pending", "at_tick": 5}],
+    "expect": {"root": "FAILURE", "ended_on_tick": [5, 5], "submits": [["pick-0", 0.3, "accepted"]],
+               "outcome": "cancelled", "attempts": [], "decisions": []}
+  },
+  "execute__controller_aborts_mid_descent": {
+    "why": "A fault is not a stop: the table fails on the tick the controller reports aborted and sends nothing more.",
+    "tree": "RunGraspMotionHarness", "ticks": 400,
+    "world": {"tray": ["a"]},
+    "given": {"plan": {"object": "a", "max_attempts": 2}},
+    "events": [{"do": "abort", "at_tick": 100}],
+    "expect": {"root": "FAILURE", "ended_on_tick": [100, 100], "submits": [["pick-0", null, "accepted"]],
+               "outcome": "pending", "no_submit_after_tick": 2}
+  }
+}

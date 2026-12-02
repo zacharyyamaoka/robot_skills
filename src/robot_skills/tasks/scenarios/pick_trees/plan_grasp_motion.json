@@ -1,0 +1,76 @@
+{
+  "plan__the_bundle_is_published_once_and_whole": {
+    "why": "Primary, place and the reactions to an empty hand are built on the subtree's own entries; the caller's plan appears only on the tick it is complete.",
+    "tree": "PlanGraspMotionHarness", "ticks": 300,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"generate_trajectory": 0.2, "plan_contingencies": 0.5}},
+    "given": {"proposals": {"objects": ["a", "b"], "stamp_s": -0.5}, "ranked": true},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [71, 71], "plan_first_seen_on_tick": 71,
+               "plan_reactions": ["top:place", "bottom:reattempt", "top:reattempt"],
+               "every_plan_has_contingencies": true, "plan_latencies": 1, "plan_result": "OK",
+               "calls": {"build_waypoints": 1, "generate_trajectory": 1, "view_clear_time": 1, "plan_contingencies": 1},
+               "blackboard": {"spent_stamp": "-inf"}}
+  },
+  "plan__a_refused_grasp_takes_the_next_ranked": {
+    "why": "Outcomes are data: a refusal that is about the grasp (no IK) moves on to the next ranked candidate.",
+    "tree": "PlanGraspMotionHarness", "ticks": 50,
+    "world": {"tray": ["a", "b"], "refuse": {"generate_trajectory": {"a": ["NO_IK_SOLUTION"]}}},
+    "given": {"proposals": {"objects": ["a", "b"], "stamp_s": -0.5}, "ranked": true},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [2, 2], "grasp_object": "b", "plan_result": "OK",
+               "calls": {"build_waypoints": 2, "generate_trajectory": 2, "plan_contingencies": 1},
+               "leaf_ticks": {"NextRanked": 1}}
+  },
+  "plan__a_planner_fault_tries_the_same_grasp_again": {
+    "why": "A crash is the planner's own trouble, not the grasp's: the same grasp is planned again.",
+    "tree": "PlanGraspMotionHarness", "ticks": 50,
+    "world": {"tray": ["a", "b"], "crash": {"generate_trajectory": [1]}},
+    "given": {"proposals": {"objects": ["a", "b"], "stamp_s": -0.5}, "ranked": true},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [2, 2], "grasp_object": "a",
+               "calls": {"build_waypoints": 2, "generate_trajectory": 2}, "leaf_ticks": {"NextRanked": 0}}
+  },
+  "plan__three_refusals_mark_the_list_spent": {
+    "why": "Three tries in all; then the ranked list is marked spent by its image stamp and the subtree fails with the reason on its port.",
+    "tree": "PlanGraspMotionHarness", "ticks": 50,
+    "world": {"tray": ["a", "b", "c", "d"],
+              "refuse": {"build_waypoints": {"a": ["NO_IK_SOLUTION"], "b": ["INVALID_REQUEST"], "c": ["PLANNING_FAILED"]}}},
+    "given": {"proposals": {"objects": ["a", "b", "c", "d"], "stamp_s": -0.5}, "ranked": true},
+    "expect": {"root": "FAILURE", "ended_on_tick": [3, 3], "unset": ["plan"], "plan_result": "PLANNING_FAILED",
+               "calls": {"build_waypoints": 3, "generate_trajectory": 0, "plan_contingencies": 0},
+               "blackboard": {"spent_stamp": -0.5}, "grasp_object": "d"}
+  },
+  "plan__max_attempts_one_plans_ready": {
+    "why": "max_attempts selects the contingency: 1 is a trajectory to ready for each decision time.",
+    "tree": "PlanGraspMotionHarness", "ticks": 50,
+    "blackboard": {"max_attempts": 1},
+    "world": {"tray": ["a", "b"]},
+    "given": {"proposals": {"objects": ["a", "b"], "stamp_s": -0.5}, "ranked": true},
+    "expect": {"root": "SUCCESS", "plan_reactions": ["top:place", "bottom:ready", "top:ready"]}
+  },
+  "plan__an_unset_max_attempts_plans_no_contingency": {
+    "why": "The sequential loop gives max_attempts an entry nobody writes: only the place is there.",
+    "tree": "PlanGraspMotionHarness", "ticks": 50,
+    "blackboard": {"max_attempts": null},
+    "world": {"tray": ["a", "b"]},
+    "given": {"proposals": {"objects": ["a", "b"], "stamp_s": -0.5}, "ranked": true},
+    "expect": {"root": "SUCCESS", "plan_reactions": ["top:place"]}
+  },
+  "plan__a_plan_that_outlives_its_deadline_is_cancelled": {
+    "why": "No Timeout: the guard on the start's own stamp halts the trajectory generation, the remaining tries fail at once on the same stale start, and the list is spent.",
+    "tree": "PlanGraspMotionHarness", "ticks": 300,
+    "blackboard": {"plan_deadline_s": 1.0},
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"generate_trajectory": 3.0}},
+    "given": {"proposals": {"objects": ["a", "b"], "stamp_s": -0.5}, "ranked": true},
+    "expect": {"root": "FAILURE", "ended_on_tick": [102, 102], "unset": ["plan"],
+               "leaf_halts": {"GenerateJointTrajectory": 1}, "cancelled_calls": ["generate_trajectory"],
+               "calls": {"generate_trajectory": 1, "plan_contingencies": 0}, "blackboard": {"spent_stamp": -0.5}}
+  },
+  "plan__entered_again_it_does_not_reuse_the_last_entry_s_work": {
+    "why": "A re-entered subtree clears its own entries first (stock UnsetBlackboard): the second entry plans everything again.",
+    "tree": "PlanGraspMotionHarness", "ticks": 50, "reenter": 2,
+    "world": {"tray": ["a", "b"]},
+    "given": {"proposals": {"objects": ["a", "b"], "stamp_s": -0.5}, "ranked": true},
+    "expect": {"completions": ["SUCCESS", "SUCCESS"], "plan_latencies": 2,
+               "calls": {"build_waypoints": 2, "generate_trajectory": 2, "view_clear_time": 2, "plan_contingencies": 2}}
+  }
+}

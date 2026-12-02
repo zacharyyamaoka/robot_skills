@@ -1,0 +1,48 @@
+{
+  "go_to_ready__from_rest_off_ready": {
+    "why": "A start from rest goes to a controller that is done with nothing pending, with the measured joints.",
+    "tree": "GoToReadyHarness", "ticks": 120,
+    "cell": {"arm_at": [0.5, 0.2]},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [1, 1], "submits": [["ready-0", null, "accepted"]],
+               "arm_at": "ready", "calls": {"plan_ready": 1, "view_clear_time": 1}}
+  },
+  "go_to_ready__already_resting_there": {
+    "why": "Idempotent: an arm at ready, or on its way, is not sent again.",
+    "tree": "GoToReadyHarness", "ticks": 50,
+    "given": {"arm": {"on": "ready", "clock_s": "end"}},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [1, 1], "submits": [], "calls": {"plan_ready": 0}}
+  },
+  "go_to_ready__on_the_move": {
+    "why": "A moving arm is turned to ready from the state the controller will be commanding at its clock plus the plan lead.",
+    "tree": "GoToReadyHarness", "ticks": 120,
+    "cell": {"assumed_plan_s": 0.1},
+    "given": {"arm": {"on": "pick", "clock_s": 0.2}},
+    "expect": {"root": "SUCCESS", "ended_on_tick": [1, 1], "submits": [["ready-0", 0.35, "accepted"]],
+               "arm_at": "ready"}
+  },
+  "go_to_ready__a_plan_slower_than_its_lead_is_refused_as_data": {
+    "why": "The plan arrives after its own start time: the controller refuses it for the past time and the subtree fails; nothing is commanded late.",
+    "tree": "GoToReadyHarness", "ticks": 100, "settle_ticks": 0,
+    "cell": {"assumed_plan_s": 0.1, "latency_s": {"plan_ready": 0.5}},
+    "given": {"arm": {"on": "pick", "clock_s": 0.2}},
+    "expect": {"root": "FAILURE", "ended_on_tick": [51, 51], "submits": [["ready-0", 0.35, "in_the_past"]]}
+  },
+  "prepare_proposals__triggers_the_tick_the_arm_leaves_the_view_and_keeps_the_photo": {
+    "why": "The look-ahead beside a pick: the trigger is on the tick the place's planned clear time passes; entered again, the waiting photo is enough.",
+    "tree": "PrepareProposalsHarness", "ticks": 200, "reenter": 3,
+    "world": {"tray": ["a"]},
+    "given": {"arm": {"on": "place", "clock_s": 0.0}},
+    "expect": {"completions": ["SUCCESS", "SUCCESS", "SUCCESS"], "triggers": 1, "first_trigger_at": [0.59, 0.61],
+               "triggers_while_moving": 1, "set": ["source_sample"], "unset": ["source_request"],
+               "calls": {"detect": 0}, "submits": []}
+  },
+  "refresh_proposals__a_detection_that_outlives_the_photo_is_cancelled": {
+    "why": "The detection is kept going only while its photo is fresh (the source's own 10 s): then the guard halts it, and the next entry takes a new photo.",
+    "tree": "RefreshProposalsHarness", "ticks": 1300, "reenter": 2, "settle_ticks": 0,
+    "world": {"tray": ["a"]},
+    "cell": {"latency_s": {"detect": 12.0}},
+    "given": {"arm": {"on": "ready", "clock_s": "end"}},
+    "expect": {"completions": ["FAILURE"], "root": "RUNNING", "triggers": 2, "leaf_halts": {"DetectGrasps": 1},
+               "cancelled_calls": ["detect"], "calls": {"detect": 2}}
+  }
+}
