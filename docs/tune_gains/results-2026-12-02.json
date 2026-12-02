@@ -1,0 +1,892 @@
+{
+ "schema": "robot_skills/tune-gains-real-logs-key/1",
+ "written_utc": "2026-12-02T22:47:25Z",
+ "script": "/home/bam/bam_ws/src/core/robot_skills/docs/tune_gains/real_logs_check.py",
+ "full_results": "/home/bam/bam_ws/src/core/robot_skills/reports/media/tune-gains-real-2026-12-02/results.json",
+ "question": "Can data from real deployments improve the PD gains while the model (kinematics, inertia, friction, feed-forward) is held fixed?",
+ "twin": {
+  "name": "can11-r18a",
+  "document": "/archive/datasets/bam_rig/onedof_2026-11-15/sim/twins/can11/can11-r18a.json",
+  "created_utc": "2026-11-18T03:12:48Z",
+  "runner_tree": "/archive/datasets/bam_rig/rack_2026-11-30/runner_tree_bcfa5afe0",
+  "board_loop": "moteus PID twin at 30 kHz (bam_sim MoteusActuatorBinding), the board's kp / kd / ki / ilimit in output units, per-command kp_scale / kd_scale / ilimit_scale as logged, the commanded feed-forward as logged, the 12.6 N.m cap, the drive (current, back-EMF, power) from the board config, current loop 200 Hz, command delay 0, MuJoCo physics at 0.2 ms; host commands at the run's own logged row times (~100 Hz), the velocity command held per row as sent; NO encoder PLL and no sensor noise in the twin (encoder_pll_hz None: the PD acts on the true position / velocity, where the board's runs a 200 Hz PLL)",
+  "parity_with_pendulum_twin_replay": {
+   "run": "/archive/datasets/bam_rig/rack_2026-11-29/tta_can11_workspace/real/amb_pendulum_holdout_s1_ff_board_i_v2_1129/runs/s01_can11_samples.npz",
+   "max_abs_dq_rad": 0.0,
+   "max_abs_dtau_nm": 0.0
+  }
+ },
+ "case_1a_prediction": {
+  "what": "Predict tracking at B (board kp 800 / kd 12 / ilimit 1.0) from logs at A (400 / 8 / 0.5) ONLY: each A run's own command stream through twin can11-r18a with the board PID at B, no refit. Compared with the real B logs of the same plans.",
+  "board_A": {
+   "kp": 400.0,
+   "kd": 8.0,
+   "ki": 16000.0,
+   "ilimit": 0.5,
+   "kp_scale": 2.0,
+   "kd_scale": 2.0,
+   "kp_si": 127.32395447351627,
+   "kd_si": 2.5464790894703255,
+   "ilimit_scale_moving": 0.0,
+   "ilimit_scale_hold": 1.0,
+   "max_current_A": 20.0,
+   "max_power_W": 900.0,
+   "source": "/archive/datasets/bam_rig/rack_2026-11-29/tta_can11_workspace/real/amb_pendulum_dev_s0.1_ff_board_i_v2_1129/board_configs/can11.cfg"
+  },
+  "board_B": {
+   "kp": 800.0,
+   "kd": 12.0,
+   "ki": 16000.0,
+   "ilimit": 1.0,
+   "kp_scale": 2.0,
+   "kd_scale": 2.0,
+   "kp_si": 254.64790894703253,
+   "kd_si": 3.819718634205488,
+   "ilimit_scale_moving": 0.0,
+   "ilimit_scale_hold": 1.0,
+   "max_current_A": 20.0,
+   "max_power_W": 900.0,
+   "source": "/archive/datasets/bam_rig/rack_2026-11-29/tta_can11_workspace/real/amb_pendulum_dev_s0.1_ff_board_i_v2_hgi1_1130/board_configs/can11.cfg"
+  },
+  "board_B_override": {
+   "kp": 800.0,
+   "kd": 12.0,
+   "ki": 16000.0,
+   "ilimit": 1.0,
+   "max_current_A": 20.0
+  },
+  "tapes": 10,
+  "pooled": {
+   "real_A": {
+    "rms_deg": 0.11018748140168522,
+    "stop_p90_deg": 0.105532074402894,
+    "max_error_deg": 1.2001234268494594,
+    "ringing_mrad": 0.0686076950931698,
+    "chatter_nm": 0.054431129808315576,
+    "saturation": 0.0,
+    "stops": 506
+   },
+   "real_B": {
+    "rms_deg": 0.0610902384849511,
+    "stop_p90_deg": 0.01365214834692251,
+    "max_error_deg": 1.0164269323166584,
+    "ringing_mrad": 0.11887182618136616,
+    "chatter_nm": 0.0561193420106927,
+    "saturation": 0.0,
+    "stops": 506
+   },
+   "twin_A": {
+    "rms_deg": 0.09181034104372816,
+    "stop_p90_deg": 0.07325186570411056,
+    "max_error_deg": 1.1451072597804821,
+    "ringing_mrad": 0.06175144647983664,
+    "chatter_nm": 0.002934405758071143,
+    "saturation": 0.0,
+    "stops": 506
+   },
+   "pred_B": {
+    "rms_deg": 0.0605264932573404,
+    "stop_p90_deg": 0.015228390764104462,
+    "max_error_deg": 1.2681872620066468,
+    "ringing_mrad": 0.056076507150066984,
+    "chatter_nm": 0.003078750824467533,
+    "saturation": 0.0,
+    "stops": 506
+   },
+   "twin_B_on_B": {
+    "rms_deg": 0.055740822477048105,
+    "stop_p90_deg": 0.014885080257825518,
+    "max_error_deg": 1.015605228934126,
+    "ringing_mrad": 0.0584898682216035,
+    "chatter_nm": 0.0031063719445801052,
+    "saturation": 0.0,
+    "stops": 506
+   }
+  },
+  "pooled_pred_over_real_rms": 0.9907719262259949,
+  "pooled_within_20pct": true,
+  "median_pred_over_real_rms": 0.9761232742848089,
+  "median_within_20pct": true,
+  "tapes_within_20pct": 7,
+  "tapes_scaled_within_20pct": 5,
+  "no_change_baseline_tapes_within_20pct": 0,
+  "median_pred_over_real_stop_p90": 0.7735255270016297,
+  "tapes_stop_p90_within_20pct": 3,
+  "sweep_anchor": {
+   "tape": "speed sweep 0 -> -180 -> 0 deg, 0.8 s/leg",
+   "run_A": "/archive/datasets/bam_rig/rack_2026-11-29/can11_speed_sweep/real/can11_speed_sweep_1129/runs/s13_can11_samples.npz",
+   "run_B": "/archive/datasets/bam_rig/rack_2026-11-30/can11_speed_sweep_v2/real/can11_speed_sweep_v2_1130/runs/s01_can11_samples.npz",
+   "real_A": {
+    "rms_deg": 0.14183150337383854,
+    "stop_p90_deg": 0.003556496058436241,
+    "max_error_deg": 0.42174108421652917,
+    "ringing_mrad": 0.03697882660917733,
+    "chatter_nm": 0.0565414012131262,
+    "saturation": 0.0,
+    "stops": 1
+   },
+   "real_B": {
+    "rms_deg": 0.11466959907491665,
+    "stop_p90_deg": 0.021867042933431807,
+    "max_error_deg": 0.38590594457197674,
+    "ringing_mrad": 0.03445909060132552,
+    "chatter_nm": 0.05280618723189342,
+    "saturation": 0.0,
+    "stops": 1
+   },
+   "twin_A": {
+    "rms_deg": 0.1876649934130644,
+    "stop_p90_deg": 0.018601555047258325,
+    "max_error_deg": 0.888106348576071,
+    "ringing_mrad": 0.027462038908820444,
+    "chatter_nm": 0.003672560678378397,
+    "saturation": 0.0,
+    "stops": 1
+   },
+   "pred_B": {
+    "rms_deg": 0.11785559883337589,
+    "stop_p90_deg": 0.008412765029411856,
+    "max_error_deg": 0.4457741416281583,
+    "ringing_mrad": 0.00010738410513023828,
+    "chatter_nm": 0.002636261378707227,
+    "saturation": 0.0,
+    "stops": 1
+   },
+   "twin_B_on_B": {
+    "rms_deg": 0.12123749880804037,
+    "stop_p90_deg": 0.018763621433776256,
+    "max_error_deg": 0.38236117562242594,
+    "ringing_mrad": 0.001193932101520926,
+    "chatter_nm": 0.005879171989530947,
+    "saturation": 0.0,
+    "stops": 1
+   },
+   "board_A": {
+    "kp": 400.0,
+    "kd": 8.0,
+    "ki": 16000.0,
+    "ilimit": 0.5,
+    "kp_scale": 2.0,
+    "kd_scale": 2.0,
+    "kp_si": 127.32395447351627,
+    "kd_si": 2.5464790894703255,
+    "ilimit_scale_moving": 0.0,
+    "ilimit_scale_hold": 1.0,
+    "max_current_A": 19.4,
+    "max_power_W": 72.0,
+    "source": "/archive/datasets/bam_rig/rack_2026-11-29/can11_speed_sweep/real/can11_speed_sweep_1129/board_configs/can11.cfg"
+   },
+   "board_B": {
+    "kp": 800.0,
+    "kd": 12.0,
+    "ki": 16000.0,
+    "ilimit": 1.0,
+    "kp_scale": 2.0,
+    "kd_scale": 2.0,
+    "kp_si": 254.64790894703253,
+    "kd_si": 3.819718634205488,
+    "ilimit_scale_moving": 0.0,
+    "ilimit_scale_hold": 1.0,
+    "max_current_A": 20.0,
+    "max_power_W": 900.0,
+    "source": "/archive/datasets/bam_rig/rack_2026-11-30/can11_speed_sweep_v2/real/can11_speed_sweep_v2_1130/board_configs/can11.cfg"
+   },
+   "pred_over_real_rms": 1.0277841710807565,
+   "pred_rms_within_20pct": true
+  }
+ },
+ "case_1b_deployed_search": {
+  "verdict": "stay: min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15, zeta 0.36 (kp 1062 / kd 13.8), costs x0.952 of the deployed gains on the twin, needs <= x0.90; none admissible",
+  "runs": [
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s01_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s03_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s05_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s07_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s09_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s11_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s13_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s01_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s03_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s05_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s07_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s09_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s11_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s13_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s01_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s03_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s05_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s07_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s09_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s11_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s13_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s01_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s03_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s05_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s07_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s09_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s11_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s13_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s01_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s03_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s05_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s07_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s09_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s11_can11_samples.npz",
+   "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s13_can11_samples.npz"
+  ],
+  "deployed_board": {
+   "kp": 800.0,
+   "kd": 12.0,
+   "ki": 16000.0,
+   "ilimit": 1.0,
+   "kp_scale": 2.0,
+   "kd_scale": 2.0,
+   "config": "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/board_configs/can11.cfg"
+  },
+  "deployed_si": {
+   "kp": 254.64790894703253,
+   "kd": 3.819718634205488,
+   "wn_rad_s": 47.34711278274086,
+   "zeta": 0.35695143897299814,
+   "in_damping_band": false,
+   "trust_region_zetas": [
+    0.3,
+    0.35695143897299814,
+    0.45695143897299817
+   ],
+   "damping_band": [
+    0.65,
+    1.0
+   ],
+   "gain_margin": 24.921830998128325,
+   "gain_margin_exact_pll": 11.255173945417946
+  },
+  "fixed_model": {
+   "inertia_kg_m2": 0.11549038557692307,
+   "viscous_nm_s_rad": 0.08399961538461538,
+   "stiffness_nm_rad": 4.2525576923076915,
+   "coulomb_nm": 1.076923076923077,
+   "units": "board torque (twin torque_scale divided out)",
+   "note": "the twin's whole axis inertia is its bare-hinge armature (MuJoCo mass matrix 0.12011 = armature 0.12011): gravity is a torque term, the link has no separate body inertia"
+  },
+  "real_deployed": {
+   "rms_deg": 0.12679682205070056,
+   "stop_p90_deg": 0.016457760417238797,
+   "max_error_deg": 3.3601418967718053,
+   "ringing_mrad": 0.06509101911243159,
+   "chatter_nm": 0.05228824658985682,
+   "saturation": 0.00011132138483802739,
+   "stops": 63
+  },
+  "twin_deployed": {
+   "rms_deg": 0.1495853404387016,
+   "stop_p90_deg": 0.013762126799840253,
+   "max_error_deg": 3.2068882404119274,
+   "ringing_mrad": 0.0464470779862218,
+   "chatter_nm": 0.0014127140572608248,
+   "saturation": 0.00011132138483802739,
+   "stops": 63
+  },
+  "twin_fidelity": 0.1797246809457802,
+  "twin_vs_real_deployed": {
+   "stop_p90_ratio": 0.8362089647036675,
+   "ringing_ratio": 0.7135712210311818,
+   "chatter_ratio": 0.027017812785768022,
+   "note": "the twin carries no sensor noise: its hold chatter is 0.027x the real logs', so its chatter gate (max(1.5 x twin, 0.02 N.m), finetune.fine_tune's) cannot bind - hardware_chatter_estimate_nm is a noise-aware estimate (information, not a gate; pidtuna's noise gate is the analytic kd budget)"
+  },
+  "gates": {
+   "ringing_cap_mrad": 0.1393412339586654,
+   "chatter_cap_nm": 0.02,
+   "kd_noise_budget_nm_s_rad": 53.21116097449325,
+   "min_improvement": 0.1,
+   "cost_bar_ratio": 0.9,
+   "reference_cost": 2.0,
+   "stop_ceiling_mrad": 0.24019442473416303,
+   "tracking_ceiling_mrad": 2.871832373709158
+  },
+  "hold_noise": {
+   "velocity_step_noise_rad_s": 0.004670552252360699,
+   "position_step_noise_rad": 3.4910053606924776e-05,
+   "real_chatter_nm": 0.05228824658985682,
+   "model": "chatter(kp, kd)^2 = real^2 + (kd^2 - kd_dep^2) dv^2 + (kp^2 - kp_dep^2) dq^2 (independent noise; UNCONFIRMED)"
+  },
+  "gate_audit": {
+   "gates_applied": [
+    "chatter (twin)",
+    "damping band",
+    "evidence",
+    "gain margin",
+    "kd noise budget",
+    "linear range",
+    "quantization",
+    "ringing",
+    "saturation",
+    "stop ceiling",
+    "tracking slack"
+   ],
+   "candidates": 17,
+   "cost_bar_ratio": 0.9,
+   "refused_per_gate": {
+    "chatter (twin)": 0,
+    "damping band": 8,
+    "evidence": 0,
+    "gain margin": 0,
+    "kd noise budget": 0,
+    "linear range": 0,
+    "quantization": 0,
+    "ringing": 4,
+    "saturation": 0,
+    "stop ceiling": 13,
+    "tracking slack": 12
+   },
+   "admissible": [],
+   "best_admissible": null,
+   "beating_bar_ignoring_gates": [],
+   "lift_one_gate": {
+    "damping band": {
+     "label": "trust region: wn x0.85, zeta 0.30",
+     "kp_board": 574.2926543885789,
+     "kd_board": 8.497222426143574,
+     "zeta": 0.3,
+     "cost_ratio": 1.0276703517164476,
+     "refused_by": [
+      "damping band"
+     ],
+     "reasons": "damping 0.300 outside the band (0.65, 1.0)",
+     "beats_bar": false
+    },
+    "ringing": {
+     "beats_bar": false
+    },
+    "stop ceiling": {
+     "beats_bar": false
+    },
+    "tracking slack": {
+     "label": "damping band: wn x1.15, zeta 0.65",
+     "kp_board": 1062.3085367916508,
+     "kd_board": 25.418199437377194,
+     "zeta": 0.65,
+     "cost_ratio": 1.0330924956556078,
+     "refused_by": [
+      "tracking slack"
+     ],
+     "reasons": "tracks 1.19x worse",
+     "beats_bar": false
+    }
+   },
+   "binding": "min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15, zeta 0.36 (kp 1062 / kd 13.8), costs x0.952 of the deployed gains on the twin, needs <= x0.90; none admissible"
+  },
+  "pidtuna_finetune_literal_trust_region": {
+   "gates_applied": [
+    "chatter (twin)",
+    "evidence",
+    "ringing",
+    "saturation",
+    "stop ceiling",
+    "tracking slack"
+   ],
+   "candidates": 8,
+   "cost_bar_ratio": 0.9,
+   "refused_per_gate": {
+    "chatter (twin)": 0,
+    "evidence": 0,
+    "ringing": 1,
+    "saturation": 0,
+    "stop ceiling": 6,
+    "tracking slack": 3
+   },
+   "admissible": [
+    "trust region: wn x0.85, zeta 0.30"
+   ],
+   "best_admissible": {
+    "label": "trust region: wn x0.85, zeta 0.30",
+    "kp_board": 574.2926543885789,
+    "kd_board": 8.497222426143574,
+    "zeta": 0.3,
+    "cost_ratio": 1.0276703517164476,
+    "refused_by": [],
+    "reasons": "admissible"
+   },
+   "beating_bar_ignoring_gates": [],
+   "lift_one_gate": {
+    "ringing": {
+     "label": "trust region: wn x0.85, zeta 0.30",
+     "kp_board": 574.2926543885789,
+     "kd_board": 8.497222426143574,
+     "zeta": 0.3,
+     "cost_ratio": 1.0276703517164476,
+     "refused_by": [],
+     "reasons": "admissible",
+     "beats_bar": false
+    },
+    "stop ceiling": {
+     "label": "trust region: wn x1.15, zeta 0.36",
+     "kp_board": 1062.3085367916508,
+     "kd_board": 13.839583886189498,
+     "zeta": 0.35695143897299814,
+     "cost_ratio": 0.9524807900469237,
+     "refused_by": [
+      "stop ceiling"
+     ],
+     "reasons": "stop p90 0.242 mrad > 0.24 mrad",
+     "beats_bar": false
+    },
+    "tracking slack": {
+     "label": "trust region: wn x0.85, zeta 0.30",
+     "kp_board": 574.2926543885789,
+     "kd_board": 8.497222426143574,
+     "zeta": 0.3,
+     "cost_ratio": 1.0276703517164476,
+     "refused_by": [],
+     "reasons": "admissible",
+     "beats_bar": false
+    }
+   },
+   "binding": "min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15, zeta 0.36 (kp 1062 / kd 13.8), costs x0.952 of the deployed gains on the twin, needs <= x0.90; best admissible: trust region: wn x0.85, zeta 0.30 at x1.028"
+  },
+  "proposal": null,
+  "candidates": [
+   {
+    "label": "trust region: wn x0.85, zeta 0.30",
+    "kp_board": 574.2926543885789,
+    "kd_board": 8.497222426143574,
+    "ilimit": 1.0,
+    "wn_rad_s": 40.24504586532973,
+    "zeta": 0.3,
+    "cost_ratio": 1.0276703517164476,
+    "twin_rms_deg": 0.16419779263500198,
+    "twin_stop_p90_deg": 0.013179360065020046,
+    "twin_ringing_mrad": 0.12074918589299666,
+    "gain_margin": 35.08944466784538,
+    "gain_margin_exact_pll": 15.844898759322463,
+    "hardware_chatter_estimate_nm": 0.05036933823816231,
+    "moving_error_change_corr_with_commanded_accel": -0.4569357349305663,
+    "rejected": [
+     "damping 0.300 outside the band (0.65, 1.0)"
+    ]
+   },
+   {
+    "label": "trust region: wn x0.85, zeta 0.36",
+    "kp_board": 574.2926543885789,
+    "kd_board": 10.160416113810498,
+    "ilimit": 1.0,
+    "wn_rad_s": 40.24504586532973,
+    "zeta": 0.3569514389729981,
+    "cost_ratio": 1.1255824377566783,
+    "twin_rms_deg": 0.1754751938384384,
+    "twin_stop_p90_deg": 0.014836775472251906,
+    "twin_ringing_mrad": 0.11378639383198137,
+    "gain_margin": 31.76163425089974,
+    "gain_margin_exact_pll": 14.215261745485318,
+    "hardware_chatter_estimate_nm": 0.05104563011131167,
+    "moving_error_change_corr_with_commanded_accel": -0.6870462502312928,
+    "rejected": [
+     "tracks 1.17x worse",
+     "stop p90 0.259 mrad > 0.24 mrad",
+     "damping 0.357 outside the band (0.65, 1.0)"
+    ]
+   },
+   {
+    "label": "trust region: wn x0.85, zeta 0.46",
+    "kp_board": 574.2926543885789,
+    "kd_board": 13.080787780723913,
+    "ilimit": 1.0,
+    "wn_rad_s": 40.24504586532973,
+    "zeta": 0.45695143897299806,
+    "cost_ratio": 1.1314220156272188,
+    "twin_rms_deg": 0.19605153813978923,
+    "twin_stop_p90_deg": 0.013104443924927073,
+    "twin_ringing_mrad": 0.17721980105826152,
+    "gain_margin": 27.046144106356486,
+    "gain_margin_exact_pll": 12.053965798516382,
+    "hardware_chatter_estimate_nm": 0.05249448479611356,
+    "moving_error_change_corr_with_commanded_accel": -0.7509785369000839,
+    "rejected": [
+     "rings 0.177 mrad > 0.139 mrad",
+     "tracks 1.31x worse",
+     "damping 0.457 outside the band (0.65, 1.0)"
+    ]
+   },
+   {
+    "label": "damping band: wn x0.85, zeta 0.65",
+    "kp_board": 574.2926543885789,
+    "kd_board": 18.71852326034053,
+    "ilimit": 1.0,
+    "wn_rad_s": 40.24504586532973,
+    "zeta": 0.6499999999999999,
+    "cost_ratio": 1.4624081727711287,
+    "twin_rms_deg": 0.23564286335541387,
+    "twin_stop_p90_deg": 0.01857211602009285,
+    "twin_ringing_mrad": 0.16335661414608102,
+    "gain_margin": 20.803060057707842,
+    "gain_margin_exact_pll": 9.231824209600157,
+    "hardware_chatter_estimate_nm": 0.05614188880245361,
+    "moving_error_change_corr_with_commanded_accel": -0.7257795539787726,
+    "rejected": [
+     "rings 0.163 mrad > 0.139 mrad",
+     "tracks 1.58x worse",
+     "stop p90 0.324 mrad > 0.24 mrad"
+    ]
+   },
+   {
+    "label": "damping band: wn x0.85, zeta 0.80",
+    "kp_board": 574.2926543885789,
+    "kd_board": 23.099080760710656,
+    "ilimit": 1.0,
+    "wn_rad_s": 40.24504586532973,
+    "zeta": 0.7999999999999999,
+    "cost_ratio": 1.9220692799519443,
+    "twin_rms_deg": 0.2651072142294721,
+    "twin_stop_p90_deg": 0.0285131703614717,
+    "twin_ringing_mrad": 0.2215822689472141,
+    "gain_margin": 17.64837985238273,
+    "gain_margin_exact_pll": 7.81407700780814,
+    "hardware_chatter_estimate_nm": 0.05963883535538323,
+    "moving_error_change_corr_with_commanded_accel": -0.695781851824377,
+    "rejected": [
+     "rings 0.222 mrad > 0.139 mrad",
+     "tracks 1.77x worse",
+     "stop p90 0.498 mrad > 0.24 mrad"
+    ]
+   },
+   {
+    "label": "damping band: wn x0.85, zeta 1.00",
+    "kp_board": 574.2926543885789,
+    "kd_board": 28.939824094537496,
+    "ilimit": 1.0,
+    "wn_rad_s": 40.24504586532973,
+    "zeta": 1.0,
+    "cost_ratio": 2.5152420131883755,
+    "twin_rms_deg": 0.3016748285844011,
+    "twin_stop_p90_deg": 0.04147551923515288,
+    "twin_ringing_mrad": 0.25606202843582754,
+    "gain_margin": 14.709448841487585,
+    "gain_margin_exact_pll": 6.4617711349177505,
+    "hardware_chatter_estimate_nm": 0.06502753146157848,
+    "moving_error_change_corr_with_commanded_accel": -0.656051627372078,
+    "rejected": [
+     "rings 0.256 mrad > 0.139 mrad",
+     "tracks 2.02x worse",
+     "stop p90 0.724 mrad > 0.24 mrad"
+    ]
+   },
+   {
+    "label": "trust region: wn x1, zeta 0.30",
+    "kp_board": 799.9999999999997,
+    "kd_board": 10.043301543921267,
+    "ilimit": 1.0,
+    "wn_rad_s": 47.34711278274086,
+    "zeta": 0.3,
+    "cost_ratio": 0.9784449923771588,
+    "twin_rms_deg": 0.14036143968531556,
+    "twin_stop_p90_deg": 0.014017457159925454,
+    "twin_ringing_mrad": 0.0542646609434783,
+    "gain_margin": 27.211255702888657,
+    "gain_margin_exact_pll": 12.40257476441131,
+    "hardware_chatter_estimate_nm": 0.051368560876475136,
+    "moving_error_change_corr_with_commanded_accel": 0.7516676421022511,
+    "rejected": [
+     "stop p90 0.245 mrad > 0.24 mrad",
+     "damping 0.300 outside the band (0.65, 1.0)"
+    ]
+   },
+   {
+    "label": "trust region: wn x1, zeta 0.46",
+    "kp_board": 799.9999999999997,
+    "kd_board": 15.43573137283931,
+    "ilimit": 1.0,
+    "wn_rad_s": 47.34711278274086,
+    "zeta": 0.4569514389729981,
+    "cost_ratio": 1.0959281961248408,
+    "twin_rms_deg": 0.1668398148542963,
+    "twin_stop_p90_deg": 0.014815035374905946,
+    "twin_ringing_mrad": 0.04361469634633954,
+    "gain_margin": 21.632903559987678,
+    "gain_margin_exact_pll": 9.666863323523264,
+    "hardware_chatter_estimate_nm": 0.05424389955732008,
+    "moving_error_change_corr_with_commanded_accel": -0.7519750653644662,
+    "rejected": [
+     "tracks 1.12x worse",
+     "stop p90 0.259 mrad > 0.24 mrad",
+     "damping 0.457 outside the band (0.65, 1.0)"
+    ]
+   },
+   {
+    "label": "damping band: wn x1, zeta 0.65",
+    "kp_board": 799.9999999999997,
+    "kd_board": 22.068361348858865,
+    "ilimit": 1.0,
+    "wn_rad_s": 47.34711278274086,
+    "zeta": 0.65,
+    "cost_ratio": 1.22516490353688,
+    "twin_rms_deg": 0.20096750095807683,
+    "twin_stop_p90_deg": 0.015232369312296996,
+    "twin_ringing_mrad": 0.05499979172768387,
+    "gain_margin": 16.980708723990656,
+    "gain_margin_exact_pll": 7.506568954117083,
+    "hardware_chatter_estimate_nm": 0.0590948061190299,
+    "moving_error_change_corr_with_commanded_accel": -0.7345220103159603,
+    "rejected": [
+     "tracks 1.34x worse",
+     "stop p90 0.266 mrad > 0.24 mrad"
+    ]
+   },
+   {
+    "label": "damping band: wn x1, zeta 0.80",
+    "kp_board": 799.9999999999997,
+    "kd_board": 27.22195840811784,
+    "ilimit": 1.0,
+    "wn_rad_s": 47.34711278274086,
+    "zeta": 0.8000000000000002,
+    "cost_ratio": 1.3440006092454797,
+    "twin_rms_deg": 0.22689488361480192,
+    "twin_stop_p90_deg": 0.016117866460090675,
+    "twin_ringing_mrad": 0.058083877899257286,
+    "gain_margin": 14.460434741743436,
+    "gain_margin_exact_pll": 6.4134323712783035,
+    "hardware_chatter_estimate_nm": 0.0636682274037946,
+    "moving_error_change_corr_with_commanded_accel": -0.7147680491574053,
+    "rejected": [
+     "tracks 1.52x worse",
+     "stop p90 0.281 mrad > 0.24 mrad"
+    ]
+   },
+   {
+    "label": "damping band: wn x1, zeta 1.00",
+    "kp_board": 799.9999999999997,
+    "kd_board": 34.09342115379646,
+    "ilimit": 1.0,
+    "wn_rad_s": 47.34711278274086,
+    "zeta": 1.0,
+    "cost_ratio": 1.7536541571405457,
+    "twin_rms_deg": 0.2599748397549374,
+    "twin_stop_p90_deg": 0.024349857714734382,
+    "twin_ringing_mrad": 0.07220952281358944,
+    "gain_margin": 12.093213544831379,
+    "gain_margin_exact_pll": 5.3513590517822545,
+    "hardware_chatter_estimate_nm": 0.07060360978760942,
+    "moving_error_change_corr_with_commanded_accel": -0.6847741414110683,
+    "rejected": [
+     "tracks 1.74x worse",
+     "stop p90 0.425 mrad > 0.24 mrad"
+    ]
+   },
+   {
+    "label": "trust region: wn x1.15, zeta 0.30",
+    "kp_board": 1062.3085367916508,
+    "kd_board": 11.589380661698954,
+    "ilimit": 1.0,
+    "wn_rad_s": 54.44917970015198,
+    "zeta": 0.29999999999999993,
+    "cost_ratio": 1.0325434556151527,
+    "twin_rms_deg": 0.12665087480981582,
+    "twin_stop_p90_deg": 0.016767874199648918,
+    "twin_ringing_mrad": 0.024228664118557557,
+    "gain_margin": 21.77822339323554,
+    "gain_margin_exact_pll": 9.958213605254839,
+    "hardware_chatter_estimate_nm": 0.05265902080424142,
+    "moving_error_change_corr_with_commanded_accel": 0.7605801204872132,
+    "rejected": [
+     "stop p90 0.293 mrad > 0.24 mrad",
+     "damping 0.300 outside the band (0.65, 1.0)"
+    ]
+   },
+   {
+    "label": "trust region: wn x1.15, zeta 0.36",
+    "kp_board": 1062.3085367916508,
+    "kd_board": 13.839583886189498,
+    "ilimit": 1.0,
+    "wn_rad_s": 54.44917970015198,
+    "zeta": 0.35695143897299814,
+    "cost_ratio": 0.9524807900469237,
+    "twin_rms_deg": 0.1340314690018747,
+    "twin_stop_p90_deg": 0.013885180830757106,
+    "twin_ringing_mrad": 0.024519245590129333,
+    "gain_margin": 20.17126864358276,
+    "gain_margin_exact_pll": 9.136153486512024,
+    "hardware_chatter_estimate_nm": 0.053846470292608965,
+    "moving_error_change_corr_with_commanded_accel": 0.6948357544496233,
+    "rejected": [
+     "stop p90 0.242 mrad > 0.24 mrad",
+     "damping 0.357 outside the band (0.65, 1.0)"
+    ]
+   },
+   {
+    "label": "trust region: wn x1.15, zeta 0.46",
+    "kp_board": 1062.3085367916508,
+    "kd_board": 17.790674964954707,
+    "ilimit": 1.0,
+    "wn_rad_s": 54.44917970015198,
+    "zeta": 0.4569514389729981,
+    "cost_ratio": 1.03553028356186,
+    "twin_rms_deg": 0.14829862799176385,
+    "twin_stop_p90_deg": 0.014858451249820168,
+    "twin_ringing_mrad": 0.026641643720319717,
+    "gain_margin": 17.729960271247926,
+    "gain_margin_exact_pll": 7.943406805071369,
+    "hardware_chatter_estimate_nm": 0.05635302341211626,
+    "moving_error_change_corr_with_commanded_accel": 0.03317246143638957,
+    "rejected": [
+     "stop p90 0.259 mrad > 0.24 mrad",
+     "damping 0.457 outside the band (0.65, 1.0)"
+    ]
+   },
+   {
+    "label": "damping band: wn x1.15, zeta 0.65",
+    "kp_board": 1062.3085367916508,
+    "kd_board": 25.418199437377194,
+    "ilimit": 1.0,
+    "wn_rad_s": 54.44917970015198,
+    "zeta": 0.65,
+    "cost_ratio": 1.0330924956556078,
+    "twin_rms_deg": 0.17754655109252024,
+    "twin_stop_p90_deg": 0.012100490168412071,
+    "twin_ringing_mrad": 0.031633273859190326,
+    "gain_margin": 14.107495560643489,
+    "gain_margin_exact_pll": 6.284445989322609,
+    "hardware_chatter_estimate_nm": 0.06248281693690987,
+    "moving_error_change_corr_with_commanded_accel": -0.6560084207054302,
+    "rejected": [
+     "tracks 1.19x worse"
+    ]
+   },
+   {
+    "label": "damping band: wn x1.15, zeta 0.80",
+    "kp_board": 1062.3085367916508,
+    "kd_board": 31.34483605552501,
+    "ilimit": 1.0,
+    "wn_rad_s": 54.44917970015198,
+    "zeta": 0.8,
+    "cost_ratio": 1.1364318750562055,
+    "twin_rms_deg": 0.20037527962858703,
+    "twin_stop_p90_deg": 0.012844544386687444,
+    "twin_ringing_mrad": 0.03149989011137064,
+    "gain_margin": 12.130613371401255,
+    "gain_margin_exact_pll": 5.389153460859666,
+    "hardware_chatter_estimate_nm": 0.06817369872749496,
+    "moving_error_change_corr_with_commanded_accel": -0.692967923837905,
+    "rejected": [
+     "tracks 1.34x worse"
+    ]
+   },
+   {
+    "label": "damping band: wn x1.15, zeta 1.00",
+    "kp_board": 1062.3085367916508,
+    "kd_board": 39.24701821305543,
+    "ilimit": 1.0,
+    "wn_rad_s": 54.44917970015198,
+    "zeta": 1.0,
+    "cost_ratio": 1.3555277188417025,
+    "twin_rms_deg": 0.23008581289145377,
+    "twin_stop_p90_deg": 0.016141570177954603,
+    "twin_ringing_mrad": 0.03543679698417057,
+    "gain_margin": 10.240182240113805,
+    "gain_margin_exact_pll": 4.511549526528971,
+    "hardware_chatter_estimate_nm": 0.07668495943303294,
+    "moving_error_change_corr_with_commanded_accel": -0.6890529999883376,
+    "rejected": [
+     "tracks 1.54x worse",
+     "stop p90 0.282 mrad > 0.24 mrad"
+    ]
+   },
+   {
+    "label": "deployed kp / kd with ilimit 0 (ki off)",
+    "kp_board": 800.0,
+    "kd_board": 12.0,
+    "ilimit": 0.0,
+    "wn_rad_s": 47.34711278274086,
+    "zeta": 0.35695143897299814,
+    "cost_ratio": 3.528575636050867,
+    "twin_rms_deg": 0.1518912748794328,
+    "twin_stop_p90_deg": 0.08314713363727357,
+    "twin_ringing_mrad": 0.0016435207715636572,
+    "gain_margin": 24.921830998128325,
+    "gain_margin_exact_pll": 11.255173945417946,
+    "hardware_chatter_estimate_nm": 0.05228824658985682,
+    "moving_error_change_corr_with_commanded_accel": 0.0074420637358898895,
+    "rejected": [
+     "stop p90 1.45 mrad > 0.24 mrad",
+     "damping 0.357 outside the band (0.65, 1.0)"
+    ]
+   }
+  ]
+ },
+ "case_1c_reidentified_comparison_only": {
+  "label": "RE-IDENTIFIED, NOT ALLOWED AS THE MODEL (comparison only)",
+  "model": {
+   "inertia_kg_m2": 0.087024757033924,
+   "viscous_nm_s_rad": 0.11520598988067422,
+   "coulomb_nm": 0.5788439445061815,
+   "gravity_sin_nm": 3.938144652048731,
+   "gravity_cos_nm": 0.009689882813226485,
+   "band_rad_s": 0.01,
+   "residual_nm": 0.3595512263746504,
+   "condition": 2.7635029567705236,
+   "rows": 15057,
+   "source": "identified",
+   "linear": false,
+   "stiffness_nm_rad": 0.0,
+   "backlash_rad": 0.0,
+   "gravity_reach_nm": null
+  },
+  "ci95": {
+   "inertia_kg_m2": [
+    0.08639685265382827,
+    0.08764570043068054
+   ],
+   "viscous_nm_s_rad": [
+    0.10765194235294352,
+    0.1220445256004082
+   ],
+   "coulomb_nm": [
+    0.556592705580439,
+    0.6069882586388061
+   ],
+   "gravity_sin_nm": [
+    3.9164496747104973,
+    3.959604916927598
+   ],
+   "gravity_cos_nm": [
+    -0.007099949549198421,
+    0.021933104045977408
+   ]
+  },
+  "drift_vs_calibrated": {
+   "inertia": -0.24647617549115697,
+   "viscous": 0.37150615932194286,
+   "coulomb": -0.46250205152997437,
+   "gravity": -0.07393224077160643
+  },
+  "note": "pidtuna.finetune.fine_tune would rebuild its twin from this model and search there; its twin (ServoSim) plays only waypoint / chirp Tapes, not these sampled logged tapes, so its proposal is not computed here."
+ },
+ "case_2_arm": {
+  "verdict": "CAN'T: the arm's fast legs at x2.8 / x2.1 cannot be predicted from its x1.4 legs with a fixed-model twin from these logs",
+  "because": [
+   "No commanded feed-forward and no commanded velocity were written: timeline.npz holds [t, J2 q, C1 q, J1 q] (repick.write_tick_records) and timeline_command.npz [t, J2 q_cmd, C1 q_cmd] (sppm_record.write_command_records). The runner keeps each leg's 'feedforward' and 'board_torque' arrays in its in-memory timeline (repick.py, the leg runner's run(): gravity + RNEA inertial 'full_ff' on fast legs, Coulomb tanh, plus RepickSession.send's _friction / _j2_detent / _five_gain_factor / _moving_gains) but neither writer saves them, so no twin can be driven with what the boards were sent (the pendulum replay uses exactly that column, ff_model_nm).",
+   "J2 and C1 drive one closed five-bar chain carrying the UR wrist and claw (W1-W3 move during the same legs): each motor's load depends on the other and on the wrist, so no single-joint twin applies; the full-arm models found (sim2real sim.homing.fullarm_* = the homing contact world, its replay_vs_real = the wrist homing run; bam_arm_fb_sim = its own ladder tapes) have no replay-a-logged-pick entry point - UNCONFIRMED that nothing else in bam_ws has one.",
+   "No same-tape A/B: the two runs flew different plans (items, poses, leg times). The fast legs of run 175245, matched by timing to the plans' fast_leg seconds (5 legs: park-hover 1.49 s, grasp-lift_(slow) 0.35 s, park-hover 1.35 s, grasp-lift_(slow) 0.35 s, lift-park 1.34 s) have no same-duration counterpart in run 171631 (its lift is a 5.6 s slow line, its park-hover 1.03 s, its lift-park 1.09-1.10 s).",
+   "Board torque / i_q are on the board exchange's own clock at ~29-36 Hz, not the 50 Hz command ticks; a fast leg is 32-88 position rows (0.35-1.5 s of motion plus settle), too few for a held-out stop or ringing score.",
+   "J2 / C1 motors were swapped 2026-11-22; which calibrated arm model (inertia, friction per motor) is of record after the swap was not checked here (UNCONFIRMED)."
+  ],
+  "what_would_make_it_possible": "write each leg's in-memory 'feedforward' (and the per-command kp/kd scales) into timeline_command.npz, fly the SAME plan at both gain levels, and give the full-arm twin a replay-a-logged-run entry point",
+  "runs": {
+   "A (x1.4 every leg)": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_171631",
+   "B (x1.4; fast legs x2.0 kp / x1.5 kd more -> x2.8 / x2.1)": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_175245"
+  },
+  "record_gains_board": {
+   "J2": [
+    144.0,
+    8.0
+   ],
+   "C1": [
+    200.0,
+    4.0
+   ]
+  },
+  "timeline_columns": "timeline.npz [t, J2 q, C1 q, J1 q]; timeline_command.npz [t, J2 q_cmd, C1 q_cmd]",
+  "board_rate_hz": {
+   "pick_loop_full_arm_repick_real_171631": 35.69878857524258,
+   "pick_loop_full_arm_repick_real_175245": 28.561413306631035
+  }
+ }
+}
