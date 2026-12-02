@@ -41,10 +41,15 @@ def tick(blackboard, params):
     routine, run_dir, fit, check = str(params.get("routine") or ""), params.get("run_dir"), params.get("fit"), params.get("check")
     if not routine or not run_dir or fit is None or not (check or {}).get("passed"):
         return "FAILURE"
-    drives = {joint: values for joint, values in fit["drives"].items()
-              if not (isinstance(values, dict) and "kt_scale" in values and values["kt_scale"] is None)}
+    def unidentified(values) -> bool:
+        return isinstance(values, dict) and "kt_scale" in values and values["kt_scale"] is None
+
+    drives = {joint: values for joint, values in fit["drives"].items() if not unidentified(values)}
+    # WHY named, not dropped (the Codex goal audit, 2026-12-02): a reader of the proposal must tell "not identified: no pose loads it"
+    # from "never asked about", and must never find a scale for a drive that has none
+    not_identified = {joint: str(values.get("why") or "") for joint, values in fit["drives"].items() if unidentified(values)}
     path = propose(run_dir, routine, {"run_dir": str(run_dir), "units": fit.get("units", ""), "drives": drives,
-                                      "install": INSTALL.get(routine, ""), "check": check})
+                                      "not_identified": not_identified, "install": INSTALL.get(routine, ""), "check": check})
     note = str(params.get("note") or "").strip()
     outcome = "passed" + (f"; {note}" if note else "")
     report(run_dir, routine, outcome, proposed=str(path), fit=fit, check=check, plan=params.get("plan"))
