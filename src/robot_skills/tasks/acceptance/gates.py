@@ -161,7 +161,8 @@ SERVO = _gates("servo", "servo", [
      "winding temperature < cap; thermistor within 5 degC of the model", "his code", "isolated", "auto", 900,
      "lower the winding cap below the burst's peak", QUAL),
     ("S8", "Power cycle: reboot detected, re-homed to READY", "lifecycle",
-     "robot_skills leaf BoardsKeptPowerSinceHoming (board_boot_verdict REBOOTED) + subtree PreflightCheck",
+     "robot_skills leaf BoardsKeptPowerSinceHoming (board_boot_verdict REBOOTED) + subtree PreflightCheck (on the rack: "
+     "moteus_servo.boot_stamp around moteus_servo.diagnostics act reboot, robot_diagnostics classify_boot)",
      "REBOOTED detected, READY again", "his", "isolated", "auto", 120,
      "make board_boot_verdict report SAME_BOOT after a real power cut"),
     ("S9", "30 min sweep: no faults, under the cap, homing drift within S4", "wear_in",
@@ -215,7 +216,8 @@ PENDULUM = _gates("pendulum", "pendulum", [
      "robot_skills leaf CheckTrackingError over the duty cycle + robot_diagnostics fault_codes; " + WARM_UP,
      "0 faults; P4 error drift <= 20 %", "his", "isolated", "auto", 2 * H, "inject a fault code at 1 h"),
     ("P11", "Own computer, in the fleet viewer, remote control, stamped state saved", "operations",
-     "robot_bt.session.save_state (stamped state); fleet viewer: none yet", "all four true", "his", "isolated",
+     "robot_bt.session.save_state (stamped state) + Robot Activity (the fleet's sampler heartbeat, its registry's brain = this host); "
+     "remote control: nothing yet for a pendulum station", "all four true", "his", "isolated",
      "auto", 300, "stop the fleet heartbeat"),
 ])
 
