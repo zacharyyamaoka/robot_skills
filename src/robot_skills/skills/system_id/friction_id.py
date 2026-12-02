@@ -38,10 +38,11 @@ SPEEDS = (0.05, 0.12, 0.3)
 HELD_OUT_SPEED = 0.2
 SPAN_RAD = 0.12
 MOVING_RAD_S = 0.02
-# WHY 0.3 mrad (8 encoder counts at 163840 / rev), not 2 mrad: under the stiff hold a drive that breaks away slips a fraction of a
-# mrad, sticks, and slips again as the ramp climbs (the sealed twin's J2, 2026-12-02); 2 mrad is crossed three slips later, 0.1 N.m
-# up the ramp, where the first departure is the breakaway
-LEAVE_RAD = 0.0003
+# WHY 0.1 mrad (2.6 encoder counts at 163840 / rev), not 2 mrad: under the stiff hold a drive that breaks away slips a fraction of a
+# mrad, sticks, and slips again as the ramp climbs (the sealed twin's J2, 2026-12-02); 2 mrad is crossed three slips later, 0.1 N.m up
+# the ramp, and even 0.3 mrad reads J2's static 9 % high (the hold's spring, 150 N.m/rad x 0.3 mrad, and the ramp while it creeps
+# there); 0.1 mrad reads it 3 % high. A board whose encoder jitters more at rest needs a larger one: the plan's `leave_rad`
+LEAVE_RAD = 0.0001
 RAMP_S = 3.0
 HOLD_S = 0.8
 DWELL_S = 0.3
@@ -73,7 +74,7 @@ def _limits(rd, joints):
 
 def friction_plan(rd: Any, config: Any, poses: Sequence[Sequence[float]], *, drives: Sequence[str], prior: Mapping[str, Mapping[str, float]],
                   speeds: Sequence[float] = SPEEDS, held_out_speed: float = HELD_OUT_SPEED, span_rad: float = SPAN_RAD,
-                  period_s: float = 0.02, cycles: int = 2, effort_fraction: float = 0.75) -> dict:
+                  period_s: float = 0.02, cycles: int = 2, effort_fraction: float = 0.75, leave_rad: float = LEAVE_RAD) -> dict:
     """Per drive: the sweep poses, the speeds, the breakaway's ramp. Plain data (it is written to the run folder)."""
     import numpy as np
 
@@ -118,7 +119,7 @@ def friction_plan(rd: Any, config: Any, poses: Sequence[Sequence[float]], *, dri
     if not entries:
         raise ValueError("no drive can be swept: " + "; ".join(f"{d}: {w}" for d, w in skipped.items()))
     return {"joints": list(joints), "drives": entries, "skipped": skipped, "span_rad": float(span_rad), "period_s": float(period_s),
-            "leave_rad": LEAVE_RAD, "moving_rad_s": MOVING_RAD_S}
+            "leave_rad": float(leave_rad), "moving_rad_s": MOVING_RAD_S}
 
 
 def _gains(caps):
