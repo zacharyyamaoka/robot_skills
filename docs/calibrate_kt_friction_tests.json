@@ -1,0 +1,29 @@
+{
+ "summary": "The frozen ruler, run on branch calibrate-kt-friction-1202 after merging robot_skills main 1f4c2c4 (2026-12-02), one scenario per process (the machine was short of memory): 8 of 10 acceptance tests pass, AskOperator 7 of 7, both tree engines 6 of 6. The two failures are the same assertion: IdentifyMasses does not pass on the sealed twin.",
+ "tests": [
+  {"name": "test_calibrate_actuators_twin.py::test_the_answered_wizard_passes_every_step_in_order", "passed": false,
+   "note": "FAIL at masses_outcome: 'failed: some masses need more evidence (missing l2, c2)'. Root SUCCESS, kt_outcome passed, friction_outcome passed, steps in order."},
+  {"name": "test_calibrate_actuators_twin.py::test_kt_scale_is_recovered_within_3_percent_where_the_unit_prior_fails", "passed": true,
+   "note": "J2 1.1008 vs 1.1100 (0.83 %), C1 0.8740 vs 0.8800 (0.69 %), W1 1.0969 vs 1.0900 (0.63 %); the unit prior misses by 9-14 %; check passed"},
+  {"name": "test_calibrate_actuators_twin.py::test_friction_is_recovered_on_the_boards_torque_where_todays_constants_fail", "passed": true,
+   "note": "J2 Fc0 0.477 vs 0.450, Kl 0.074 vs 0.080, static 0.647 vs 0.586 (+10.4 %, limit 15 %), viscous 0.261 vs 0.225; C1 Fc0 1.180 vs 1.193, Kl 0.074 vs 0.070, static 1.523 vs 1.534, viscous 0.314 vs 0.250"},
+  {"name": "test_calibrate_actuators_twin.py::test_the_plain_odd_in_v_fit_misreads_coulomb_where_the_load_term_fit_does_not", "passed": true,
+   "note": "plain Coulomb off 0.369 / 0.198 N.m (J2 / C1), load-term fit off 0.026 / 0.013 N.m; gravity shift 0.063 / 0.087 N.m"},
+  {"name": "test_calibrate_actuators_twin.py::test_the_fitted_feedforward_beats_todays_constants_on_held_out_sweeps", "passed": true,
+   "note": "feedback share 0.017 fitted vs 0.171 today's constants"},
+  {"name": "test_calibrate_actuators_twin.py::test_a_sign_flip_of_the_boards_torque_turns_the_kt_check_red", "passed": true, "note": ""},
+  {"name": "test_calibrate_actuators_twin.py::test_a_sign_flip_of_the_boards_torque_turns_the_friction_check_red", "passed": true, "note": ""},
+  {"name": "test_calibrate_actuators_twin.py::test_never_answered_skips_kt_after_5_min_on_the_simulated_clock_and_runs_the_rest", "passed": false,
+   "note": "FAIL at masses_outcome (same cause). Before it: kt_outcome 'skipped: no answer in 5 min', friction_outcome passed. After it (checked on the report's run, not by the test): asked at 81.7 s, withdrawn at 381.7 s (300.0 s on the simulated clock), 77 s wall for the whole wizard, no kt_loaded_runs, no kt_result."},
+  {"name": "test_calibrate_actuators_twin.py::test_remove_unanswered_sets_payload_unknown_skips_masses_and_runs_friction_with_the_weight_on", "passed": true,
+   "note": "kt 'passed; payload_unknown: ...', masses 'skipped: payload_unknown: ...', friction passed with 0.5 kg still in the claw"},
+  {"name": "test_calibrate_actuators_twin.py::test_every_routine_writes_its_report_and_a_proposed_result_only_on_a_pass", "passed": true, "note": ""},
+  {"name": "test_ask_operator.py (7 tests)", "passed": true, "note": "7 passed"},
+  {"name": "test_calibration_trees_two_engines.py (3 scenarios x 2 tests)", "passed": true,
+   "note": "6 passed: the scripted replay ticks what the real leaves ticked, and robot_bt's engine and BehaviorTree.CPP 4.9.1 agree on every tick, leaf and blackboard"}
+ ],
+ "notes": [
+  "<b>Why IdentifyMasses fails (FAIL, not fixed):</b> on the sealed twin mass_id returns l1 3.46 kg (the measured file says 0.294) and l2 and c2 not positive, so they are missing and IdentifyMassesRound answers FAILURE. With no Kt error and today's friction on the same plant it still misses c2 (l1 3.65, l2 0.19 against 0.61). The harness puts the measured-mass file (sim2real.masses, 15c) on the plant, which moves COMs and changes the shoulder, c1 and wrist bodies too, while the description's mass seam (test_mass_id's _fivebar_copy) fits only three CAD-COM columns with every other body fixed at CAD: the model cannot represent the plant. Separately, mass_id's 4 x cap dither sticks C1 on most down legs on this twin (a 12 x cap dither moves every leg but leaves the same misfit), so I left mass_id as it is. Either the harness puts CAD masses scaled per link on the plant (as test_mass_id's hidden worlds do), or the mass seam grows to the measured file's bodies: a ruler decision.",
+  "<b>Not wired into EnsureCalibrated:</b> the Calibrate stub stays. PreflightCheck runs EnsureCalibrated on mocks and drivers that have calibrate(), and tests/test_bt_trees.py's function-leaf test requires Calibrate in its run; CalibrateAll needs a CalibrationRig (robot_copy, run, operator) and its pose inputs, which no preflight driver hands it yet."
+ ]
+}
