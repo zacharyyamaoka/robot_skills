@@ -25,7 +25,8 @@ tune on trajectories; save the result to memory and update the boards.
 ## 2. Inputs: the targets file (the given, calibrated model)
 
 `save_targets(path, servos)` / `load_targets(path) -> dict[joint, pidtuna.Servo]`, schema `"robot_skills/pid-targets-1"`, one entry per
-joint, round-trip equal (`load_targets(p)[j] == servo` field for field). Per joint it carries everything pidtuna reads from a `Servo`:
+joint, round-trip equal (`load_targets(p)[j] == servo` field for field, NaN equal to NaN: pidtuna's `PlantModel` defaults two fields to
+NaN, and Python 3.13+ dataclass `==` never matches those; amended 2026-12-02 after the builder found it). Per joint it carries everything pidtuna reads from a `Servo`:
 `envelope`, `torque_limit_nm`, `command_rate_hz`, `priors` (the calibrated `PlantModel`, incl. `stiffness_nm_rad` at the origin),
 `loop` (the stated `analytic.LoopModel`), `feedforward` (the model's `Feedforward`: what the robot runs), `structural_hz`, `axis`.
 The as-found gains are always READ FROM THE BOARD, never from the file. `model_digest(path)` = first 16 hex of sha256 of the file's

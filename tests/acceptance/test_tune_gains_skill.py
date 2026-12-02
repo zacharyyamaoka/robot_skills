@@ -497,6 +497,30 @@ def utc_stamp(text: str) -> datetime:
     return stamp
 
 
+def equal_counting_nan(left: Any, right: Any) -> bool:
+    """`==`, field for field through dataclasses, mappings, sequences and arrays, except that NaN equals NaN.
+
+    WHY: pidtuna's PlantModel defaults `residual_nm` and `condition` to NaN, and from Python 3.13 a dataclass's `==` compares field by
+    field, so `model == dataclasses.replace(model)` is False and no loader could pass a plain `==` (the builder found it, 2026-12-02).
+    Still strict: a dropped, renamed or changed field, or a different type, is unequal.
+    """
+    if dataclasses.is_dataclass(left) and not isinstance(left, type):
+        return type(left) is type(right) and all(
+            equal_counting_nan(getattr(left, item.name), getattr(right, item.name)) for item in dataclasses.fields(left))
+    if isinstance(left, dict):
+        return isinstance(right, dict) and left.keys() == right.keys() and all(
+            equal_counting_nan(left[key], right[key]) for key in left)
+    if isinstance(left, (list, tuple)):
+        return type(left) is type(right) and len(left) == len(right) and all(
+            equal_counting_nan(left_item, right_item) for left_item, right_item in zip(left, right))
+    if isinstance(left, np.ndarray) or isinstance(right, np.ndarray):
+        return isinstance(left, np.ndarray) and isinstance(right, np.ndarray) and left.shape == right.shape and bool(
+            np.array_equal(left, right, equal_nan=left.dtype.kind in "fc"))
+    if isinstance(left, float) and isinstance(right, float) and math.isnan(left) and math.isnan(right):
+        return True
+    return bool(left == right)
+
+
 # ------------------------------------------------------------------------------------------------ the one bench run
 
 
@@ -637,7 +661,7 @@ def test_a2_the_model_is_untouched_in_both_stages(bench, tmp_path):
     assert bench.fingerprints_before == bench.fingerprints_after, "the bench run changed the model"
     loaded = tune_gains.load_targets(bench.targets_path)[JOINT]
     for name in ("priors", "loop", "feedforward", "envelope", "torque_limit_nm", "command_rate_hz"):
-        assert getattr(loaded, name) == getattr(bench.servo, name), f"load_targets does not give back the given {name}"
+        assert equal_counting_nan(getattr(loaded, name), getattr(bench.servo, name)), f"load_targets does not give back the given {name}"
     from pidtuna.tiers import Ledger  # noqa: PLC0415
 
     assert Ledger(bench.ledger_path).models() == [], "the bench wrote a model update into the ledger"
