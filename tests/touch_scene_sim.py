@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+from types import SimpleNamespace
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -183,25 +184,43 @@ def run_scenario(truth: Mapping[str, Any] = TRUTH, seed: Mapping[str, Any] = SEE
     plan = plan_touch_scene(seeded, tuple(seed), probe_radius_m=PROBE_RADIUS_M, rd=rd, base_xyz_m=SHOULDER_XYZ_M,
                             start_xyz_m=start_xyz, rows=rows, cols=cols, height_band_m=height_band_m)
     spec = plan.spec(**guard())
-    world = Ur5eWorld(start_q=dict(zip(rd.joint_names, UR5E_HOME_Q, strict=True)), seed=0,
-                      model_factory=model_factory(physical, ghosts),
-                      board_config=dataclasses.replace(ur5e_board_config(), encoder_counts_per_rev=encoder_counts))
+    # WHY one twin session per object, the next starting where the last left the arm (at rest at its final lifted
+    # top): the bench plant logs every 4 kHz step, ~0.8 GB per 180 s of sim; a whole run in one session (~2.4 GB) was
+    # killed by the host's memory guard. The touches, their order and the vias are the plan's, unchanged.
+    groups: dict[str, list] = {}
+    for touch in spec.touches:
+        groups.setdefault(touch.surface, []).append(touch)
     contacts: list[tuple[float, str, str]] = []
-    with open_twin("ur5e", world) as hw:
-        plant = hw.backend.plant
-        names = {i: plant._model.geom(i).name for i in range(plant._model.ngeom)}
+    calls, events, safety = [], [], None
+    q_start = dict(zip(rd.joint_names, UR5E_HOME_Q, strict=True))
+    offset = 0.0
+    for touches in groups.values():
+        world = Ur5eWorld(start_q=q_start, seed=0, model_factory=model_factory(physical, ghosts),
+                          board_config=dataclasses.replace(ur5e_board_config(), encoder_counts_per_rev=encoder_counts))
+        with open_twin("ur5e", world) as hw:
+            plant = hw.backend.plant
+            names = {i: plant._model.geom(i).name for i in range(plant._model.ngeom)}
 
-        def tick(t, state, controller):
-            data = plant._data
-            for i in range(data.ncon):
-                c = data.contact[i]
-                if c.dist < 0:
-                    other = names[c.geom1] if names[c.geom1] != "probe" else names[c.geom2]
-                    contacts.append((float(t), controller._phase, other))
-            if on_tick is not None:
-                on_tick(t, state, controller, plant)
+            def tick(t, state, controller, plant=plant, names=names, offset=offset):
+                data = plant._data
+                for i in range(data.ncon):
+                    c = data.contact[i]
+                    if c.dist < 0:
+                        other = names[c.geom1] if names[c.geom1] != "probe" else names[c.geom2]
+                        contacts.append((float(t) + offset, controller._phase, other))
+                if on_tick is not None:
+                    on_tick(t + offset, state, controller, plant)
 
-        controller = run_touch_off(hw, rd, spec, max_s=max_s, on_tick=tick)
+            part = run_touch_off(hw, rd, dataclasses.replace(spec, touches=tuple(touches)), max_s=max_s, on_tick=tick)
+            last = hw.read()
+            q_start = dict(zip(hw.joint_names, (float(v) for v in last.position), strict=True))
+        calls += [dict(c, i=len(calls) + k) for k, c in enumerate(part.calls)]
+        events += [dict(e, t_s=e["t_s"] + offset) for e in part.events]
+        offset = events[-1]["t_s"] if events else offset
+        safety = safety or part.safety_tripped
+        if part.safety_tripped is not None or any(e["kind"] == "abort" for e in part.events):
+            break
+    controller = SimpleNamespace(calls=calls, events=events, safety_tripped=safety)
     result = touch_scene_result(plan, controller.calls, controller.events)
     fit = fit_scene_objects(seeded, result.for_fit(), element_ids=tuple(seed))
     return {"plan": plan, "spec": spec, "controller": controller, "result": result, "fit": fit, "contacts": contacts,
