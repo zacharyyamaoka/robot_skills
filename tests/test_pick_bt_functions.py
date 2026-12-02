@@ -711,7 +711,7 @@ def test_submit_request_sends_a_timed_start_as_it_is_and_a_rest_start_only_at_re
 
 def test_importing_the_new_modules_leaves_robot_controllers_out():
     code = ("import sys; import robot_skills.pick_loop.bt_types, robot_skills.pick_loop.bt_functions, "
-            "robot_skills.pick_loop.bt_parts; "
+            "robot_skills.pick_loop.bt_parts, robot_skills.pick_loop.ledger; "
             "bad = [m for m in sys.modules if m.split('.')[0] in ('robot_controllers', 'robot_bt')]; "
             "print(bad); sys.exit(1 if bad else 0)")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
