@@ -191,12 +191,24 @@ def control_folder(tmp_path: Path, control_tree: str | None = None) -> Path:
     return folder
 
 
+def unbound_wiring():
+    """A wiring table that binds only a clock: with nothing due and no fault, no row reaches for a part."""
+    from types import SimpleNamespace
+
+    from robot_skills.pick_loop import bt_parts
+
+    names = (*bt_parts.LOOP_PARTS, *bt_parts.DEVICE_PARTS, *bt_parts.FUNCTION_PARTS)
+    return bt_parts.CellWiring(**{name: None for name in names if name != "clock"},
+                               clock=SimpleNamespace(now_s=lambda: 0.0))
+
+
 def test_s4_control_tree_loads_in_the_python_tree_controller_and_never_answers(tmp_path):
-    from robot_bt.cpp_controller import Scripted, tree_controller
+    """With the real leaves (tree_controller's own scripted stand-ins drop REACTIVE, so robot_bt's engine refuses any
+    profiled tree with them: the strict xfail in test_bt_trees_two_engines.py names it)."""
+    from robot_bt.cpp_controller import tree_controller
 
     folder = control_folder(tmp_path)
-    scripted = Scripted.for_repo(folder)
-    controller = tree_controller(folder, "ControlTree", engine="python", scripted=scripted)
+    controller = tree_controller(folder, "ControlTree", engine="python", robot=unbound_wiring())
     for tick in range(3):
         assert controller.tick_once(0.002 * tick) == "RUNNING", "the control loop's tree never ends on its own"
     assert controller.nodes[0]["tag"] == "KeepRunningUntilFailure"
@@ -209,7 +221,7 @@ def test_s4_control_tree_loads_in_stock_behaviortree_cpp(tmp_path):
     from robot_bt.cpp_controller import Scripted, tree_controller
 
     folder = control_folder(tmp_path)
-    python = tree_controller(folder, "ControlTree", engine="python", scripted=Scripted.for_repo(folder))
+    python = tree_controller(folder, "ControlTree", engine="python", robot=unbound_wiring())
     cpp = tree_controller(folder, "ControlTree", engine="cpp", scripted=Scripted.for_repo(folder))
     assert [(node["path"], node["tag"]) for node in python.nodes] == [(node["path"], node["tag"]) for node in cpp.nodes]
     for tick in range(3):
