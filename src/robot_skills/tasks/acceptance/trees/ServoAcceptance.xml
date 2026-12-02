@@ -9,7 +9,7 @@
           <RunGate name="S1" gate_id="S1" budget_s="10" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate S2">
-          <RunGate name="S2" gate_id="S2" budget_s="15" has_check="false"/>
+          <RunGate name="S2" gate_id="S2" budget_s="15" has_check="true"/>
         </ForceSuccess>
         <IsStageGreen name="identity green" stage="identity" gates="S1,S2"/>
       </Sequence>

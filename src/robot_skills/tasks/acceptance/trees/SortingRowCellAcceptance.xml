@@ -9,7 +9,7 @@
           <RunGate name="station.arm.servo.S1" gate_id="station.arm.servo.S1" budget_s="10" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate station.arm.servo.S2">
-          <RunGate name="station.arm.servo.S2" gate_id="station.arm.servo.S2" budget_s="15" has_check="false"/>
+          <RunGate name="station.arm.servo.S2" gate_id="station.arm.servo.S2" budget_s="15" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate station.arm.A1">
           <RunGate name="station.arm.A1" gate_id="station.arm.A1" budget_s="30" has_check="true"/>

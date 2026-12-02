@@ -11,13 +11,15 @@ install at a site (`first_install`), is green only with a human sign-off in `acc
 
 Additive, optional keys on top of the frozen contract (readers that do not know them ignore them):
 - top level: "model" (typed model), "verdict_reason" (why not green, plain words; absent when green), "unit" ({"firmware", "config_hash", "station", "serial"}, each knowable value or
-  null; null when nothing is known), "accepted_by" (who signed), "first_install" (true only);
+  null; null when nothing is known), "accepted_by" (who signed), "first_install" (true only), "only" (a partial run's
+  gate selection; every other tree gate is not_run);
 - per gate: "measurements" ([{"name", "value", "unit", "low", "high", "outcome"}], OpenHTF's model: the number, not
   only the colour) and "stale" (true when a stored pass is older than the gate's valid_for_s: amber, never green).
 
 mode "mock" means the tree was ticked on robot_bt's simulated clock with mocked gates: it proves the TREE (order,
 stage stops, fault injection, budgets), never the robot. Deployment DB shows it as "tree checked in mock, not run on
-the robot".
+the robot". mode "twin" (additive, 2026-12-02): the robot's own driver ran every gate on a simulated plant (sim2real
+pendulum_acceptance); it proves the driver and the gates' evaluators, never the robot, and is saved under its own root.
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ SCHEMA = "robot_acceptance/1"
 STAMP_FORMAT = "%Y-%m-%dT%H-%M-%S.%fZ"
 STATUSES = ("pass", "fail", "partial", "not_run")
 VERDICTS = ("green", "amber", "red")
-MODES = ("mock", "real")
+MODES = ("mock", "real", "twin")  # twin: a robot driver on a simulated plant (sim first): never the robot
 
 
 def root() -> Path:
@@ -115,6 +117,7 @@ class AcceptanceResult:
     unit: dict | None = None  # {"firmware", "config_hash", "station", "serial"}: what is knowable, else null
     accepted_by: str | None = None  # the human sign-off
     first_install: bool = False  # the first install at a site: needs accepted_by to be green
+    only: tuple[str, ...] = ()  # a partial run's selection (run_acceptance_test only=): every other tree gate is not_run
 
     @property
     def needs_sign_off(self) -> bool:
@@ -175,6 +178,8 @@ class AcceptanceResult:
             out["accepted_by"] = self.accepted_by
         if self.first_install:
             out["first_install"] = True
+        if self.only:
+            out["only"] = list(self.only)
         return out
 
     @classmethod
@@ -187,7 +192,8 @@ class AcceptanceResult:
                    model=data.get("model"),
                    children=tuple(ChildResult(c["deployment"], c["rung"], c["verdict"]) for c in data.get("children", [])),
                    injected=tuple(data.get("injected", [])), unit=data.get("unit"),
-                   accepted_by=data.get("accepted_by"), first_install=bool(data.get("first_install", False)))
+                   accepted_by=data.get("accepted_by"), first_install=bool(data.get("first_install", False)),
+                   only=tuple(data.get("only", ())))
 
     def save(self) -> Path:
         """Stamp and write `<root>/<deployment>/<stamp>.json` (history) and `latest.json`. Returns the stamped path."""

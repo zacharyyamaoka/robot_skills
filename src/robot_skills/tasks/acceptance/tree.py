@@ -62,15 +62,22 @@ def _run_gate(item: Planned, indent: str) -> str:
             f'{indent}</ForceSuccess>\n')
 
 
-def tree_gates(node: Node) -> list[Planned]:
-    """The gates ticked in `node`'s tree, in stage order."""
-    return [p for p in ordered(plan(node)) if p.run == "tree"]
+def selected(gate_id: str, only=()) -> bool:
+    """Is a planned gate id in the selection `only` (empty: every gate)? An entry names a planned id, or its tail after
+    a label: "S1" selects "servo.S1" and "shoulder_pendulum.servo.S1"; "servo.S1" selects the latter, never "S1" alone."""
+    return not only or any(gate_id == name or gate_id.endswith("." + name) for name in only)
 
 
-def generate(node: Node, tree: str | None = None) -> str:
-    """The acceptance tree XML for a deployment composition."""
+def tree_gates(node: Node, only=()) -> list[Planned]:
+    """The gates ticked in `node`'s tree, in stage order (only the selected ones when `only` is given)."""
+    return [p for p in ordered(plan(node)) if p.run == "tree" and selected(p.id, only)]
+
+
+def generate(node: Node, tree: str | None = None, *, only=()) -> str:
+    """The acceptance tree XML for a deployment composition (`only`: a partial run's gates; a stage with none of them is
+    left out, so a read-only selection never ticks the bringup stage's PreflightCheck)."""
     tree = tree or tree_id(node.model)
-    items = tree_gates(node)
+    items = tree_gates(node, only)
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
              f"<!-- {tree}: the {node.model} Deployment Acceptance Test.",
              f"     {WHY.format(model=node.model)} -->",
@@ -114,4 +121,4 @@ def all_model_xml() -> dict[str, str]:
     return {f"{tree_id(name)}.xml": model_xml(name) for name in MODELS}
 
 
-__all__ = ["all_model_xml", "generate", "model_xml", "tree_gates", "tree_id"]
+__all__ = ["all_model_xml", "generate", "model_xml", "selected", "tree_gates", "tree_id"]

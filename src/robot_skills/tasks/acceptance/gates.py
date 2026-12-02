@@ -137,7 +137,11 @@ SERVO = _gates("servo", "servo", [
     ("S1", "Answers on its CAN id with the firmware of record", "identity",
      "robot_diagnostics.stock.boot.BootStamp (board uuid + boot record)", "CAN id and firmware == record",
      "his", "in_place", "auto", 10, "flash a different firmware version / answer on another CAN id"),
-    ("S2", "Board config equals the config of record", "identity", None, "config diff empty",
+    # WHY a check now (2026-12-02, the rack's real acceptance driver): bam_rack_twin's config-check reads every record key
+    # read-only and diffs it with its tolerance rules; it was None only because no driver called it
+    ("S2", "Board config equals the config of record", "identity",
+     "bam_rack_twin.hardware.configcheck (config-check: the live config against the deployment record, read-only)",
+     "config diff empty",
      "his", "in_place", "auto", 15, "change one board parameter (e.g. servo.pid_position.kp) from the record"),
     ("S3", "Encoder reads and the direction sign matches the description", "bringup",
      "robot_skills.skills.home.sign_check.identify_sign", "sign == description", "his", "in_place", "auto", 30,
@@ -175,9 +179,13 @@ PENDULUM = _gates("pendulum", "pendulum", [
     ("P3", "Hanging zero camera-checked against the ArUco tags", "bringup",
      "robot_skills.skills.calibrate.aruco_check.identify_as_built", "within 1 deg", "his", "in_place", "auto", 60,
      "offset the stored hanging zero by 2 deg"),
+    # WHY a snag, not a halved kp (2026-12-02, the twin and the rack agree): with the model feed-forward carrying the motion,
+    # halving kp does not make CAN 11 lag (real 11-29 at kp 400: 0.42 deg at 422 deg/s vs 0.39 deg at kp 800 on 11-30; the
+    # twin at the 1.0 rung: 0.87 deg at kp 400 vs 1.15 deg at kp 800), and a changed kp is S2's catch (config diff). A joint
+    # that is caught is what CheckTrackingError is for (its docstring), so the fault is the thing it must see.
     ("P4", "Tracks at time factor 1.0", "performance", "robot_skills leaf CheckTrackingError",
      "peak tracking error <= max_tracking_error_deg", "his code", "in_place", "auto", 120,
-     "halve the position gain (kp) so it lags"),
+     "snag the cable: a drag as strong as the link's own weight (m g r of friction) so it lags"),
     ("P5", "Speed ladder 0.1 -> 1.0 completes, bus voltage under max", "performance",
      "robot_skills tree SpeedLadder + leaf CheckBusHealth", "every rung completes; peak bus V <= max_bus_voltage_v",
      "his code", "in_place", "auto", 300, "lower max_bus_voltage_v below the regen spike"),
@@ -188,7 +196,11 @@ PENDULUM = _gates("pendulum", "pendulum", [
     ("P7", "Unplug + replug: READY within 120 s, no human", "lifecycle",
      "robot_skills tree PreflightCheck after a power cycle", "READY <= 120 s, unattended", "his", "isolated", "auto",
      180, "cut power and skip re-homing (clear the power-cycle flag)"),
-    ("P8", "Software update then rollback, P2 passes after each", "lifecycle", None,
+    # WHY a check now (2026-12-02): the rack's runner runs from a pinned git-archive tree (rack_launch REAL_COMMAND.txt), so an
+    # update is a new pinned tree and a rollback the previous one; with no check this gate kept every pendulum DAT from ever
+    # reaching wear_in and operations (a not_run stops its stage)
+    ("P8", "Software update then rollback, P2 passes after each", "lifecycle",
+     "sim2real.hardware.pendulum_acceptance update_and_rollback (a new pinned runner tree, then the previous; P2 after each)",
      "P2 green after update and after rollback", "his", "isolated", "auto", 600,
      "ship an update that breaks the homing import"),
     ("P9", "Injected faults (script crash, guard trip) recover on the next preflight", "lifecycle",

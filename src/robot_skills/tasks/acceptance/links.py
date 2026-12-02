@@ -59,8 +59,9 @@ def unit_of(deployment: str) -> str | None:
     return links.unit_of(deployment) if links else None
 
 
-def latest_for_unit(serial: str) -> AcceptanceResult | None:
-    """The newest stored result (any deployment: the bench, the rack) whose unit.serial is `serial`."""
+def latest_for_unit(serial: str, mode: str | None = None) -> AcceptanceResult | None:
+    """The newest stored result (any deployment: the bench, the rack) whose unit.serial is `serial` (and, given, whose
+    mode is `mode`: a real run reads only real results)."""
     best = None
     for path in root().glob("**/latest.json"):
         try:
@@ -68,6 +69,8 @@ def latest_for_unit(serial: str) -> AcceptanceResult | None:
         except (OSError, ValueError):
             continue
         if (data.get("unit") or {}).get("serial") != serial:
+            continue
+        if mode is not None and data.get("mode") != mode:
             continue
         if best is None or data.get("stamp", "") > best.get("stamp", ""):
             best = data

@@ -272,18 +272,90 @@ class Driver:
         return {"status": "pass", "evidence": {"measured": 1.0}}
 
 
+class Measured(Driver):
+    """A Driver whose motion reports what it measured (the fail-closed CheckBusHealth / CheckTrackingError need it)."""
+
+    def execute_joint_trajectory(self, name, time_factor):
+        return {"ok": True, "peak_tracking_error_deg": 0.5, "max_tracking_error_deg": 2.0,
+                "peak_bus_voltage_v": 36.5, "max_bus_voltage_v": 44.0}
+
+
 def test_real_mode_never_passes_what_nothing_checks(tmp_path, monkeypatch):
     import robot_bt.session as session
 
     monkeypatch.setattr(session, "STATE_ROOT", tmp_path / "bt")
-    driver = Driver()
-    result = run_acceptance_test(("s", "servo"), robot=driver, save=False)
+    assert next(g for g in G.ARM if g.id == "A9").check is None  # the example: nothing proves an arm's update + rollback yet
+    driver = Measured()
+    result = run_acceptance_test(("a", "arm"), robot=driver, save=False)
     assert result.mode == "real"
-    assert result.gate("S1").status == "pass" and result.gate("S1").evidence == {"measured": 1.0}
-    assert result.gate("S2").status == "not_run"  # no check exists: never a pass, even when the driver says pass
-    assert result.verdict == "amber" and driver.asked == ["S1"]
+    assert result.gate("servo.S1").status == "pass" and result.gate("servo.S1").evidence == {"measured": 1.0}
+    assert result.gate("A9").status == "not_run"  # no check exists: never a pass, even when the driver says pass
+    assert "A9" not in driver.asked and "A8" in driver.asked and result.verdict == "amber"
     bare = run_acceptance_test(("s", "servo"), robot=Driver(with_run_gate=False), save=False)
     assert {g.status for g in bare.gates} == {"not_run"} and bare.verdict == "amber"
+
+
+def test_a_real_run_never_counts_a_mock_childs_isolated_pass(tmp_path, monkeypatch):
+    """The first real run on the rack (2026-12-02) read the servo's mock S6-S9 as passes. A mock proves the tree, never
+    the unit: a real run reads only real stored results (here: not_run, saying why); a mock run still reads mocks."""
+    import robot_bt.session as session
+
+    monkeypatch.setattr(session, "STATE_ROOT", tmp_path / "bt")
+    run_acceptance_test(("p/servo", "servo"))  # the child's stored result is mock
+    real = run_acceptance_test(("p", "pendulum"), robot=Measured(), save=False, only=("S1",))
+    s7 = real.gate("servo.S7")
+    assert s7.status == "not_run" and "is mock" in s7.evidence["reason"] and "counts only real" in s7.evidence["reason"]
+    assert run_acceptance_test(("p", "pendulum"), save=False).gate("servo.S7").status == "pass"  # mock reads mock
+
+
+def test_a_partial_run_ticks_only_its_selection_and_is_never_green(tmp_path, monkeypatch):
+    """only=: the read-only pass on the real rack. Unselected tree gates read not_run; a stage with no selected gate is
+    not in the tree, so selecting identity + health never ticks PreflightCheck (which homes: motion)."""
+    import robot_bt.session as session
+
+    from robot_skills.tasks.acceptance.tree import generate
+
+    monkeypatch.setattr(session, "STATE_ROOT", tmp_path / "bt")
+
+    class NoMotion(Driver):
+        def home(self):
+            raise AssertionError("a read-only selection must never home")
+
+        def execute_joint_trajectory(self, name, time_factor):
+            raise AssertionError("a read-only selection must never move")
+
+    driver = NoMotion()
+    result = run_acceptance_test(("p", "pendulum"), robot=driver, save=False, only=("S1", "S2", "S5", "P11"))
+    assert driver.asked == ["servo.S1", "servo.S2", "servo.S5", "P11"]
+    assert {g.id for g in result.gates if g.status == "pass"} == {"servo.S1", "servo.S2", "servo.S5", "P11"}
+    skipped = result.gate("P1")
+    assert skipped.status == "not_run" and skipped.evidence["reason"].startswith("not selected in this partial run")
+    assert result.verdict == "amber" and result.only == ("S1", "S2", "S5", "P11")
+    assert result.to_json()["only"] == ["S1", "S2", "S5", "P11"]
+    assert AcceptanceResult.from_json(result.to_json()).only == result.only
+    assert '<SubTree ID="PreflightCheck" _autoremap' not in generate(resolve(("p", "pendulum")), only=("S1", "S5"))
+    assert '<SubTree ID="PreflightCheck" _autoremap' in generate(resolve(("p", "pendulum")), only=("S1", "P2"))
+    assert result.budget_s == sum(g.budget_s for g in result.gates if g.status == "pass")
+    with pytest.raises(ValueError, match="names no gate"):
+        run_acceptance_test(("p", "pendulum"), save=False, only=("R1",))
+    # the mock honours a selection the same way
+    mock = run_acceptance_test(("p", "pendulum"), save=False, only=("P4",))
+    assert mock.gate("P4").status == "pass" and mock.gate("P5").status == "not_run" and mock.verdict == "amber"
+
+
+@pytest.mark.parametrize("leaf, peak, limit", [("check_tracking_error", "peak_tracking_error_deg", "max_tracking_error_deg"),
+                                               ("check_bus_health", "peak_bus_voltage_v", "max_bus_voltage_v")])
+def test_the_motion_checks_fail_closed_on_a_robot(leaf, peak, limit):
+    """Zach's rule for a gate (its first test): every input missing must not pass. Mock (no robot): unknown passes."""
+    import importlib
+
+    module = importlib.import_module(f"robot_skills.skills.leaves.{leaf}")
+    robot = object()
+    for params in ({}, {peak: 1.0}, {limit: 2.0}):
+        assert module.tick({}, {**params, "robot": robot}) == "FAILURE", params
+        assert module.tick({}, params) == "SUCCESS", params
+    assert module.tick({}, {peak: 1.0, limit: 2.0, "robot": robot}) == "SUCCESS"
+    assert module.tick({}, {peak: 3.0, limit: 2.0, "robot": robot}) == "FAILURE"
 
 
 # ---- prior-art additions: safety stage, scope, freshness, measurements, ordering, sign-off -----------------------------

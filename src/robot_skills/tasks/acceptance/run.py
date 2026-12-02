@@ -27,7 +27,7 @@ from .gates import RUNGS
 from .models import (BASE_MODEL, COMPOSITIONS, DEPLOYMENT_MODELS, MODELS, Node, default_node, model, ordered, plan,
                      slotted_node, walk)
 from .result import STAMP_FORMAT, AcceptanceResult, ChildResult, GateResult, load_latest, now_stamp, verdict_of
-from .tree import generate, tree_id
+from .tree import generate, selected, tree_id
 
 # Mock runs start from a robot left ready by its last PreflightCheck, so PreflightCheck runs nothing and the mock clock
 # is the gates' budgets alone. WHY: "comes up from cold" is gate P2/A2/... itself on a robot, and robot_bt's own tests
@@ -152,20 +152,28 @@ def _iso_s(text: str) -> float | None:
     return None
 
 
-def _through_slot(item):
+def _trusted(mode: str) -> str | None:
+    """The stored mode a run of `mode` may read a child's isolated gates from (None: any). WHY (2026-12-02, the first real
+    run on the rack read the servo's MOCK S6-S9 as passes): a mock proves the tree, never the unit, so a real run reads only
+    real results and a twin run only twin ones; a mock run reads anything (it proves nothing about the robot either way)."""
+    return None if mode == "mock" else mode
+
+
+def _through_slot(item, mode: str = "mock"):
     """A child's isolated gate read through its slot: the unit installed there now, that unit's newest result.
 
     not_run when the slot is empty or that unit has no stored result (a swapped-in unit never inherits its
-    predecessor's green); stale when the result predates this install and the gate does not survive an install."""
+    predecessor's green); stale when the result predates this install and the gate does not survive an install.
+    A real (twin) run reads only the unit's real (twin) results."""
     install = links.unit_in(item.slot_parent, item.slot)
     where = {"slot": f"{item.slot_parent}:{item.slot}"}
     if install is None:
         return "not_run", {**where, "reason": "isolated: the slot is empty (no unit installed)"}, 0.0, (), False
     where.update({"serial": install.unit, "installed_at": install.installed_at})
-    stored = links.latest_for_unit(install.unit)
+    stored = links.latest_for_unit(install.unit, mode=_trusted(mode))
     match = next((g for g in stored.gates if g.id == item.source_id), None) if stored else None
     if match is None:
-        why = (f"no stored result for unit {install.unit}" if stored is None
+        why = (f"no stored {mode + ' ' if _trusted(mode) else ''}result for unit {install.unit}" if stored is None
                else f"{item.source_id} not in unit {install.unit}'s result")
         return "not_run", {**where, "reason": f"isolated: {why}"}, 0.0, (), False
     measured, installed = _iso_s(stored.stamp), _iso_s(install.installed_at)
@@ -190,24 +198,37 @@ def _unit_of(node, robot) -> dict | None:
 
 def run_acceptance_test(deployment, *, robot=None, inject: Iterable[str] = (), save: bool = True,
                         rung: str | None = None, model_name: str | None = None, repo=None,
-                        accepted_by: str | None = None, first_install: bool = False) -> AcceptanceResult:
+                        accepted_by: str | None = None, first_install: bool = False,
+                        only: Iterable[str] = ()) -> AcceptanceResult:
     """Tick `deployment`'s acceptance tree once and return (and by default save) its result.
 
     robot=None: mock (gates pass unless their id is in `inject`). A robot: `robot.run_gate(gate_id)` per gate.
     A child's isolated gates are read from its stored latest.json (not_run when there is none; a pass older than the
-    gate's valid_for_s is marked stale). `accepted_by` is the human sign-off a facility or a first install needs."""
+    gate's valid_for_s is marked stale). `accepted_by` is the human sign-off a facility or a first install needs.
+
+    `only`: a partial run that ticks just these gates (ids, or their tails: "S1" selects "servo.S1"); every other tree
+    gate reads not_run, so a partial run is never green. WHY (2026-12-02, the rack's 3-lane push): the read-only gates
+    (identity, health, the stamped state) run on the real rack while motion is scheduled elsewhere; the stages left
+    out are not ticked at all, so a read-only selection never reaches PreflightCheck (which homes, and so moves)."""
     from robot_bt.run import BehaviorTree
     from robot_msgs.behavior import BTState
 
     node = resolve(deployment, rung=rung, model_name=model_name)
     inject = tuple(inject)
+    only = tuple(only)
     planned = ordered(plan(node))
     known = {p.id for p in planned}
     unknown = [g for g in inject if g not in known]
     if unknown:
         raise ValueError(f"{node.id}: cannot inject unknown gates {unknown}; its gates: {', '.join(sorted(known))}")
+    unmatched = [name for name in only if not any(selected(p.id, (name,)) for p in planned if p.run == "tree")]
+    if unmatched:
+        raise ValueError(f"{node.id}: --only names no gate of its tree: {unmatched}")
     tid = tree_id(node.model)
-    bt_repo = _with_tree(repo or _robot_bt_repo(), generate(node, tid))
+    # WHY a driver may say "twin" (2026-12-02): the real driver on a simulated plant (sim first) is neither the mock tree nor
+    # the robot, and Deployment DB must never show it as the robot
+    mode = "mock" if robot is None else str(getattr(robot, "acceptance_mode", "real"))
+    bt_repo = _with_tree(repo or _robot_bt_repo(), generate(node, tid, only=only))
     if robot is None:
         blackboard = dict(READY)
     else:
@@ -228,7 +249,9 @@ def run_acceptance_test(deployment, *, robot=None, inject: Iterable[str] = (), s
     for item in planned:
         gate = item.gate
         measurements, stale = (), False
-        if item.run == "tree":
+        if item.run == "tree" and not selected(item.id, only):
+            status, evidence, took = "not_run", {"reason": f"not selected in this partial run (only: {', '.join(only)})"}, 0.0
+        elif item.run == "tree":
             budget_s += gate.budget_s
             row = recorded.get(item.id)
             if row is None:
@@ -237,12 +260,18 @@ def run_acceptance_test(deployment, *, robot=None, inject: Iterable[str] = (), s
                 status, evidence, took = row["status"], dict(row.get("evidence") or {}), float(row.get("duration_s") or 0)
                 measurements = tuple(row.get("measurements") or ())
         elif item.slot:
-            status, evidence, took, measurements, stale = _through_slot(item)
+            status, evidence, took, measurements, stale = _through_slot(item, mode)
         else:
             stored = load_latest(item.source)
+            if stored is not None and _trusted(mode) and stored.mode != mode:
+                stored, distrusted = None, stored.mode
+            else:
+                distrusted = None
             match = next((g for g in stored.gates if g.id == item.source_id), None) if stored else None
             if match is None:
-                why = f"no stored result for {item.source}" if stored is None else f"{item.source_id} not in it"
+                why = (f"no stored result for {item.source}" if stored is None and distrusted is None else
+                       f"{item.source}'s stored result is {distrusted}, and a {mode} run counts only {mode} results"
+                       if distrusted else f"{item.source_id} not in it")
                 status, evidence, took = "not_run", {"reason": f"isolated: {why}", "from": item.source}, 0.0
             else:
                 status, took, measurements = match.status, match.duration_s, match.measurements
@@ -257,11 +286,11 @@ def run_acceptance_test(deployment, *, robot=None, inject: Iterable[str] = (), s
                     verdict_of([g.status for g in results if g.id.startswith(child.label + ".")],
                                [g.stale for g in results if g.id.startswith(child.label + ".")]))
         for child in node.children)
-    result = AcceptanceResult(deployment=node.id, rung=node.rung, mode="mock" if robot is None else "real",
+    result = AcceptanceResult(deployment=node.id, rung=node.rung, mode=mode,
                               gates=tuple(results), duration_s=duration_s, budget_s=round(budget_s, 6),
                               stamp=now_stamp(), model=node.model, children=children, injected=inject,
                               unit=_unit_of(node, robot), accepted_by=accepted_by,
-                              first_install=first_install)
+                              first_install=first_install, only=only)
     if save:
         result.save()
     return result

@@ -9,7 +9,7 @@
           <RunGate name="sorting_line.sorting_row.station.arm.servo.S1" gate_id="sorting_line.sorting_row.station.arm.servo.S1" budget_s="10" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate sorting_line.sorting_row.station.arm.servo.S2">
-          <RunGate name="sorting_line.sorting_row.station.arm.servo.S2" gate_id="sorting_line.sorting_row.station.arm.servo.S2" budget_s="15" has_check="false"/>
+          <RunGate name="sorting_line.sorting_row.station.arm.servo.S2" gate_id="sorting_line.sorting_row.station.arm.servo.S2" budget_s="15" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate sorting_line.sorting_row.station.arm.A1">
           <RunGate name="sorting_line.sorting_row.station.arm.A1" gate_id="sorting_line.sorting_row.station.arm.A1" budget_s="30" has_check="true"/>
