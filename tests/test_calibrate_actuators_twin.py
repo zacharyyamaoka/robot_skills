@@ -70,29 +70,36 @@ def _flipped(runs):
 # ------------------------------------------------------------------------------------------------ 1-3: the answered wizard
 
 
-# dispatcher ruler note (2026-12-02, not the builder): the bar stays; the existing IdentifyMasses can't meet it yet. Its model fits three mass
-# columns at the CAD COMs, and the plant carries the measured 15c masses, whose COMs moved (the shoulder's by ~32 mm). On this twin
-# mass_id returns l1 = 3.46 kg (truth 0.294) and l2, c2 non-positive, so the wizard records "failed: some masses need more evidence
-# (missing l2, c2)". Kt, friction and the operator flow pass. strict: the day IdentifyMasses fits this plant these go red; delete the marks.
+# dispatcher ruler note (2026-12-02, not the builder): every assertion below is the frozen ruler's (6fcc8b6), unchanged; only the masses
+# one is split into its own test. The existing IdentifyMasses can't meet it yet: its model fits three mass columns at the CAD COMs, and the
+# plant carries the measured 15c masses, whose COMs moved (the shoulder's by ~32 mm). On this twin mass_id returns l1 = 3.46 kg (truth
+# 0.294) and l2, c2 non-positive, so the wizard records "failed: some masses need more evidence (missing l2, c2)". strict: the day
+# IdentifyMasses fits this plant these go red; delete the marks. Split, not a whole-test xfail, so the wizard's own assertions (order,
+# timeout, withdrawal, skip, summary) still run as ordinary tests (the Codex goal audit, 2026-12-02).
 _MASSES_CANT_FIT_THE_MEASURED_PLANT = pytest.mark.xfail(
     strict=True,
     reason="IdentifyMasses (3 CAD-COM mass columns) can't fit the measured 15c plant: l1 3.46 kg vs 0.294, l2/c2 non-positive",
 )
 
 
-@_MASSES_CANT_FIT_THE_MEASURED_PLANT
-def test_the_answered_wizard_passes_every_step_in_order(answered):
+def test_the_answered_wizard_runs_every_step_in_order_and_passes_kt_and_friction(answered):
     board = answered.blackboard
     print("\nanswered:", board.get("kt_outcome"), "|", board.get("friction_outcome"), "|", board.get("masses_outcome"),
           f"| {answered.wall_s:.0f} s wall, {answered.cell.clock_s():.0f} s simulated")
     assert answered.statuses[-1] == "SUCCESS"
     assert board["kt_outcome"] == "passed"
     assert board["friction_outcome"] == "passed"
-    assert board["masses_outcome"] == "passed"
     assert board["payload_unknown"] is False
     steps = board["calibration_summary"]["steps"]
     assert [step["step"] for step in steps] == ["CalibrateKt", "CalibrateFriction", "IdentifyMasses"]
-    assert [step["outcome"] for step in steps] == ["passed", "passed", "passed"]
+    assert [step["outcome"] for step in steps][:2] == ["passed", "passed"]
+
+
+@_MASSES_CANT_FIT_THE_MEASURED_PLANT
+def test_the_answered_wizard_passes_identify_masses(answered):
+    board = answered.blackboard
+    assert board["masses_outcome"] == "passed"
+    assert [step["outcome"] for step in board["calibration_summary"]["steps"]] == ["passed", "passed", "passed"]
 
 
 def test_kt_scale_is_recovered_within_3_percent_where_the_unit_prior_fails(answered):
@@ -170,21 +177,27 @@ def test_a_sign_flip_of_the_boards_torque_turns_the_friction_check_red(answered)
 # ------------------------------------------------------------------------------------------------ 5: the operator paths
 
 
-@_MASSES_CANT_FIT_THE_MEASURED_PLANT
 def test_never_answered_skips_kt_after_5_min_on_the_simulated_clock_and_runs_the_rest(never_answered):
     board, operator = never_answered.blackboard, never_answered.operator
     print(f"\nnever answered: {board.get('kt_outcome')} | {board.get('friction_outcome')} | {board.get('masses_outcome')}")
     assert board["kt_outcome"] == "skipped: no answer in 5 min"
     assert board["friction_outcome"] == "passed"
-    assert board["masses_outcome"] == "passed"
     (asked,) = [entry for entry in operator.asked if "clamp" in entry[2].lower()]
     (withdrawn,) = [entry for entry in operator.withdrawn if entry[1] == asked[1]]
     waited_s = withdrawn[0] - asked[0]
     assert 300.0 <= waited_s <= 302.0, waited_s
     assert never_answered.wall_s < waited_s, "the 5 minutes pass on the simulated clock, never on the wall"
     assert "kt_loaded_runs" not in board and not board.get("kt_result")
-    steps = [step["outcome"] for step in board["calibration_summary"]["steps"]]
-    assert steps == ["skipped: no answer in 5 min", "passed", "passed"]
+    steps = board["calibration_summary"]["steps"]
+    assert [step["step"] for step in steps] == ["CalibrateKt", "CalibrateFriction", "IdentifyMasses"], "masses still ran after the skip"
+    assert [step["outcome"] for step in steps][:2] == ["skipped: no answer in 5 min", "passed"]
+
+
+@_MASSES_CANT_FIT_THE_MEASURED_PLANT
+def test_never_answered_passes_identify_masses(never_answered):
+    board = never_answered.blackboard
+    assert board["masses_outcome"] == "passed"
+    assert [step["outcome"] for step in board["calibration_summary"]["steps"]] == ["skipped: no answer in 5 min", "passed", "passed"]
 
 
 def test_remove_unanswered_sets_payload_unknown_skips_masses_and_runs_friction_with_the_weight_on(remove_unanswered):
