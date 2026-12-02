@@ -390,6 +390,28 @@ def test_s4_control_tree_holds_only_stock_nodes_leaves_and_the_five_subtrees_and
     assert "tasks/two_loops/ControlTree.xml" not in stale_files(control), "run python -m robot_skills.tasks.two_loops --write"
 
 
+def test_the_planning_loop_s_lead_reaches_view_clears_at_through_prepare_and_refresh_proposals():
+    """Ruling C9 (STAGE_1_SPLIT addendum, 2026-12-02; TWO_LOOPS 3.4 and 5.1, "arming ahead"): ViewClearsAt arms the
+    photo when the view clears within {planning_lead_s} of now, so a planning loop slower than the control loop
+    triggers for the clear instant instead of up to T_p + T_c after it. PrepareProposals and RefreshProposals take the
+    lead as an input, RefreshProposals passes it on, and the roots that call either directly connect it (Contingent's
+    PrepareProposals, Concurrent's RefreshProposals). At N = 1 the lead is 0: today's ViewIsClear + trigger now."""
+    original = repo()
+    (view,) = original.subtrees["PrepareProposals"].element.iter("ViewClearsAt")
+    assert view.get("within_s") == "{planning_lead_s}"
+    for name in ("PrepareProposals", "RefreshProposals"):
+        port = original.subtrees[name].ports["planning_lead_s"]
+        assert (port["direction"], port["type"]) == ("input", "double"), name
+    (prepare,) = original.subtrees["RefreshProposals"].element.iter("SubTree")
+    assert (prepare.get("ID"), prepare.get("planning_lead_s")) == ("PrepareProposals", "{planning_lead_s}")
+    direct = [(root_id, name) for root_id in ROOTS for tree, name, attrs in call_sites(original, root_id)
+              if tree == root_id and name in ("PrepareProposals", "RefreshProposals")
+              and attrs.get("planning_lead_s") == "{planning_lead_s}"]
+    assert ("PickLoopContingent", "PrepareProposals") in direct and ("PickLoopConcurrent", "RefreshProposals") in direct
+    assert len(direct) == len([1 for root_id in ROOTS for tree, name, _ in call_sites(original, root_id)
+                               if tree == root_id and name in ("PrepareProposals", "RefreshProposals")])
+
+
 # ------------------------------------------------------------------------------------------------ the planning folder
 
 
