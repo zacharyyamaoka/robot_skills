@@ -56,6 +56,37 @@ CONTRACT_DIR = Path("/archive/datasets/pick_bt/dispatch/design/two_loops")
 TWO_LOOPS_JSON = ROBOT_SKILLS / "src" / "robot_skills" / "tasks" / "two_loops.json"
 RIG_GATE1 = DEFAULT_RESULTS / "rig" / "gate1"
 SPPM_SPLIT = DEFAULT_RESULTS / "sppm" / "gate1_time_split.json"
+# WHY plain words first (Zach, 2026-12-02: "Everyone keeps on talking about height map, but I don't know what that is"):
+# a look source is named by what it is; the code name follows in brackets. look_items is NOT what the arm runs today: it is
+# the older item finder that new loop v1's rig wiring binds; the live arm loop runs with the heightmap front end.
+LOOK_WORDS = {"look_items": "new loop wired to the item finder (look_items)",
+              "look_heightmap": "new loop wired to the fast grasp chooser (heightmap; not bound yet)"}
+LOOK_SHORT = {"look_items": "item finder (look_items)", "look_heightmap": "fast grasp chooser (heightmap)"}
+SPLIT_PART_WORDS = (("look", "photo to grasp proposals"),
+                    ("rank", "ordering the proposals and checking each one fits"),
+                    ("plan", "waypoints, trajectory, the time the arm leaves the camera's view, and the re-attempt planned ahead"))
+# Names on this page, one line each, plain words first. Checked against the code on 2026-12-02 (sources in each line's WHY):
+# heightmap_pick.py's module docstring, repick.look_items' docstring, rig_function_times.py RUNS_IN / RigChain, rig_loop.py's
+# --above-gate (40 mm pose guard, "the jaw closes on air"), pick_session.py --session-grasp-pipeline (heightmap is an option, and
+# today's live runs under fivebar_real record it).
+NAMES = (
+    ("today's arm loop", "bam_rack_twin <code>repick</code>, run as the lift-drop session",
+     "the hand-written loop that picks real items on the arm now."),
+    ("new loop v1 on the rig's parts", "pick_loop_agent <code>rig_loop</code>",
+     "the first rebuild, through the hardware interface; on the real arm it keeps the stock 40 mm belt guard on, so the jaw closes on air over each item."),
+    ("new loop v2, behaviour trees", "this page", "the pick loop as trees in two loops."),
+    ("the fast grasp chooser", "the code calls it heightmap: <code>heightmap_pick.detect</code>",
+     "the depth picture minus the empty-belt background gives each pixel's height; the claw's footprint is pushed down onto it at each "
+     "angle (0-180°); the best-scoring fits are kept. Built 2026-12-01; today's arm loop runs with it (an option, "
+     "<code>--session-grasp-pipeline heightmap</code>; the default is still the older path)."),
+    ("the item finder", "<code>repick.look_items</code>",
+     "the older front end: it finds known items in the photo, most confident first, and keeps those that fit the claw with at least 3 mm to spare. "
+     "New loop v1's rig wiring is still bound to it."),
+    ("the grasp routine and its mover", "<code>first_grasp</code>, <code>first_grasp_moves</code>",
+     "the planner and executor of one pick attempt on the arm (park, hover, slow descent, close, lift, place, park), with the rules that protect the claw and the belt."),
+    ("the pick ladder's sim cells", "SPPM rungs", "simulated cells, scored in successful picks per minute."),
+    ("the kinematics gate", "gate 1", "is the planning fast enough, before any dynamics."),
+)
 GOAL_ATTEMPTS_PER_MINUTE = 10  # Zach's goal for the pick loop (the three gates board)
 INLINE_MEDIA_LIMIT = 256 * 1024  # a page inlining this many bytes of data URIs belongs in reports/media/ (gitignored)
 PREVIEW_LIMIT = 1_200_000  # the desktop preview's ceiling for a text page, on disk
@@ -217,6 +248,13 @@ def read_facts() -> dict[str, Fact]:
     if match:
         facts["contract_control_rig"] = Fact(f"{float(match.group(1)):g} Hz", f"{contract}:{line} (section 5)", "contract")
         facts["contract_control_sim"] = Fact(f"{float(match.group(2)):g} Hz", f"{contract}:{line} (section 5)", "contract")
+    # WHY beside the contract's 100 Hz (coordinator, 2026-12-02): that 100 Hz is new loop v1's program above the gate; the
+    # real pick path (today's arm loop's plant) ticks at FULL_ARM_TICK_S, seven boards on one bus.
+    full_arm = Path("/archive/datasets/bam_rig/runtime/armhold-05fca8d6b/src/dev/bam_rack_twin/bam_rack_twin/hardware/full_arm.py")
+    match, line = _first_match(full_arm, r"^FULL_ARM_TICK_S\s*=\s*([\d.]+)")
+    if match:
+        ms, hz = period_text(float(match.group(1)))
+        facts["real_pick_rate"] = Fact(hz, f"{full_arm}:{line} (FULL_ARM_TICK_S = {match.group(1)} s: {ms}; seven boards on one bus)", "read from code")
     planning_rate_hz = float(facts["contract_planning"].value.split()[0]) if "contract_planning" in facts else 0.0
     if planning_rate_hz:
         facts["planning_rate"] = facts["contract_planning"]
@@ -421,6 +459,10 @@ def read_stages(status: dict) -> list[dict]:
                          if tracked else (f"{len(untracked)} written, not committed" if untracked else NOT_BUILT))
             else:
                 state = git_state(repo, rel)
+                if state == NOT_BUILT:  # a file the build later moved (ControlTree.xml, 4b72839) is found by its name
+                    elsewhere = find_tracked(repo, Path(rel).name)
+                    if elsewhere and elsewhere != rel and (repo / elsewhere).exists():
+                        state = f"{COMMITTED}, moved to {elsewhere}"
             if moved_on and not built(state):
                 state = "moved to the next stage (its addendum A1)"
             rows.append({"repo": repo_name, "path": rel, "state": state, "last": last_commit(repo, rel) if "*" not in rel else ""})
@@ -967,7 +1009,8 @@ def system_diagram(facts: dict[str, Fact], status: dict, names: dict, trees: dic
     # --- the control loop ---------------------------------------------------------------------------------------------
     steps = " · ".join(f"{index + 1} {step}" for index, step in enumerate(contract.get("steps", [])))
     control_lines = wrap_all((
-        f"Thread \"control\". Rate: {rig_hz} on the rig, {sim_hz} in the sim tracer cell (the contract's, section 5; no run yet).",
+        f"Thread \"control\". Rate: {rig_hz} on the rig above the gate and {sim_hz} in the sim tracer cell (the contract's, section 5; "
+        f"no run yet). The real pick path, today's arm loop's plant, ticks at {printed(facts, 'real_pick_rate')} (full_arm.py FULL_ARM_TICK_S).",
         f"One period (contract 4.1): {steps}." if steps else "One period: the contract's section 4.1 was not found.",
         f"Its period function, run_period ({status['bt_loop_path']}): {status['control_period']}. It is the only writer of the controller.",
     ), 118)
@@ -1032,7 +1075,8 @@ def system_diagram(facts: dict[str, Fact], status: dict, names: dict, trees: dic
         "Which world it drives (its backend=) is one line in the wiring table; no tree and no controller changes.",)))
     control_bottom = hw_y + 104 + 14
     add(Node("control_loop", "loop", loop_x, control_y, loop_w, control_bottom - control_y, "Control loop: never waits",
-             control_lines, rate=f'thread "control" · {rig_hz} rig · {sim_hz} sim (contract)', is_group=True,
+             control_lines, rate=f'thread "control" · {rig_hz} on the rig above the gate (contract) · the real pick path is {printed(facts, "real_pick_rate")}',
+             is_group=True,
              not_built=not built(status["control_period"])))
     process_bottom = control_bottom + 14
     add(Node("process", "process", 0, process_y, process_w, process_bottom - process_y,
@@ -1904,21 +1948,26 @@ def stages_section(stages: list[dict]) -> str:
     return "".join(out)
 
 
+def names_box() -> str:
+    rows = "".join(f"<li><b>{plain}</b> ({code}): {words}</li>" for plain, code, words in NAMES)
+    return f'<div class="names"><b>Names on this page</b><ul>{rows}</ul></div>'
+
+
 def fmt(value: object, digits: int = 2) -> str:
     return f"{value:.{digits}f}" if isinstance(value, (int, float)) else "–"
 
 
 def results_rows(rig: dict, sppm: dict) -> list[dict]:
     """One row per path for the attempts-per-minute chart, every value read from its file."""
-    words = {"look_items": "today's look", "look_heightmap": "heightmap look"}
+    words = LOOK_WORDS
     rows = []
     for name, source in rig.get("sources", {}).items():
-        rows.append({"group": "Rig path, gate 1 (kinematic)", "label": f"rig · {words.get(name, name)}",
+        rows.append({"group": "new loop v1's planning on the rig, kinematics gate (gate 1)", "label": words.get(name, name),
                      "motion_only": source["motion_only"], "with_compute": source["with_compute"],
                      "note": (f"look source {name}: {source['attempts']} attempts from {source['looks']} recorded real looks; compute on the "
                               f"{source['clock']} clock; shape {source['shape']}. Nothing flew: no tree, no controller, no arm.")})
     for name, cell in sppm.get("cells", {}).items():
-        rows.append({"group": "SPPM rungs (old executor)", "label": f"SPPM · {name}",
+        rows.append({"group": "the pick ladder's sim cells (SPPM rungs), old executor", "label": f"pick ladder sim cell (SPPM) {name}",
                      "motion_only": cell["motion_only"], "with_compute": cell["with_compute"],
                      "note": (f"{cell['episodes']} episodes on the {cell['executor']} executor; planning time measured here on "
                               f"{cell['compute_n']} cases" + (f"; on the gate VM {fmt(cell['with_compute_vm'])}" if cell["with_compute_vm"] else ""))})
@@ -1935,17 +1984,19 @@ border-radius:8px;padding:12px 14px;margin:.8em 0;max-width:980px}
 --seg-plan:#199e70;--seg-motion:#9085e9;--seg-idle:#5b5e64;--grid:#33373e;--goal:#e7e9ed}
 .viz-head{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:6px}
 .viz-title{font-weight:600}
-.legend-row{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.legend-row{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)} .legend-row>span{white-space:nowrap}
 .legend-row i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
 .scale-switch button{padding:3px 10px;font-size:13px}
 .scale-switch button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.viz svg{display:block;width:100%;height:auto;overflow:visible}
+.viz svg{display:block;width:100%;height:auto;overflow:visible} .viz .legend-row svg{display:inline-block;width:12px}
 .viz svg text{fill:var(--ink);font:12px system-ui,-apple-system,'Segoe UI',sans-serif}
 .viz svg .muted{fill:var(--muted)}
 .viz-tip{position:fixed;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;
 padding:6px 9px;font-size:12.5px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:none;max-width:320px;z-index:5}
 .notyet{border:1px dashed var(--muted);border-left:4px solid var(--muted);background:var(--card);padding:10px 16px;border-radius:4px;max-width:none}
 .headline{font-size:1.05em;max-width:none}
+.names{border:1px solid var(--line);border-radius:6px;padding:10px 16px;margin:1em 0;background:var(--card);max-width:none;font-size:14px}
+.names ul{margin:.4em 0 0;padding-left:1.2em;max-width:none}
 """
 
 CHART_JS = r"""
@@ -1963,8 +2014,13 @@ CHART_JS = r"""
   var svg=document.getElementById('rate-chart');
   function drawRate(scale){
     while(svg.firstChild){svg.removeChild(svg.firstChild);}
-    var W=svg.clientWidth||900, narrow=W<560, left=narrow?8:190, right=20, top=26, rowH=narrow?66:46, bar=13, gap=2;
-    var H=top+rate.rows.length*rowH+50; svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.setAttribute('height',H);
+    var W=svg.clientWidth||900, narrow=true, left=8, right=20, top=26, rowH=narrow?66:46, bar=13, gap=2;
+    // WHY wrap: the plain names are long, and a phone is 390 px wide
+    var maxChars=Math.floor((W-left-right)/6.4), lines=rate.rows.map(function(r){
+      if(r.label.length<=maxChars){return [r.label];} var cut=r.label.lastIndexOf(' ',maxChars); return [r.label.slice(0,cut),r.label.slice(cut+1)];});
+    var extra=lines.map(function(l){return (l.length-1)*14;}), offsets=[], acc=0;
+    extra.forEach(function(e){offsets.push(acc);acc+=e;});
+    var H=top+rate.rows.length*rowH+acc+50; svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.setAttribute('height',H);
     var max=Math.max(rate.goal*1.1, Math.max.apply(null, rate.rows.map(function(r){return r.motion_only||0;}))*1.05);
     var lo=1, x=function(v){ if(scale==='log'){v=Math.max(v,lo);return left+(Math.log(v)-Math.log(lo))/(Math.log(max)-Math.log(lo))*(W-left-right);}
       return left+v/max*(W-left-right);};
@@ -1973,8 +2029,8 @@ CHART_JS = r"""
       svg.appendChild(el('text',{x:X,y:H-28,'text-anchor':'middle','class':'muted'},t));});
     var base=x(scale==='log'?lo:0);
     rate.rows.forEach(function(r,i){
-      var y0=top+i*rowH+(narrow?18:4);
-      svg.appendChild(el('text',{x:narrow?left:left-10,y:narrow?y0-5:y0+bar+2,'text-anchor':narrow?'start':'end'},r.label));
+      var y0=top+i*rowH+offsets[i]+extra[i]+18;
+      lines[i].forEach(function(text,k){svg.appendChild(el('text',{x:left,y:y0-5-(lines[i].length-1-k)*14,'text-anchor':'start'},text));});
       [['motion_only','var(--series-1)','motion alone'],['with_compute','var(--series-2)','with measured compute']].forEach(function(s,j){
         var v=r[s[0]]; if(v===null||v===undefined){return;}
         var y=y0+j*(bar+gap), w=Math.max(x(v)-base,1);
@@ -2000,8 +2056,8 @@ CHART_JS = r"""
   var svg2=document.getElementById('split-chart');
   function drawSplit(){
     while(svg2.firstChild){svg2.removeChild(svg2.firstChild);}
-    var W=svg2.clientWidth||900, narrow=W<560, left=narrow?8:190, right=40, top=10, rowH=narrow?44:30, bar=16;
-    var rows=[];split.sources.forEach(function(s){rows.push({label:s.label+' · compute',parts:['look','rank','plan'],s:s});rows.push({label:s.label+' · the arm',parts:['motion','idle'],s:s});});
+    var W=svg2.clientWidth||900, narrow=true, left=8, right=40, top=10, rowH=narrow?44:30, bar=16;
+    var rows=[];split.sources.forEach(function(s){rows.push({label:s.label+' · planning: look, rank, plan',parts:['look','rank','plan'],s:s});rows.push({label:s.label+' · the arm: motion, idle',parts:['motion','idle'],s:s});});
     var H=top+rows.length*rowH+split.sources.length*8+30; svg2.setAttribute('viewBox','0 0 '+W+' '+H); svg2.setAttribute('height',H);
     var max=0; rows.forEach(function(r){var t=0;r.parts.forEach(function(p){t+=r.s.split[p]||0;});max=Math.max(max,t);}); max*=1.08;
     var x=function(v){return left+v/max*(W-left-right);};
@@ -2035,17 +2091,24 @@ def results_section(rig: dict, sppm: dict, goal: tuple[float, str]) -> str:
     if not rows:
         return '<p class="notyet">No result files found.</p>'
     rate = {"goal": goal[0], "rows": rows}
-    words = {"look_items": "today's look", "look_heightmap": "heightmap look"}
-    split = {"sources": [{"label": f"rig · {words.get(name, name)}", "split": source["split"]}
+    words = LOOK_SHORT
+    split = {"sources": [{"label": words.get(name, name), "split": source["split"]}
                          for name, source in rig.get("sources", {}).items()]}
     table = "".join(f"<tr><td>{E(row['label'])}</td><td class=n>{fmt(row['motion_only'])}</td><td class=n><b>{fmt(row['with_compute'])}</b></td>"
                     f"<td class=m>{E(row['note'])}</td></tr>" for row in rows)
-    side_rows = "".join(f"<tr><td>rig · {E(words.get(name, name))}</td><td class=n>{fmt(source['side'])}</td></tr>"
+    side_rows = "".join(f"<tr><td>{E(LOOK_WORDS.get(name, name))}</td><td class=n>{fmt(source['side'])}</td></tr>"
                         for name, source in rig.get("sources", {}).items() if source.get("side") is not None)
-    split_rows = "".join(f"<tr><td>rig · {E(words.get(name, name))}</td>"
+    split_rows = "".join(f"<tr><td>{E(LOOK_WORDS.get(name, name))}</td>"
                          + "".join(f"<td class=n>{fmt(source['split'].get(part))}</td>" for part in ("look", "rank", "plan", "motion", "idle"))
                          + "</tr>" for name, source in rig.get("sources", {}).items())
     note = next(iter(rig.get("sources", {}).values()), {}).get("split_note", "")
+    sources = rig.get("sources", {})
+    wiring_change = ""
+    if "look_items" in sources and "look_heightmap" in sources:
+        wiring_change = (f'<p>Binding the fast grasp chooser into the new loop\'s rig wiring is one wiring change; the measured difference is '
+                         f'<b>{fmt(sources["look_items"]["with_compute"])}</b> against <b>{fmt(sources["look_heightmap"]["with_compute"])}</b> '
+                         f'attempts per minute.</p>')
+    parts_words = "; ".join(f"<b>{part}</b>: {words}" for part, words in SPLIT_PART_WORDS)
     legend_split = "".join(f'<span><i style="background:var(--seg-{part})"></i>{label}</span>' for part, label in (
         ("look", "look"), ("rank", "rank"), ("plan", "plan"), ("motion", "motion (the plan's own time)"), ("idle", "idle (the arm waits)")))
     return f"""
@@ -2060,20 +2123,22 @@ executor's planned motion: no tree, no controller, no arm. The goal line is {goa
 <button type="button" data-scale="log" aria-pressed="false">log</button></span></div>
 <svg id="rate-chart" role="img" aria-label="bar chart"></svg>
 </div>
+{wiring_change}
 <details><summary class="m">The numbers behind the chart</summary>
 <table><tr><th>path</th><th>motion alone</th><th>with measured compute</th><th>what it is</th></tr>{table}</table>
-<p class="m">Rig: <code>{E(rig.get('file', ''))}</code>, field <code>attempts_per_sim_minute_compute_paid</code> and
-<code>shapes.&lt;clock&gt;.motion_only</code>, per <code>by_look_source</code>. SPPM: <code>{E(sppm.get('file', ''))}</code>
+<p class="m">New loop v1's rig planning (kinematics gate, gate 1): <code>{E(rig.get('file', ''))}</code>, field <code>attempts_per_sim_minute_compute_paid</code> and
+<code>shapes.&lt;clock&gt;.motion_only</code>, per <code>by_look_source</code>. The pick ladder's sim cells (SPPM): <code>{E(sppm.get('file', ''))}</code>
 ({E(sppm.get('made', ''))}), fields <code>picks_per_minute_tape_only_compute_free</code> and <code>picks_per_minute_compute_paid_here</code>;
 the planning time was measured on this host under load, on a few cases per cell (the note in the file).</p></details>
 <h4>Provisional, slow tails charged</h4>
-<p class="m">The same rig run, charging every look's full time instead of the median (<code>{E(rig.get('side_file', '') or 'no side file')}</code>).
+<p class="m">The same run of new loop v1's rig planning, charging every look's full time instead of the median (<code>{E(rig.get('side_file', '') or 'no side file')}</code>).
 Kept apart from the headline until it is checked.</p>
 <table><tr><th>path</th><th>with every look's time charged</th></tr>{side_rows}</table>
 <div class="viz" role="figure" aria-label="Seconds in one attempt">
-<div class="viz-head"><span class="viz-title">Seconds in one attempt, per look source (medians)</span>
+<div class="viz-head"><span class="viz-title">Seconds in one attempt, per grasp front end (medians)</span>
 <span class="legend-row">{legend_split}</span></div>
 <svg id="split-chart" role="img" aria-label="stacked bar chart"></svg>
+<p class="m">The parts: {parts_words}; <b>motion</b>: the plan's own ready-to-ready time; <b>idle</b>: the arm waiting at rest for the planning.</p>
 <p class="m">{E(note)}</p>
 </div>
 <details><summary class="m">The seconds behind the chart</summary>
@@ -2102,9 +2167,10 @@ def verdict_line(status: dict, stages: list[dict], rig: dict, goal: tuple[float,
     rates = rig.get("sources", {})
     numbers = ""
     if rates:
-        words = {"look_items": "today's look", "look_heightmap": "the heightmap look"}
+        words = {"look_items": "as the new loop is wired on the rig today (the older item finder, look_items)",
+                 "look_heightmap": "with the fast grasp chooser (heightmap)"}
         numbers = (" The planning chain alone, timed on recorded real looks: "
-                   + ", ".join(f"<b>{fmt(source['with_compute'])}</b> attempts per minute with {words.get(name, name)}"
+                   + ", ".join(f"<b>{fmt(source['with_compute'])}</b> attempts per minute {words.get(name, name)}"
                                for name, source in rates.items())
                    + f", against a goal of {goal[0]:g}; nothing flew.")
     pieces = {"<code>run_period</code>": status["control_period"], "<code>run_planning_period</code>": status["planning_period"],
@@ -2165,6 +2231,7 @@ def build_page(*, diagram: Diagram, facts: dict[str, Fact], status: dict[str, bo
 <h1>Pick loop on behaviour trees</h1>
 <p class="m">{REPORT_DATE} · built {date.today().isoformat()} by <code>robot_skills/docs/pick_loop_bt_report.py</code> · {shas}</p>
 {verdict_html}
+{names_box()}
 
 <h2>The system: two loops, one tree description</h2>
 <p><b>Redrawn from the files of stage 1: {len(cut.get("subtrees", {}))} subtrees run on thread control, ticked by the control loop's own
@@ -2217,7 +2284,7 @@ purple = a subtree. The drawings are several screens wide because a subtree box 
 {shared_html}
 {note_box("The three trees")}
 
-<h2>ExecuteGraspMotion up close: a table of reactions written as a tree</h2>
+<h2>The reaction table up close (ExecuteGraspMotion): reactions written as a tree</h2>
 <p>This is the subtree the control loop ticks from ControlTree's Commands row, behind the trip guard. It remembers nothing: one call is one fresh reading,
 top to bottom, and it always answers in the same tick. {execute_caller}</p>
 <ol>
@@ -2256,7 +2323,7 @@ its own write set; their states come from git, not from what is on disk.</p>
 <h3>Sim</h3>
 <p class="notyet"><b>No tree has run in any sim cell yet.</b> The first is stage 3: PickLoopSequential in the UR5e kinematic cell,
 both loops, at N = 1 first.</p>
-<h3>Rig path and SPPM rungs: how fast the pick could go, before any tree flies</h3>
+<h3>How fast the pick could go before any tree flies: new loop v1's planning on the rig (kinematics gate, gate 1) and the pick ladder's sim cells (SPPM rungs)</h3>
 {results_section(rig, sppm, goal)}
 {note_box("Results")}
 
