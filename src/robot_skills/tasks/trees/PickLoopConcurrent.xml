@@ -62,7 +62,8 @@
                       </Sequence>
                     </RetryUntilSuccessful>
                     <SubTree ID="RefreshProposals" jtc="{jtc}" executing="{executing}" request="{source_request}"
-                             sample="{source_sample}" empty_looks="{empty_looks}" proposals="{proposals}"/>
+                             sample="{source_sample}" empty_looks="{empty_looks}" proposals="{proposals}"
+                             planning_lead_s="{planning_lead_s}"/>
                   </Sequence>
                 </ForceSuccess>
               </KeepRunningUntilFailure>
@@ -270,6 +271,7 @@
     <SubTree ID="RefreshProposals">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">the planning loop's lead, passed to PrepareProposals: how far ahead of now the photo may be armed</input_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
       <inout_port name="empty_looks" type="int">looks in a row that found no grasp</inout_port>

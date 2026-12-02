@@ -15,7 +15,10 @@
      never both and never neither).
      Two loops (TWO_LOOPS.md 3.4): ViewClearsAt finds the loop time the view clears and TriggerCamera stamps the
      trigger then, so a planning loop slower than the control loop arms the photo for that instant; its `within_s`
-     is the leaf's default 0 here (at one rate that is the unsplit ViewIsClear and trigger-now). -->
+     is {planning_lead_s}, the lead the planning period writes (dispatcher ruling C9, 2026-12-02; TWO_LOOPS.md 5.1).
+     At one rate the lead is 0, and an unset lead reads as 0: the unsplit ViewIsClear and trigger-now. The port's
+     default is the caller's own {planning_lead_s} (a remap, never a number: ruling R11), so a caller that does not
+     connect it (GetGrasp's look) keeps the lead 0 until it does. -->
 <root BTCPP_format="4">
   <BehaviorTree ID="PrepareProposals">
     <Fallback name="PrepareProposals">
@@ -25,7 +28,7 @@
           <IsFresh name="RequestOnItsWay" value="{request}" max_age_s="1.5"/>
           <Sequence name="TriggerWhenClear">
             <RetryUntilSuccessful name="WaitViewClear" num_attempts="-1">
-              <ViewClearsAt jtc="{jtc}" executing="{executing}" clear_at_s="{clear_at_s}"/>
+              <ViewClearsAt jtc="{jtc}" executing="{executing}" within_s="{planning_lead_s}" clear_at_s="{clear_at_s}"/>
             </RetryUntilSuccessful>
             <TriggerCamera at_s="{clear_at_s}" photo_tag="{request}"/>
           </Sequence>
@@ -57,6 +60,7 @@
     <SubTree ID="PrepareProposals">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">how far ahead of now the photo may be armed: the planning loop's lead (0 at one rate; unset reads as 0)</input_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
     </SubTree>
