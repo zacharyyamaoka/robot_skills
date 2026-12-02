@@ -288,6 +288,9 @@ def test_claw_recovers_hidden_width_and_distinguishes_empty_and_slip(hidden_widt
     else:
         assert run.status == "done", run.result.reason
         assert result.slip is False
+        # the one grasp judge decided (bam_grasp_success.grasp_ok at the close and after the lift), never a gap rule of this skill's
+        assert {phase: verdict["detector"] for phase, verdict in result.evidence["grasp_success"].items()} == {
+            "closed": "D1_claw_gap", "lifted": "D1_claw_gap"}
         if hidden_width_m is None:
             assert physical_gap < 0.5
             assert result.held is False
