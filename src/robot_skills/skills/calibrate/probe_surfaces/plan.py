@@ -14,29 +14,45 @@ types in, a plan out, no backend imported (tests/purity.py).
 
 It grows from touch_scene.py, which stays as it is: the faces (`faces_of`), what a plan cannot see (`SkippedFace`,
 `observability`) and the routed moves between probes (`Leg`) are touch_scene's, reused by import.
+
+The planner's parts, one private module each: `_faces` (which faces a Surface names, where taps and slides land on
+one), `_planning` (which of those can be made, and why the others cannot), `_reach` (asking the caller's copy of the
+arm), `_legs` (the moves between probes). `plan_probe_surfaces` below is only their order.
 """
 
 from __future__ import annotations
 
+import dataclasses
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from ..touch_scene import DOF, Leg, SkippedFace
-from ._values import names, number, points, text
+import numpy as np
+
+from ..touch_scene import DOF, Leg, SkippedFace, observability
+from ._faces import faces_asked, nearest_face
+from ._legs import route_leg
+from ._planning import Planned, Setup, plan_face, points_asked, tops
+from ._reach import in_order, joint_order
+from ._values import names, number, points, text, whole, xyz
 from .probe_swipe import ProbeSwipe
 from .probe_tap import ProbeTap
 from .surface import Surface
 
 if TYPE_CHECKING:
     from robot_msgs.geometry import Pose
-    from robot_msgs.manipulation.collision_scene import CollisionScene
+    from robot_msgs.manipulation.collision_scene import CollisionElement, CollisionScene
 
     from ...contact.follow_surface import FollowSurfaceSpec
     from ..touch_off import TouchOffSpec
 
 PLAN_SCHEMA = "bam-probe-surfaces-plan/1"
 START = "start"          # `Leg.frm` of the move from the arm's start position (start_xyz_m) to the first probe
+
+# touch_scene's two margins, kept so a plan made here starts and misses where one made there does
+STANDOFF_MARGIN_M = 0.005    # the default standoff: this much further off the face than the face may be wrong by
+MISS_MARGIN_M = 0.010        # a tap gives up this far past the farthest the face can be (standoff + uncertainty)
 
 
 @dataclass(frozen=True)
@@ -160,15 +176,40 @@ class ProbeSurfacesPlan:
         them, and the caller's guard (stop_residual_nm, safety, speeds, samples …: the arm's values). Swipes are not
         in it (see `swipe_specs`).
 
+        A tap's vias are those of the move from the probe BEFORE it in `order` (its entry in `legs`). In a plan of
+        taps alone, run whole and in order, every move is the one that was routed. Where a swipe comes between two
+        taps the move into the second was routed from the swipe's end: run the swipe there (the taps before it, the
+        swipe, the taps after it), or the arm is not where that move starts.
+
         Acceptance: tests/test_probe_surfaces_plan.py::test_tap_spec_runs_the_taps_in_order."""
-        raise NotImplementedError("planner: ProbeSurfacesPlan.tap_spec — the TouchOffSpec of the taps, in order")
+        from ..touch_off import Touch, TouchOffSpec
+
+        taps = {tap.name: tap for tap in self.taps}
+        # WHY surface = the element (as touch_scene): a runner groups its sessions by it, one per scene object
+        touches = tuple(Touch(name=name, start_xyz_m=taps[name].start_xyz_m, approach_dir=taps[name].approach,
+                              surface=taps[name].element, via_xyz_m=taps[name].via_xyz_m)
+                        for name in self.order if name in taps)
+        guard.setdefault("travel_z_m", self.travel_m)
+        guard.setdefault("max_travel_m", self.max_travel_m)
+        guard.setdefault("name", "probe-surfaces")
+        return TouchOffSpec(touches=touches, **guard)
 
     def swipe_specs(self) -> tuple[FollowSurfaceSpec, ...]:
         """One FollowSurfaceSpec per swipe, in `order`: its start and end surface points, the face normal, the set
-        force and the speed (skills/contact/follow_surface.py runs each).
+        force and the speed (skills/contact/follow_surface.py runs each), approaching from where a tap would start.
 
         Acceptance: tests/test_probe_surfaces_plan.py::test_swipe_specs_describe_each_slide."""
-        raise NotImplementedError("planner: ProbeSurfacesPlan.swipe_specs — one FollowSurfaceSpec per swipe, in order")
+        from ...contact.follow_surface import FollowSurfaceSpec
+
+        swipes = {swipe.name: swipe for swipe in self.swipes}
+        # WHY the approach height is the plan's, not FollowSurfaceSpec's 20 mm: the plan starts every probe further
+        # off the nominal face than the face may be wrong by (standoff > seed uncertainty). A slide that began
+        # nearer than that could begin inside the surface it is looking for.
+        return tuple(FollowSurfaceSpec(start_xyz_m=swipes[name].start_xyz_m, end_xyz_m=swipes[name].end_xyz_m,
+                                       normal=swipes[name].normal, force_n=swipes[name].force_n,
+                                       speed_m_s=swipes[name].speed_m_s,
+                                       approach_height_m=self.standoff_m + self.probe_radius_m)
+                     for name in self.order if name in swipes)
 
     # ── data ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -205,7 +246,6 @@ class ProbeSurfacesPlan:
 
 
 def _tool_pose(position: Sequence[float], tool_z: Sequence[float], tool_x: Sequence[float] | None) -> Pose:
-    import numpy as np
     from robot_msgs.geometry import Pose
 
     z = np.asarray(tool_z, float)
@@ -259,8 +299,125 @@ def plan_probe_surfaces(scene: CollisionScene, surfaces: Sequence[Surface], *, p
     - Occluded means what it means in touch_scene: the line from `base_xyz_m` to the start passes through the
       element being probed itself. Other elements in the way are the approach's and the legs' business.
 
+    What the planner decides beyond the bullets (each has its WHY where it is done):
+    - Occluded is the planner's stand-in for the arm's body, so it is judged only when nobody better can: without
+      a robot, or with one that has `inverse_kinematics` alone. A copy with `probe_joints` checks its own links
+      and decides for itself (it reaches over a low rail to the face that looks away from it; the line cannot).
+      A cylinder's side stations outside `cylinder_arc_deg` are skipped either way (360 probes them all).
+    - A point is judged on the scene first (occluded, then in_collision) and the robot is asked last, so a point
+      has the same reason with or without a robot, and the robot is not asked about points already refused.
+    - The robot is asked for the lifted top and the start with `probe_joints` (when it has it), and for the far end
+      of the travel with `inverse_kinematics`: the far end lies inside the nominal solid, where a link check
+      against the nominal scene would refuse every touch. A refusal's own words become the reason
+      ("unreachable: <what the copy said>").
+    - `skipped` has one entry per face and reason, with the number of points it cost.
+    - A tap is named for its place in the face's layout ("<element>/<p<i>:face>/<index>"), not its turn in the
+      walk; each face is walked from the end of its layout nearer to where the probe already is, and the faces of
+      one "*" are taken nearest first (from the arm's base while the probe is nowhere yet).
+    - A probe coming down beside another shape of its OWN element (an L's other leg) is in_collision when that
+      shape is within the probe's radius of the probe's path.
+    - Follow on a face with no length left after its inset plans nothing and says so (outside_band).
+
     Acceptance: tests/test_probe_surfaces_plan.py (one test per bullet; the implementer never edits it)."""
-    raise NotImplementedError("planner: plan_probe_surfaces — faces, tap layouts, swipe lines, skips, routed legs")
+    surfaces = tuple(surfaces)
+    if any(not isinstance(surface, Surface) for surface in surfaces):
+        raise ValueError("plan_probe_surfaces: surfaces must all be Surface")
+    radius = number(probe_radius_m, "probe_radius_m", above=0.0)
+    uncertainty = number(seed_uncertainty_m, "seed_uncertainty_m", at_least=0.0)
+    standoff = uncertainty + STANDOFF_MARGIN_M if standoff_m is None else number(standoff_m, "standoff_m")
+    if standoff <= uncertainty:
+        # WHY refuse (touch_scene's rule): a start closer than the face may be would begin inside the object
+        raise ValueError(f"standoff_m {standoff} m must exceed the seed uncertainty {uncertainty} m")
+    plan_inset = radius + uncertainty / 2 if inset_m is None else number(inset_m, "inset_m", at_least=0.0)
+    arc_deg = number(cylinder_arc_deg, "cylinder_arc_deg", above=0.0)
+    if robot is not None and not hasattr(robot, "inverse_kinematics"):
+        raise ValueError("plan_probe_surfaces: robot must have inverse_kinematics(xyz, seed=None) "
+                         "(touch_scene's protocol)")
+    setup = Setup(scene=scene, robot=robot, base_m=np.array(xyz(base_xyz_m, "base_xyz_m")), probe_radius_m=radius,
+                  standoff_m=standoff, travel_m=number(travel_m, "travel_m", at_least=0.0),
+                  max_travel_m=standoff + uncertainty + MISS_MARGIN_M, clearance_m=radius + uncertainty)
+    start = None if start_xyz_m is None else np.array(xyz(start_xyz_m, "start_xyz_m"))
+
+    planned: list[Planned] = []
+    skipped: list[SkippedFace] = []
+    asked_before: Counter[tuple[str, str]] = Counter()     # per face: the taps (or slides) earlier surfaces asked of it
+    for surface, faces in faces_asked(scene, surfaces, whole(side_faces, "side_faces")):
+        waiting = list(faces)
+        while waiting:
+            here = tops(setup, planned[-1].probe)[1] if planned else start
+            # the faces of one "*" in the order that keeps the walk short: always the nearest one next (to the
+            # arm's base while the probe is nowhere yet)
+            face = waiting.pop(nearest_face(waiting, setup.base_m if here is None else here, setup.top_m))
+            key = (face.element, face.face)
+            kept, refusals = plan_face(
+                setup, surface, face, plan_inset if surface.inset_m is None else surface.inset_m, arc_deg,
+                first_index=asked_before[key], here_m=here, seed=planned[-1].joints if planned else None)
+            asked_before[key] += points_asked(surface.probe)
+            planned.extend(kept)
+            skipped.extend(SkippedFace(face.element, face.face, reason, count)
+                           for reason, count in sorted(Counter(refusals).items()))
+
+    legs, vias_into = _routed_legs(setup, planned, start)
+    joint_names: tuple[str, ...] = ()
+    if robot is not None:
+        joint_names = joint_order(robot, next((one.joints for one in planned if one.joints is not None), {}))
+    probes = [dataclasses.replace(one.probe, via_xyz_m=vias_into.get(one.probe.name, ())) for one in planned]
+    taps = tuple(dataclasses.replace(probe, joints=None if one.joints is None else in_order(one.joints, joint_names))
+                 for one, probe in zip(planned, probes, strict=True) if isinstance(probe, ProbeTap))
+    return ProbeSurfacesPlan(
+        surfaces=surfaces, taps=taps, swipes=tuple(probe for probe in probes if isinstance(probe, ProbeSwipe)),
+        order=tuple(probe.name for probe in probes), skipped=tuple(skipped),
+        unobserved=_unobserved(scene, surfaces, probes), legs=legs, probe_radius_m=radius, standoff_m=standoff,
+        travel_m=setup.travel_m, max_travel_m=setup.max_travel_m, scene_digest=scene.digest(),
+        frame_id=scene.header.frame_id, joint_names=joint_names)
+
+
+def _routed_legs(setup: Setup, planned: Sequence[Planned], start: Any,
+                 ) -> tuple[tuple[Leg, ...], dict[str, tuple[tuple[float, float, float], ...]]]:
+    """One Leg per move, in the order the probes run (from "start" when the arm's start position was given), and
+    per probe the waypoints of the move that brings the probe to it."""
+    legs: list[Leg] = []
+    vias_into: dict[str, tuple[tuple[float, float, float], ...]] = {}
+    here_name, here = (START, start) if start is not None else ("", None)
+    for one in planned:
+        arrive, leave = tops(setup, one.probe)
+        if here is not None:
+            vias, in_the_way = route_leg(setup.scene, here, arrive, setup.clearance_m, setup.robot)
+            vias_into[one.probe.name] = tuple(xyz(via, "via") for via in vias)
+            legs.append(Leg(here_name, one.probe.name, not in_the_way, in_the_way, vias_into[one.probe.name]))
+        here_name, here = one.probe.name, leave
+    return tuple(legs), vias_into
+
+
+def _unobserved(scene: CollisionScene, surfaces: Sequence[Surface],
+                probes: Sequence[ProbeTap | ProbeSwipe]) -> dict[str, tuple[str, ...]]:
+    """Per element asked for, the pose DOF its planned probes leave free (touch_scene.observability): every tap is
+    a point on its face, and a slide is seen as its two ends (a line in a plane constrains what its ends do)."""
+    unobserved: dict[str, tuple[str, ...]] = {}
+    for element_id in dict.fromkeys(surface.element for surface in surfaces):
+        normals: list[tuple[float, float, float]] = []
+        touched: list[tuple[float, float, float]] = []
+        for probe in probes:
+            if probe.element != element_id:
+                continue
+            ends = (probe.seed_point_xyz_m,) if isinstance(probe, ProbeTap) else (probe.start_xyz_m, probe.end_xyz_m)
+            normals.extend(probe.normal for _ in ends)
+            touched.extend(ends)
+        element = scene.element(element_id)
+        unobserved[element_id] = observability(normals, touched, element.pose.to_matrix()[:3, 3],
+                                               _rotation_scale_m(element))
+    return unobserved
+
+
+def _rotation_scale_m(element: CollisionElement) -> float:
+    """The length that makes a rotation comparable with a translation in observability's rank test: half the
+    element's largest solid dimension, at least 5 cm (touch_scene's scale, so both planners call the same DOF
+    unobserved)."""
+    from robot_msgs.shape import SolidPrimitive
+
+    largest = max((float(np.max(np.asarray(shape.dimensions, float))) for shape, _ in element.shapes()
+                   if isinstance(shape, SolidPrimitive)), default=0.1)
+    return max(largest / 2, 0.05)
 
 
 __all__ = ["PLAN_SCHEMA", "START", "ProbeSurfacesPlan", "plan_probe_surfaces"]
