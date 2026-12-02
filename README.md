@@ -175,7 +175,8 @@ reason); the driver writes the report and run.rrd.
 Fit on all stops, grade each left out: the installed pose uses every stop (Zach: "I prefer to overfit to reality and just
 make sure we have examples that cover the distribution"); a refit per stop costs compute, not arm time. Then one more
 refit without the few stops whose left-out error is over 3x the median, listed in the report as dropped: in the box's
-sim proof (8 hidden truths) that took the worst belt pick place from 0.64 to 0.47 mm, because a stop where the arm
+sim proof (8 hidden truths) that took the worst belt pick place from 0.64 to 0.47 mm (median; better on 5, the same on
+the 3 where nothing was flagged), because a stop where the arm
 itself is off drags the camera. Over a quarter flagged means the model is wrong, so nothing is dropped. The residual is
 blind along the camera's line of sight (height), so the belt touches, which never enter the fit, are the independent
 check. Pure functions (`plan_hand_eye_stops`, `fit_hand_eye`, `check_hand_eye`) take the arm as injected functions;
