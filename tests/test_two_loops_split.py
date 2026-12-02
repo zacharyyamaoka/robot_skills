@@ -187,6 +187,20 @@ def test_s3_check_refuses_a_planning_leaf_that_uses_the_controller(tmp_path):
         two_loops.check(Repo.load(package), "PickLoopSequential", handdown=package / "tasks" / "two_loops" / "handdown")
 
 
+def test_wind_down_raises_its_flag_by_copying_the_cell_s_true_never_a_literal():
+    """Ruling C2 (STAGE_1_SPLIT addendum, 2026-12-02 14:00): {winding_down} is a bool (TWO_LOOPS 2.4), and a literal
+    is text in robot_bt's engine and a converted value in BehaviorTree.CPP (robot_bt README), so WindDown's first node
+    copies an entry the cell seeds with True, as {nothing_pending} / {no_contingencies} name entries the cell owns.
+    Every root hands WindDown that entry and takes the flag back."""
+    wind_down = repo().subtrees["WindDown"]
+    first = wind_down.element[0]
+    assert (first.tag, first.get("value"), first.get("output_key")) == ("SetBlackboard", "{always_true}", "winding_down")
+    assert wind_down.ports["always_true"]["direction"] == "input" and wind_down.ports["always_true"]["type"] == "bool"
+    for root_id in ROOTS:
+        (call,) = [attrs for _, name, attrs in call_sites(repo(), root_id) if name == "WindDown"]
+        assert (call.get("always_true"), call.get("winding_down")) == ("{always_true}", "{winding_down}"), root_id
+
+
 # ------------------------------------------------------------------------------------------------ S4
 
 
