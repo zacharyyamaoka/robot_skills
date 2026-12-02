@@ -55,8 +55,7 @@ def test_one_tree_per_file_named_after_its_id():
         assert root.tag == "root" and root.get("BTCPP_format") == "4", path.name
         trees = root.findall("BehaviorTree")
         assert len(trees) == 1 and trees[0].get("ID") == path.stem, path.name
-        if path.stem in (*PICK_TREES, "ControlTree"):
-            # (ControlTree: the control loop's root, scoped too; its rules are tests/test_two_loops_split.py's)
+        if path.stem in PICK_TREES:
             # WHY not these (Zach, 2026-12-02, pick stack redo: "all data moves through ports; subtrees are scoped"):
             # the pick trees connect every port at the call site; their rule is test_the_pick_trees_are_scoped below
             continue

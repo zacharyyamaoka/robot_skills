@@ -4,8 +4,9 @@ WHY (Zach, 2026-12-02, ruling R18: "we do have like this very small behavior tre
 control loop. And so it kind of looks like one continuous behavior tree if you expand it all ... But actually ... the
 higher level behavior trees are ticking at a slower rate"; contract TWO_LOOPS.md 1-2): the tree files stay ONE
 description. Five subtrees carry `_thread="control"` at their call sites; thread `control` ticks them under
-`tasks/trees/ControlTree.xml`, thread `planning` ticks the pick tree with each of those five bodies swapped at load for
-one hand-down leaf.
+`tasks/two_loops/ControlTree.xml`, thread `planning` ticks the pick tree with each of those five bodies swapped at load
+for one hand-down leaf. ControlTree lives beside the hand-down bodies, outside every `trees/` folder (dispatcher ruling
+C3, STAGE_1_SPLIT addendum 2026-12-02 14:00), so the repo's tree-file rules never apply to it; its own rules are here.
 
 Pinned here, each with a planted case that must be refused:
 - S1 `planning_repo` swaps exactly the five bodies and changes no call site;
@@ -14,6 +15,8 @@ Pinned here, each with a planted case that must be refused:
 - S3 `check` refuses a tree that writes {outcome} on both threads and a planning leaf that uses the controller, and
   passes the three roots;
 - S4 ControlTree loads in both tree controllers and its reactive profile refuses an async leaf in the Commands row;
+  it is loaded by tasks/two_loops.py from its own home, holds only stock nodes, leaves and the five subtrees, and its
+  model is in sync;
 - S5 robot_bt.lk's `subtree_placement` reads the five back on `control` and the root on `planning`, and "same thread"
   when everything is on `control`;
 - the data file `tasks/two_loops.json` (what the wiring view draws the hand-off from) is what the code generates.
@@ -41,6 +44,7 @@ PACKAGE = ROOT / "src" / "robot_skills"
 ROOTS = ("PickLoopSequential", "PickLoopContingent", "PickLoopConcurrent")
 HANDDOWN = PACKAGE / "tasks" / "two_loops" / "handdown"
 CPP_BUILD = Path("/archive/datasets/build/robot_bt_cpp")
+CONTROL_TREE_FILE = PACKAGE / "tasks" / "two_loops" / "ControlTree.xml"
 EXTRACTED = ("SubmitMotion", "TurnBack", "CancelQueuedPick", "SettleHand")
 
 
@@ -93,7 +97,9 @@ def test_s1_planning_repo_swaps_exactly_the_five_bodies_and_no_call_site(root_id
     for _, name, attrs in unswapped:
         if name in ADDRESSED:
             assert attrs.get("_thread") == "control", f"{name}'s call site says which thread ticks it"
-    assert two_loops.control_repo(original) is original
+    control = two_loops.control_repo(original)
+    assert set(control.subtrees) == {*original.subtrees, "ControlTree"} and control.leaves == original.leaves
+    assert all(control.subtrees[name] is original.subtrees[name] for name in original.subtrees)
     # nothing addressed elsewhere: a root that is itself on control swaps nothing
     everything_on_control = two_loops.planning_repo(original, root_id, address={root_id: {"thread": "control"}})
     assert all(everything_on_control.subtrees[name] is original.subtrees[name] for name in original.subtrees)
@@ -198,7 +204,7 @@ def control_folder(tmp_path: Path, control_tree: str | None = None) -> Path:
         os.symlink(PACKAGE / "skills" / "trees" / f"{name}.xml", folder / "skills" / "trees" / f"{name}.xml")
     target = folder / "tasks" / "trees" / "ControlTree.xml"
     if control_tree is None:
-        os.symlink(PACKAGE / "tasks" / "trees" / "ControlTree.xml", target)
+        os.symlink(CONTROL_TREE_FILE, target)
     else:
         target.write_text(control_tree)
     return folder
@@ -242,7 +248,7 @@ def test_s4_control_tree_loads_in_stock_behaviortree_cpp(tmp_path):
 
 
 def test_s4_the_commands_row_is_in_the_reactive_profile_and_refuses_an_async_leaf(tmp_path):
-    text = (PACKAGE / "tasks" / "trees" / "ControlTree.xml").read_text()
+    text = CONTROL_TREE_FILE.read_text()
     body = ET.fromstring(text).find("BehaviorTree")[0]
     (commands,) = [node for node in body.iter() if node.get("name") == "Commands"]
     assert commands.tag == "ReactiveSequence" and commands.get("_profile") == "reactive"
@@ -256,7 +262,7 @@ def test_s4_the_commands_row_is_in_the_reactive_profile_and_refuses_an_async_lea
 
 def test_s4_control_tree_rows_remap_every_handed_down_port_by_the_one_name_rule():
     original = repo()
-    body = original.subtrees["ControlTree"].element
+    body = two_loops.control_repo(original).subtrees["ControlTree"].element
     calls = {node.get("ID"): node for node in body.iter("SubTree")}
     assert set(calls) == set(ADDRESSED)
     for name, call in calls.items():
@@ -264,6 +270,39 @@ def test_s4_control_tree_rows_remap_every_handed_down_port_by_the_one_name_rule(
             wanted = port if port in CONTROL_PORTS else down_key(name, port)
             assert call.get(port) == "{" + wanted + "}", f"{name}.{port}"
         assert "_thread" not in call.attrib, "ControlTree's own calls run in its tick"
+
+
+def test_s4_control_tree_lives_beside_the_hand_down_bodies_and_two_loops_loads_it():
+    """Ruling C3: `tasks/two_loops/ControlTree.xml`, not under a `trees/` folder, so `Repo.load` never scans it as a
+    repo tree (it is no pick tree and no task); `tasks/two_loops.py` loads it for thread control."""
+    assert CONTROL_TREE_FILE.is_file()
+    assert not list(PACKAGE.rglob("trees/ControlTree.xml")), "ControlTree is not a repo tree"
+    original = repo()
+    assert "ControlTree" not in original.subtrees
+    control = two_loops.control_repo(original).subtrees["ControlTree"]
+    assert control.file == "tasks/two_loops/ControlTree.xml" and control.element.tag == "KeepRunningUntilFailure"
+
+
+def test_s4_control_tree_holds_only_stock_nodes_leaves_and_the_five_subtrees_and_its_model_is_in_sync():
+    """Ruling C3's own rules for ControlTree (the repo's tree-file rules do not reach it): every node is a stock
+    BehaviorTree.CPP node, a leaf of the repo or a call of one of the five addressed subtrees, scoped (no
+    `_autoremap`) and with no address of its own; the only underscore attribute is the Commands row's profile; its
+    TreeNodesModel is what robot_bt's model writer would write."""
+    from robot_bt.engine import ACTIONS, CONTROLS, DECORATORS
+    from robot_bt.models import stale_files
+
+    control = two_loops.control_repo(repo())
+    body = control.subtrees["ControlTree"].element
+    stock = {*CONTROLS, *DECORATORS, *ACTIONS}
+    for node in [body, *body.iter()]:
+        if node.tag == "SubTree":
+            assert node.get("ID") in ADDRESSED and node.get("_autoremap") is None, node.attrib
+        else:
+            assert node.tag in stock or node.tag in control.leaves, node.tag
+        for name, value in node.attrib.items():
+            if name.startswith("_"):
+                assert (node.get("name"), name, value) == ("Commands", "_profile", "reactive"), (node.tag, name)
+    assert "tasks/two_loops/ControlTree.xml" not in stale_files(control), "run python -m robot_skills.tasks.two_loops --write"
 
 
 # ------------------------------------------------------------------------------------------------ S5
@@ -298,7 +337,7 @@ def test_the_hand_off_data_file_is_what_the_code_generates():
     execute = written["subtrees"]["ExecuteGraspMotion"]
     assert execute["thread"] == "control" and set(execute["handed_down"]) == {"plan", "stopping", "decision_lead_ticks"}
     assert any(site.startswith("skills/trees/WindDown.xml:") for site in execute["call_sites"])
-    assert execute["control_tree_row"].startswith("tasks/trees/ControlTree.xml:")
+    assert execute["control_tree_row"].startswith("tasks/two_loops/ControlTree.xml:")
     assert execute["ports"]["output"] == ["submission"] and "plan" in execute["ports"]["input"]
     down = {field["name"]: field for field in written["down"]["fields"]}
     up = {field["name"]: field for field in written["up"]["fields"]}
