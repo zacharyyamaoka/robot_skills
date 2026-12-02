@@ -162,7 +162,7 @@ def test_primary_and_place_rejoin_to_the_motion_sample_for_sample_and_the_primar
     assert bundle.place_segment.view_clear_s == pytest.approx(motion.view_clear_s - motion.top_s)
     assert bundle.primary.view_clear_s is None and bundle.primary.ends_at == "lift_top"
     assert bundle.place_segment.ends_at == "ready"
-    assert [(r.point, r.on, r.kind, r.at_s) for r in bundle.reactions] == [("top", ("held",), "place", bundle.top_s)]
+    assert [(reaction.point, reaction.on, reaction.kind, reaction.at_s) for reaction in bundle.reactions] == [("top", ("held",), "place", bundle.top_s)]
 
 
 def test_bundle_names_and_ids_are_a_pure_function_of_the_plan():
@@ -177,7 +177,7 @@ def test_bundle_names_and_ids_are_a_pure_function_of_the_plan():
     ready = fn.ready_reaction(root, "top", rest_to_rest((("return", 0.5, (0.0, 0.0)),), start=(0.5, 0.2))[0])
     assert (ready.segment.name, ready.at_s, ready.segment.image_stamp_s) == ("ready-4150@top", root.top_s, 3.8)
     assert fn.ready_motion(ready.segment.trajectory, rest_start(stamp_s=12.114)).segment.name == "ready-12114"
-    assert [fn.is_reaction_segment(n) for n in ("pick-4150", "ready-12114", "place-4150", "regrasp-4150@bottom",
+    assert [fn.is_reaction_segment(name) for name in ("pick-4150", "ready-12114", "place-4150", "regrasp-4150@bottom",
                                                 "ready-4150@top")] == [False, False, True, True, True]
     assert (root.segment is root.primary, root.at_s, root.stamp_s) == (True, None, 4.15)
 
@@ -250,7 +250,7 @@ def test_score_attempt_truth_table(point, held, drop, reaction):
     result, scored, switched = expected_score(point, held, drop, reaction)
     assert outcome.result == result
     assert (bundle.id, point) in outcome.decided and outcome.bundle_id == bundle.id
-    got = [(a.result, a.stage_failed, a.held_at_lift_top) for a in outcome.attempts]
+    got = [(scored.result, scored.stage_failed, scored.held_at_lift_top) for scored in outcome.attempts]
     assert got == ([scored] if scored is not None else [])
     if point == "start":
         assert attempt is (bundle if switched else None)
@@ -277,7 +277,7 @@ def test_a_whole_pick_scores_as_the_hand_rolled_loop_did():
     outcome, attempt = fn.score_attempt(attempt, "top", HELD, place, ACCEPTED, outcome, attempt, now_s=2.0)
     assert outcome.result == "pending" and outcome.attempts == ()
     outcome, attempt = fn.score_attempt(attempt, "release", HELD, None, None, outcome, attempt, now_s=3.0)
-    assert (outcome.result, [a.result for a in outcome.attempts]) == ("success", ["success"])
+    assert (outcome.result, [scored.result for scored in outcome.attempts]) == ("success", ["success"])
 
     # missed at the bottom, the re-attempt is held: one fail, one success, under the root bundle's id
     outcome, attempt = fn.score_attempt(bundle, "start", HELD, None, ACCEPTED, None, None, now_s=10.0)
@@ -290,7 +290,7 @@ def test_a_whole_pick_scores_as_the_hand_rolled_loop_did():
                                         attempt, now_s=13.6)
     outcome, attempt = fn.score_attempt(attempt, "release", HELD, None, None, outcome, attempt, now_s=14.6)
     assert outcome.bundle_id == bundle.id and outcome.result == "success"
-    assert [(a.object_id, a.attempt, a.result, a.stage_failed, a.reaction) for a in outcome.attempts] == [
+    assert [(scored.object_id, scored.attempt, scored.result, scored.stage_failed, scored.reaction) for scored in outcome.attempts] == [
         ("obj1", 1, "fail", "close", "reattempt"), ("obj2", 2, "success", None, "")]
 
     # a ready reaction closes the pick; once closed, a later point only marks itself decided
@@ -307,7 +307,7 @@ def test_a_whole_pick_scores_as_the_hand_rolled_loop_did():
     outcome, attempt = fn.score_attempt(drop, "start", HELD, None, ACCEPTED, None, None, now_s=30.0)
     outcome, attempt = fn.score_attempt(attempt, "top", HELD, fn.reaction_for(attempt, "top", HELD), ACCEPTED, outcome,
                                         attempt, now_s=32.0)
-    assert outcome.result == "pending" and [a.held_at_lift_top for a in outcome.attempts] == [True]
+    assert outcome.result == "pending" and [scored.held_at_lift_top for scored in outcome.attempts] == [True]
     outcome, attempt = fn.score_attempt(attempt, "release", EMPTY, None, None, outcome, attempt, now_s=32.2)
     assert (outcome.result, len(outcome.attempts)) == ("success", 1)
 
@@ -660,7 +660,7 @@ def test_small_conditions_fail_on_unset_and_parse_port_text():
     assert not fn.plan_failed_with(no_ik, "CRASH") and not fn.plan_failed_with(PlanResult(), "CRASH")
     assert not fn.plan_failed_with(None, "CRASH")
     assert fn.plan_failed_with(no_ik, [code.name for code in fn.GRASP_REFUSALS])
-    assert [fn.truthy(v) for v in ("true", "True", "1", True, 1, "false", "", None, 0)] == [True] * 5 + [False] * 4
+    assert [fn.truthy(value) for value in ("true", "True", "1", True, 1, "false", "", None, 0)] == [True] * 5 + [False] * 4
     assert fn.names("a, b,,c") == ("a", "b", "c") and fn.names(None) == ()
     assert fn.stop_reason_of("cancelled", 3, 0, None) == "cancelled"
     assert fn.stop_reason_of("", 3, 0, outcome) == "object_in_hand"
@@ -670,13 +670,13 @@ def test_small_conditions_fail_on_unset_and_parse_port_text():
 
 
 def test_next_ranked_walks_the_rows_the_filters_kept():
-    a, b, c, d = (candidate(f"obj{i}", seen_s=3.8 + i) for i in range(4))
-    ranked = (RankedGrasp(a, 2.0, {}), RankedGrasp(b, 1.5, {}, rejected="unreachable (IK fails)"),
-              RankedGrasp(c, 1.0, {}), RankedGrasp(d, 0.5, {}, rejected="class not allowed"))
-    assert fn.first_ranked(ranked) is a and fn.first_ranked(()) is None and fn.first_ranked(None) is None
-    assert fn.next_ranked(ranked, a) is c and fn.next_ranked(ranked, c) is None
-    assert fn.next_ranked(ranked, None) is a
-    assert fn.next_ranked(ranked, candidate("obj0", seen_s=3.8)) is c  # found by value when it is not the same object
+    best, unreachable, third, disallowed = (candidate(f"obj{index}", seen_s=3.8 + index) for index in range(4))
+    ranked = (RankedGrasp(best, 2.0, {}), RankedGrasp(unreachable, 1.5, {}, rejected="unreachable (IK fails)"),
+              RankedGrasp(third, 1.0, {}), RankedGrasp(disallowed, 0.5, {}, rejected="class not allowed"))
+    assert fn.first_ranked(ranked) is best and fn.first_ranked(()) is None and fn.first_ranked(None) is None
+    assert fn.next_ranked(ranked, best) is third and fn.next_ranked(ranked, third) is None
+    assert fn.next_ranked(ranked, None) is best
+    assert fn.next_ranked(ranked, candidate("obj0", seen_s=3.8)) is third  # found by value when it is not the same object
     assert fn.next_ranked(ranked, candidate("zzz")) is None
     assert fn.mark_spent(ranked, None) == pytest.approx(6.8) and fn.mark_spent(ranked, 9.0) == 9.0
     assert fn.mark_spent((), "-inf") == -math.inf
@@ -712,7 +712,7 @@ def test_submit_request_sends_a_timed_start_as_it_is_and_a_rest_start_only_at_re
 def test_importing_the_new_modules_leaves_robot_controllers_out():
     code = ("import sys; import robot_skills.pick_loop.bt_types, robot_skills.pick_loop.bt_functions, "
             "robot_skills.pick_loop.bt_parts, robot_skills.pick_loop.ledger; "
-            "bad = [m for m in sys.modules if m.split('.')[0] in ('robot_controllers', 'robot_bt')]; "
+            "bad = [module for module in sys.modules if module.split('.')[0] in ('robot_controllers', 'robot_bt')]; "
             "print(bad); sys.exit(1 if bad else 0)")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr

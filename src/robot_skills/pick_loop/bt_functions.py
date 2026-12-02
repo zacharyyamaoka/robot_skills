@@ -411,9 +411,9 @@ def next_ranked(ranked: Sequence[RankedGrasp] | None, grasp: GraspCandidate | No
     rows = list(ranked or ())
     if grasp is None:
         return first_ranked(rows)
-    index = next((i for i, row in enumerate(rows) if row.candidate is grasp), None)
+    index = next((position for position, row in enumerate(rows) if row.candidate is grasp), None)
     if index is None:
-        index = next((i for i, row in enumerate(rows) if row.candidate == grasp), None)
+        index = next((position for position, row in enumerate(rows) if row.candidate == grasp), None)
     if index is None:
         return None
     return first_ranked(rows[index + 1:])

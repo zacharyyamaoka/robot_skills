@@ -172,7 +172,7 @@ class PickLedger:
         held = is_held(status)
         drops = plan.place == DROP_AT_LIFT
         if point in ("bottom", "top") and held:
-            armed = next((r for r in plan.reactions if r.point == point and r.kind in ("reattempt", "ready")), None)
+            armed = next((reaction for reaction in plan.reactions if reaction.point == point and reaction.kind in ("reattempt", "ready")), None)
             if armed is not None:
                 # WHY only when a contingency was armed here: the hand-rolled loop emitted "held" on a declined
                 # branch (loop.py:556), and the rig's held-check count reads every such event at a top.

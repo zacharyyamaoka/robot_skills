@@ -126,7 +126,7 @@ class PickWaypoints:
     """A pick as legs: approach, descend, close, lift, then carry, release, return (or the open at the top)."""
 
     grasp: GraspCandidate
-    place: str  # a bin slot, or DROP_AT_LIFT
+    place: str  # a bin, by name, or DROP_AT_LIFT
     legs: tuple[Leg, ...]
 
 
@@ -209,7 +209,7 @@ class PlanBundle:
     primary: MotionSegment  # kind "pick": start -> approach -> descend -> close -> lift, at rest at the top
     grasp: GraspCandidate
     attempt: int  # 1, or 2 for a re-attempt
-    place: str  # a bin slot, or DROP_AT_LIFT
+    place: str  # a bin, by name, or DROP_AT_LIFT
     bottom_s: float  # decision time after the close dwell, on the primary's clock
     top_s: float  # decision time at the top = the primary's end
     reactions: tuple[Reaction, ...]  # ("top", held) -> place is always there; the rest come from the contingency plan
