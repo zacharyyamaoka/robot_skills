@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import ast
 import math
+from types import MappingProxyType
 import re
 import shutil
 from dataclasses import replace
@@ -40,9 +41,11 @@ from robot_skills.pick_loop.bt_types import (  # noqa: E402
     PickHistory,
     PickOutcome,
     PickWaypoints,
+    LoopFault,
     PlanTiming,
     Proposals,
-    SubmitRefusal,
+    ReportedUp,
+    SubmitAnswer,
 )
 from robot_skills.pick_loop.grasp_rank import RankedGrasp  # noqa: E402
 from test_pick_bt_functions import (  # noqa: E402 - the synthetic pick of the rules' own test
@@ -68,14 +71,21 @@ REPO = Repo.load(PACKAGE)
 #: The leaves of the pick trees: every leaf file that names the parts it uses.
 PICK_LEAVES = {leaf.id: leaf for leaf in REPO.leaves.values() if hasattr(leaf.module, "USES")}
 CONDITIONS = ("CountReached", "Decided", "DecisionDue", "HeadingToReady", "IsFresh", "IsStopRequested", "JtcIs",
-              "OutcomeIs", "PlanActive", "PlanFailedWith", "ProposalsUnused", "StartsBefore", "ViewIsClear")
+              "OutcomeIs", "PlanActive", "PlanFailedWith", "ProposalsUnused", "StartsBefore", "ViewIsClear",
+              "IsTrue", "NoFault")
 SAME_TICK = ("CancelPending", "MakeBundle", "MarkSpent", "NextRanked", "NoteLatency", "ReactionFor", "RecordDecision",
              "RecordLoop", "ScoreAttempt", "StartFromRest", "StartOnTheMove", "SubmitTrajectory", "Tally",
-             "TriggerCamera")
+             "TriggerCamera", "HoldAtMeasured", "ViewClearsAt")
 FORWARD_PASSES = {"DetectGrasps": "detect", "ChooseGrasp": "rank", "BuildWaypoints": "build_waypoints",
                   "GenerateJointTrajectory": "generate_trajectory", "ViewClearTime": "view_clear_time",
                   "PlanContingencies": "plan_contingencies", "PlanReady": "plan_ready"}
-WAITS = ("AwaitPhoto", "StillMoving")
+#: The two forward passes of Recover (TWO_LOOPS 4.4): function parts with a default of None in the wiring table.
+FAULT_PASSES = {"ClearFault": "clear", "PlanPlace": "plan_place"}
+#: The planning-side bodies of the five subtrees the control loop ticks (TWO_LOOPS 2.1): RUNNING until answered.
+HAND_DOWNS = {"HandDownExecuteGraspMotion": "ExecuteGraspMotion", "HandDownSubmitMotion": "SubmitMotion",
+              "HandDownTurnBack": "TurnBack", "HandDownCancelQueuedPick": "CancelQueuedPick",
+              "HandDownSettleHand": "SettleHand"}
+WAITS = ("AwaitPhoto", "StillMoving", *HAND_DOWNS)
 NOW = 10.0
 
 
@@ -182,8 +192,8 @@ def planned_bundle(**options):
 
 
 def test_the_pick_leaves_are_the_ones_the_trees_need_and_each_is_of_one_kind():
-    assert set(PICK_LEAVES) == {*CONDITIONS, *SAME_TICK, *FORWARD_PASSES, *WAITS}
-    assert len(PICK_LEAVES) == 36
+    assert set(PICK_LEAVES) == {*CONDITIONS, *SAME_TICK, *FORWARD_PASSES, *FAULT_PASSES, *WAITS}
+    assert len(PICK_LEAVES) == 47
     for leaf_id, leaf in PICK_LEAVES.items():
         assert leaf.file.startswith("skills/leaves/"), leaf.file
         assert leaf.kind == ("condition" if leaf_id in CONDITIONS else "action"), leaf_id
@@ -199,17 +209,20 @@ def test_a_leaf_names_the_parts_it_uses_and_never_one_the_loop_keeps():
         assert set(leaf.module.USES) <= set(leaf_parts), f"{leaf_id} uses {leaf.module.USES}"
         if leaf_id in CONDITIONS:
             assert leaf.module.USES == (), f"{leaf_id}: a condition is a pure predicate over its ports"
-    for leaf_id, part in FORWARD_PASSES.items():
+    for leaf_id, part in {**FORWARD_PASSES, **FAULT_PASSES}.items():
         assert PICK_LEAVES[leaf_id].module.USES == (part, "events"), leaf_id
+    # WHY StartFromRest and StartOnTheMove left (TWO_LOOPS 3.1, P4; Zach, 2026-12-02: planning is not in the control
+    # loop): they read the prediction frozen on {jtc}, so a planning-thread leaf never reaches the controller
     assert {leaf_id for leaf_id, leaf in PICK_LEAVES.items() if "jtc" in leaf.module.USES} == {
-        "StartFromRest", "StartOnTheMove", "SubmitTrajectory", "CancelPending"}
+        "SubmitTrajectory", "CancelPending", "HoldAtMeasured"}
+    assert {leaf_id for leaf_id, leaf in PICK_LEAVES.items() if "handoff" in leaf.module.USES} == set(HAND_DOWNS)
     assert {leaf_id for leaf_id, leaf in PICK_LEAVES.items() if "camera" in leaf.module.USES} == {
         "TriggerCamera", "AwaitPhoto"}
 
 
 def _pick_leaf_files() -> list[Path]:
     files = [PACKAGE / leaf.file for leaf in PICK_LEAVES.values()]
-    assert len(files) == 36
+    assert len(files) == 47
     return files
 
 
@@ -380,26 +393,29 @@ def test_plan_failed_with_matches_the_planner_s_reason():
 
 
 def test_start_from_rest_asks_the_controller_for_its_hold_and_never_after_an_abort():
-    controller = Controller()
-    table = wiring(jtc=controller)
-    result, written = tick("StartFromRest", table, jtc=status("done", clock_s=1.2, active="ready-0"),
-                           executing=Executing())
+    controller = Controller()  # stands in for the frozen prediction the loop put on the snapshot
+    table = wiring()
+    result, written = tick("StartFromRest", table, jtc=status("done", clock_s=1.2, active="ready-0",
+                                                              prediction=controller), executing=Executing())
     start = written["start"]
     assert result == "SUCCESS" and controller.asked == [1.2]
     assert start.at_s is None and start.owner == "ready-0" and start.stamp_s == NOW
     assert tuple(start.state.name) == JOINTS and np.all(start.state.velocity == 0.0)  # a hold: at rest whatever was sampled
     for moving in (status("running"), status("aborted"), status("done", pending=("pick-1", 0.5))):
-        assert tick("StartFromRest", table, jtc=moving, executing=Executing()) == ("FAILURE", {})
+        assert tick("StartFromRest", table, jtc=replace(moving, prediction=controller),
+                    executing=Executing()) == ("FAILURE", {})
+    # no prediction on the snapshot: nothing to start from, and the controller is never reached for
+    assert tick("StartFromRest", table, jtc=status("done"), executing=Executing()) == ("FAILURE", {})
 
 
 def test_start_on_the_move_predicts_the_state_at_the_time_its_policy_names():
     bundle = bundle_for()
     place = bundle.place_segment
     flying = Executing(active=place)
-    running = status(clock_s=0.2, active=place.name, remaining=place.duration_s - 0.2)
+    controller = Controller()  # stands in for the frozen prediction the loop put on the snapshot
+    running = status(clock_s=0.2, active=place.name, remaining=place.duration_s - 0.2, prediction=controller)
     timing = PlanTiming(assumed_s=0.1)
-    controller = Controller()
-    table = wiring(jtc=controller)
+    table = wiring()
     assert tick("StartOnTheMove", table, jtc=running, executing=flying, plan_timing=timing, at="never") == ("FAILURE", {})
     result, written = tick("StartOnTheMove", table, jtc=running, executing=flying, plan_timing=timing, at="end")
     assert result == "SUCCESS" and written["start"].at_s == pytest.approx(place.duration_s)
@@ -409,8 +425,10 @@ def test_start_on_the_move_predicts_the_state_at_the_time_its_policy_names():
     assert written["start"].at_s == pytest.approx(0.2 + 0.1 + 0.05)  # clock + the lead + the leaf's own margin
     assert controller.asked[-1] == written["start"].at_s and np.allclose(written["start"].state.velocity, [0.3, -0.1])
     on_the_pick = Executing(active=bundle.primary)
-    assert tick("StartOnTheMove", table, jtc=status(clock_s=0.2, active=bundle.primary.name), executing=on_the_pick,
-                plan_timing=timing, at="handover") == ("FAILURE", {})
+    assert tick("StartOnTheMove", table, jtc=status(clock_s=0.2, active=bundle.primary.name, prediction=controller),
+                executing=on_the_pick, plan_timing=timing, at="handover") == ("FAILURE", {})
+    assert tick("StartOnTheMove", table, jtc=replace(running, prediction=None), executing=flying, plan_timing=timing,
+                at="now") == ("FAILURE", {})
     with pytest.raises(ValueError, match="sideways"):  # a wrong literal in a tree is a programming error
         tick("StartOnTheMove", table, jtc=running, executing=flying, plan_timing=timing, at="sideways")
 
@@ -507,7 +525,7 @@ def test_submit_trajectory_sends_a_timed_start_as_it_is():
     name, at_s, sent_measured, trajectory = controller.submits[0]
     assert result == "SUCCESS" and (name, at_s, sent_measured) == (bundle.primary.name, 0.5, None)
     assert trajectory is bundle.primary.trajectory  # the object itself: no copy
-    assert written == {"submission": ACCEPTED, "executing": Executing(pending=bundle.primary)}
+    assert written == {"submission": SubmitAnswer.of(ACCEPTED), "executing": Executing(pending=bundle.primary)}
 
 
 def test_submit_trajectory_starts_from_rest_only_at_rest_and_with_the_measured_joints():
@@ -520,7 +538,7 @@ def test_submit_trajectory_starts_from_rest_only_at_rest_and_with_the_measured_j
     result, written = tick("SubmitTrajectory", wiring(jtc=controller), motion=bundle, jtc=status("running"),
                            state=measured, executing=Executing())
     assert result == "FAILURE" and len(controller.submits) == 1  # nothing was sent
-    assert isinstance(written["submission"], SubmitRefusal) and written["submission"].reason == "not_at_rest"
+    assert isinstance(written["submission"], SubmitAnswer) and written["submission"].reason == "not_at_rest"
     assert "executing" not in written
     timed = bundle_for(start=rest_start(owner="place-1", at_s=0.5))
     result, written = tick("SubmitTrajectory", wiring(jtc=controller), motion=timed, jtc=status("done"),
@@ -533,7 +551,7 @@ def test_submit_trajectory_reports_a_refusal_and_an_unset_motion_as_data():
     timed = bundle_for(start=rest_start(owner="place-1", at_s=0.5))
     result, written = tick("SubmitTrajectory", wiring(jtc=refusing), motion=timed, jtc=status("running"),
                            executing=Executing())
-    assert result == "FAILURE" and written == {"submission": REFUSED}  # executing keeps what it had
+    assert result == "FAILURE" and written == {"submission": SubmitAnswer.of(REFUSED)}  # executing keeps what it had
     result, written = tick("SubmitTrajectory", wiring(jtc=refusing), motion=None, jtc=status("done"),
                            executing=Executing())
     assert result == "FAILURE" and written["submission"].reason == "no_motion" and len(refusing.submits) == 1
@@ -740,3 +758,211 @@ def test_plan_contingencies_parses_its_literals_and_returns_the_bundle_with_reac
     tick("PlanContingencies", table, plan=bundle, ranked=ranked, history=PickHistory(), max_attempts=None)
     assert got == [(2, False), (0, True)]  # an unset max_attempts plans nothing beside the place
     assert tick("PlanContingencies", table, plan=None, ranked=ranked) == ("FAILURE", {})
+
+
+# ------------------------------------------------------------------------------------------------ the two-loop split
+
+
+def test_the_two_fault_passes_have_their_function_s_arguments_as_input_ports():
+    """As every forward pass: the input ports are the arguments the wiring table declares for the part, which has a
+    default of None (a cell that binds none still builds; TWO_LOOPS 6)."""
+    source = (PACKAGE / "pick_loop" / "bt_parts.py").read_text()
+    for leaf_id, part in FAULT_PASSES.items():
+        declared = re.search(rf"^    {part}: Any = None  # {part}\(([^)]*)\)", source, re.M)
+        assert declared, f"bt_parts.CellWiring does not declare {part}(...)"
+        arguments = tuple(name.strip() for name in declared.group(1).split(","))
+        ports = PICK_LEAVES[leaf_id].ports
+        inputs = tuple(name for name, port in ports.items() if port.get("direction", "input") != "output")
+        assert inputs == arguments, f"{leaf_id}: input ports {inputs}, {part}{arguments}"
+
+
+def test_is_true_is_present_and_truthy():
+    """TWO_LOOPS 1.2 (critique 36): a False flag, the text "false" and an absent value all fail."""
+    for value in (True, "true", "True", 1, "1"):
+        assert answer("IsTrue", value=value) == "SUCCESS", value
+    for value in (False, "false", None, 0, "", "0"):
+        assert answer("IsTrue", value=value) == "FAILURE", value
+    assert tick("IsTrue") == ("FAILURE", {})  # the port not given at all
+
+
+def test_no_fault_passes_only_when_no_fault_is_offered():
+    fault = LoopFault("write_refused", "trip", "the plant refused a write", 3.0, "control-1")
+    assert answer("NoFault", fault=None) == "SUCCESS" and answer("NoFault", fault=fault) == "FAILURE"
+
+
+def test_view_clears_at_is_view_is_clear_at_zero_lead_and_arms_the_photo_ahead_with_one():
+    """TWO_LOOPS 3.4: SUCCESS when the loop time the view clears is within `within_s` of now; the time goes out on
+    `clear_at_s` for TriggerCamera. At a lead of 0 it is today's ViewIsClear."""
+    place = bundle_for().place_segment  # clears the view 0.5 s in
+    flying = Executing(active=place)
+    for clock_s in (0.3, 0.45, 0.4999999, 0.5, 0.7):
+        jtc = status(clock_s=clock_s, active=place.name)
+        result, written = tick("ViewClearsAt", jtc=jtc, executing=flying)
+        assert result == answer("ViewIsClear", jtc=jtc, executing=flying), clock_s
+        assert (written == {}) == (result == "FAILURE")
+        if result == "SUCCESS":
+            assert written["clear_at_s"] == pytest.approx(NOW + 0.5 - clock_s)
+    result, written = tick("ViewClearsAt", jtc=status(clock_s=0.45, active=place.name), executing=flying,
+                           within_s="0.1")
+    assert result == "SUCCESS" and written["clear_at_s"] == pytest.approx(NOW + 0.05)  # armed 50 ms ahead
+    assert tick("ViewClearsAt", jtc=status(clock_s=0.3, active=place.name), executing=flying,
+                within_s=0.1) == ("FAILURE", {})
+    assert tick("ViewClearsAt", jtc=status(clock_s=0.45, active=place.name, pending=("x", 0.6)), executing=flying,
+                within_s=1.0) == ("FAILURE", {})  # a switch is pending: the arm moves again
+
+
+def test_trigger_camera_stamps_the_later_of_now_and_the_clear_time():
+    camera = Camera()
+    tick("TriggerCamera", wiring(camera=camera), now_s=4.15, at_s=4.2)
+    tick("TriggerCamera", wiring(camera=camera), now_s=4.15, at_s=4.0)  # the clear time is already past: now
+    result, written = tick("TriggerCamera", wiring(camera=camera), now_s=4.15, at_s=None)
+    assert camera.triggers == [(4.2, "snapshot-4200"), (4.15, "snapshot-4150"), (4.15, "snapshot-4150")]
+    assert result == "SUCCESS" and written == {"photo_tag": PhotoRequest(tag="snapshot-4150", stamp_s=4.15)}
+
+
+def test_hold_at_measured_holds_the_controller_where_the_arm_was_measured():
+    """TWO_LOOPS 4.3 (K8, accepted by R21): while the plant refuses writes, the controller is re-held at this
+    period's measured joints with a one-sample trajectory from the next tick, so the first accepted write commands
+    where the arm is. The measured state goes along (a start from rest is checked against it)."""
+    controller = Controller()
+    measured = JointState(name=("extra", *JOINTS), position=np.array([9.0, 0.31, -0.12]), velocity=np.zeros(3))
+    result, written = tick("HoldAtMeasured", wiring(jtc=controller), now_s=4.15, jtc=status("running"),
+                           state=measured)
+    assert (result, written) == ("SUCCESS", {})
+    ((name, at_s, sent_measured, trajectory),) = controller.submits
+    assert name == "hold-4150" and at_s is None and sent_measured is measured
+    assert tuple(trajectory.joint_names) == JOINTS and len(trajectory) == 1
+    assert np.array_equal(trajectory.positions[0], [0.31, -0.12]) and np.all(trajectory.velocities == 0.0)
+    refusing = Controller(answer=REFUSED)
+    assert tick("HoldAtMeasured", wiring(jtc=refusing), jtc=status("running"), state=measured) == ("FAILURE", {})
+    assert tick("HoldAtMeasured", wiring(jtc=controller), jtc=status("running"), state=None) == ("FAILURE", {})
+    assert len(controller.submits) == 1  # no measurement: nothing sent
+
+
+def test_plan_place_is_a_forward_pass_and_fails_no_place_planner_when_none_is_bound():
+    events, start, bundle = Events(), rest_start(), bundle_for()
+    result, written = tick("PlanPlace", wiring(), start=start, plan=bundle)
+    assert result == "FAILURE" and written["plan_result"].message.startswith("no_place_planner")
+    assert written["plan_result"].failure is PlanFailure.INVALID_REQUEST
+    place = rules.ready_motion(bundle.place_segment.trajectory, start)
+    got = []
+
+    def plan_place(start, plan):
+        got.append((start, plan))
+        return place, PlanResult()
+
+    result, written = tick("PlanPlace", wiring(plan_place=InlineCall(plan_place), events=events), start=start,
+                           plan=bundle)
+    assert result == "SUCCESS" and written["place"] is place and got == [(start, bundle)]
+    assert [report["part"] for report in call_events(events)] == ["plan_place"]
+    assert tick("PlanPlace", wiring(plan_place=InlineCall(plan_place), events=events), start=None,
+                plan=bundle) == ("FAILURE", {})
+
+
+def test_clear_fault_asks_the_cell_and_writes_what_it_cleared_or_why_not():
+    from robot_skills.pick_loop.bt_types import ClearVerdict
+
+    events = Events()
+    fault = LoopFault("write_refused", "trip", "", 3.0, "control-1")
+    asked = []
+
+    def clear(fault, jtc):
+        asked.append((fault, jtc))
+        return ClearVerdict(True, "")
+
+    aborted = status("aborted")
+    result, written = tick("ClearFault", wiring(clear=InlineCall(clear), events=events), fault=fault, jtc=aborted)
+    assert result == "SUCCESS" and written == {"cleared": fault} and asked == [(fault, aborted)]
+    result, written = tick("ClearFault", wiring(clear=InlineCall(clear), events=events), fault=None, jtc=aborted)
+    assert result == "SUCCESS" and written == {} and asked[-1] == (None, aborted)  # an abort alone: asked, nothing to mark
+    refusing = InlineCall(lambda fault, jtc: ClearVerdict(False, "drive_fault_latched"))
+    result, written = tick("ClearFault", wiring(clear=refusing, events=events), fault=fault, jtc=aborted)
+    assert result == "FAILURE" and written == {"refused": "drive_fault_latched"}
+    result, written = tick("ClearFault", wiring(clear=InlineCall(lambda fault, jtc: 1 / 0), events=events),
+                           fault=fault, jtc=aborted)
+    assert result == "FAILURE" and written["refused"].startswith("clear_failed")
+    assert [report["part"] for report in call_events(events)] == ["clear"] * 4
+
+
+class Handoff:
+    """Stands in for `bt_handoff.Handoff` on the planning side: what was staged, and the answers of one up record."""
+
+    def __init__(self, answers=None) -> None:
+        self.staged, self.answers, self.tick = [], dict(answers or {}), 3
+        self._count = 0
+
+    def fresh_id(self, subtree):
+        self._count += 1
+        return f"{subtree}-{self.tick}-{self._count}"
+
+    def stage(self, request):
+        self.staged.append(request)
+
+    def answer(self, subtree, request_id):
+        found = self.answers.get(subtree)
+        return found if found is not None and found.id == request_id else None
+
+
+def test_the_hand_down_bodies_mirror_their_subtree_s_ports_and_name_what_they_hand_down():
+    from robot_skills.pick_loop.bt_handoff import CONTROL_PORTS
+
+    for leaf_id, subtree in HAND_DOWNS.items():
+        leaf = PICK_LEAVES[leaf_id]
+        declared = REPO.subtrees[subtree].ports
+        assert list(leaf.ports) == list(declared), f"{leaf_id}: one port per port of {subtree}, in its order"
+        assert all(port.get("direction", "input") == "input" for port in leaf.ports.values()), (
+            f"{leaf_id} writes nothing: the planning period writes what comes up")
+        handed = {name for name, port in leaf.ports.items() if port.get("hands_down")}
+        assert handed == set(declared) - set(CONTROL_PORTS), leaf_id
+    assert {name for name, port in PICK_LEAVES["HandDownExecuteGraspMotion"].ports.items()
+            if port.get("hands_down")} == {"plan", "stopping", "decision_lead_ticks"}
+
+
+def test_hand_down_execute_grasp_motion_stages_the_plan_every_tick_and_mirrors_the_answer():
+    """TWO_LOOPS 2.1-2.2: RUNNING until the up record answers for this plan id (P2: StillMoving is never asked before
+    {executing} shows the new segment), then the newest answer for it every tick; a re-tick re-stages the same id."""
+    from robot_skills.pick_loop.bt_types import Answer
+
+    bundle = bundle_for()
+    handoff = Handoff()
+    table = wiring(handoff=handoff)
+    ports = {"plan": bundle, "stopping": "false", "decision_lead_ticks": 1, "jtc": status(), "executing": Executing()}
+    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("RUNNING", {})
+    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("RUNNING", {})
+    first, second = handoff.staged
+    assert first.subtree == "ExecuteGraspMotion" and first.id == second.id == bundle.id
+    assert dict(first.inputs) == {"plan": bundle, "stopping": "false", "decision_lead_ticks": 1}
+    handoff.answers["ExecuteGraspMotion"] = Answer("ExecuteGraspMotion", "another-plan", "FAILURE", 4)
+    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("RUNNING", {})
+    handoff.answers["ExecuteGraspMotion"] = Answer("ExecuteGraspMotion", bundle.id, "SUCCESS", 5)
+    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("SUCCESS", {})  # open: call me again
+    handoff.answers["ExecuteGraspMotion"] = Answer("ExecuteGraspMotion", bundle.id, "FAILURE", 6)
+    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("FAILURE", {})  # over: read {outcome}
+    staged = len(handoff.staged)
+    assert tick("HandDownExecuteGraspMotion", table, **{**ports, "plan": None}) == ("FAILURE", {})
+    assert len(handoff.staged) == staged  # no plan: nothing handed down, as the unsplit table fails at once
+
+
+def test_a_one_shot_hand_down_keeps_its_id_until_answered_and_a_halt_forgets_it():
+    from robot_skills.pick_loop.bt_types import Answer
+
+    handoff, memory = Handoff(), {}
+    table = wiring(handoff=handoff)
+    ready = rules.ready_motion(bundle_for().place_segment.trajectory, rest_start())
+    ports = {"motion": ready, "from_rest": "false", "after_abort": "false", "jtc": status(), "executing": Executing()}
+    assert tick("HandDownSubmitMotion", table, memory=memory, **ports) == ("RUNNING", {})
+    assert tick("HandDownSubmitMotion", table, memory=memory, **ports) == ("RUNNING", {})
+    first, again = handoff.staged
+    assert first.id == again.id == "SubmitMotion-3-1" and first is again  # one request, kept in node memory
+    assert dict(first.inputs) == {"motion": ready, "from_rest": "false", "after_abort": "false"}
+    handoff.answers["SubmitMotion"] = Answer("SubmitMotion", "SubmitMotion-3-1", "FAILURE", 9,
+                                             SubmitAnswer(False, "in_the_past"))
+    assert tick("HandDownSubmitMotion", table, memory=memory, **ports) == ("FAILURE", {})
+    halted = {}
+    assert tick("HandDownTurnBack", table, memory=halted, motion=ready) == ("RUNNING", {})
+    halt("HandDownTurnBack", table, halted)
+    assert halted == {}, "a halt forgets the id; a late answer for it is never mirrored"
+    assert tick("HandDownTurnBack", table, memory=halted, motion=ready) == ("RUNNING", {})
+    assert handoff.staged[-1].id == "TurnBack-3-3"
+    with pytest.raises(LookupError, match="handoff"):  # the planning wiring binds a hand-off; a table without one is a mistake
+        tick("HandDownCancelQueuedPick", wiring(), memory={}, plan=bundle_for())

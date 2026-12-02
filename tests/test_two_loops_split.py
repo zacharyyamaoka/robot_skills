@@ -1,0 +1,287 @@
+"""The split of the one tree description into two loops (tasks/two_loops.py), checked on the real files.
+
+WHY (Zach, 2026-12-02, ruling R18: "we do have like this very small behavior tree that we are running within the
+control loop. And so it kind of looks like one continuous behavior tree if you expand it all ... But actually ... the
+higher level behavior trees are ticking at a slower rate"; contract TWO_LOOPS.md 1-2): the tree files stay ONE
+description. Five subtrees carry `_thread="control"` at their call sites; thread `control` ticks them under
+`tasks/trees/ControlTree.xml`, thread `planning` ticks the pick tree with each of those five bodies swapped at load for
+one hand-down leaf.
+
+Pinned here, each with a planted case that must be refused:
+- S1 `planning_repo` swaps exactly the five bodies and changes no call site;
+- S2 each committed hand-down body has the ports of its subtree's model;
+- S2b a port added to one subtree's model makes `check` fail on ControlTree's row and on the hand-down body;
+- S3 `check` refuses a tree that writes {outcome} on both threads and a planning leaf that uses the controller, and
+  passes the three roots;
+- S4 ControlTree loads in both tree controllers and its reactive profile refuses an async leaf in the Commands row;
+- S5 robot_bt.lk's `subtree_placement` reads the five back on `control` and the root on `planning`, and "same thread"
+  when everything is on `control`;
+- the data file `tasks/two_loops.json` (what the wiring view draws the hand-off from) is what the code generates.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+robot_bt = pytest.importorskip("robot_bt", reason="robot_bt loads the trees (robot_skills[bt])")
+from robot_bt.engine import TreeBuilder  # noqa: E402
+from robot_bt.repo import Repo  # noqa: E402
+from robot_bt.swap import TreeRefused  # noqa: E402
+from robot_skills.pick_loop.bt_handoff import ADDRESSED, CONTROL_PORTS, down_key  # noqa: E402
+from robot_skills.tasks import two_loops  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "src" / "robot_skills"
+ROOTS = ("PickLoopSequential", "PickLoopContingent", "PickLoopConcurrent")
+HANDDOWN = PACKAGE / "tasks" / "two_loops" / "handdown"
+CPP_BUILD = Path("/archive/datasets/build/robot_bt_cpp")
+EXTRACTED = ("SubmitMotion", "TurnBack", "CancelQueuedPick", "SettleHand")
+
+
+def repo() -> Repo:
+    return Repo.load(PACKAGE)
+
+
+def copy_package(tmp_path: Path) -> Path:
+    """The pick leaves, trees and hand-down bodies, copied so a test may plant a change."""
+    target = tmp_path / "robot_skills"
+    for part in ("skills/leaves", "skills/trees", "tasks/trees", "tasks/two_loops"):
+        shutil.copytree(PACKAGE / part, target / part, ignore=shutil.ignore_patterns("__pycache__"))
+    return target
+
+
+def call_sites(subtree_repo: Repo, tree_id: str) -> list[tuple[str, str, dict]]:
+    """(the tree whose file holds it, the SubTree ID, its attributes) for every call site the tree reaches."""
+    found, seen = [], set()
+
+    def walk(tree: str) -> None:
+        if tree in seen:
+            return
+        seen.add(tree)
+        for node in subtree_repo.subtrees[tree].element.iter("SubTree"):
+            found.append((tree, node.get("ID"), dict(node.attrib)))
+            walk(node.get("ID"))
+
+    walk(tree_id)
+    return found
+
+
+# ------------------------------------------------------------------------------------------------ S1, S2
+
+
+@pytest.mark.parametrize("root_id", ROOTS)
+def test_s1_planning_repo_swaps_exactly_the_five_bodies_and_no_call_site(root_id):
+    original = repo()
+    planning = two_loops.planning_repo(original, root_id)
+    swapped = {name for name in original.subtrees if planning.subtrees[name] is not original.subtrees[name]}
+    reached = {name for _, name, _ in call_sites(original, root_id)}
+    assert swapped == set(ADDRESSED) & reached and {"ExecuteGraspMotion", "SubmitMotion"} <= swapped
+    assert set(planning.subtrees) == set(original.subtrees) and planning.leaves == original.leaves
+    for name in swapped:
+        body = planning.subtrees[name].element
+        assert body.tag == f"HandDown{name}" and len(body) == 0, name
+        assert planning.subtrees[name].file == f"tasks/two_loops/handdown/{name}.xml"
+    # the call sites themselves are the description's, untouched: the same trees reach the same calls
+    unswapped = [site for site in call_sites(original, root_id) if site[0] not in swapped]
+    assert call_sites(planning, root_id) == unswapped
+    for _, name, attrs in unswapped:
+        if name in ADDRESSED:
+            assert attrs.get("_thread") == "control", f"{name}'s call site says which thread ticks it"
+    assert two_loops.control_repo(original) is original
+    # nothing addressed elsewhere: a root that is itself on control swaps nothing
+    everything_on_control = two_loops.planning_repo(original, root_id, address={root_id: {"thread": "control"}})
+    assert all(everything_on_control.subtrees[name] is original.subtrees[name] for name in original.subtrees)
+
+
+def test_s2_each_hand_down_body_has_the_ports_of_its_subtree_s_model():
+    original = repo()
+    assert sorted(path.stem for path in HANDDOWN.glob("*.xml")) == sorted(ADDRESSED)
+    for name in ADDRESSED:
+        model = original.subtrees[name].ports
+        body = two_loops.handdown_subtree(original, name)
+        assert {port: spec["direction"] for port, spec in body.ports.items()} == {
+            port: spec["direction"] for port, spec in model.items()}, name
+        assert body.element.tag == f"HandDown{name}"
+        assert dict(body.element.attrib) == {port: "{" + port + "}" for port in model}, f"{name}: every port 1:1"
+
+
+def plant_port(package: Path, subtree: str, port: str) -> None:
+    """Add an input port to `subtree`'s declared interface (its own file's model) and to every call site of it in the
+    trees the roots reach, as a developer adding a port would; ControlTree and the hand-down body are left stale."""
+    model_file = package / "skills" / "trees" / f"{subtree}.xml"
+    text = model_file.read_text()
+    head = f'    <SubTree ID="{subtree}">\n'
+    assert text.count(head) == 1
+    model_file.write_text(text.replace(head, head + f'      <input_port name="{port}" type="">planted</input_port>\n'))
+    for path in [*(package / "skills" / "trees").glob("*.xml"), *(package / "tasks" / "trees").glob("PickLoop*.xml")]:
+        text = path.read_text()
+        call = f'<SubTree ID="{subtree}" _thread="control"'
+        if call in text:
+            path.write_text(text.replace(call, f'{call} {port}="{{{port}}}"'))
+
+
+def test_s2b_a_port_added_to_one_subtree_leaves_control_tree_and_its_hand_down_body_stale_and_check_says_so(tmp_path):
+    """Critique 23's failing case: a port added at a call site with ControlTree not updated."""
+    package = copy_package(tmp_path)
+    two_loops.check(Repo.load(package), "PickLoopSequential", handdown=package / "tasks" / "two_loops" / "handdown")
+    plant_port(package, "SubmitMotion", "speed_scale")
+    with pytest.raises(two_loops.SplitRefused) as refused:
+        two_loops.check(Repo.load(package), "PickLoopSequential", handdown=package / "tasks" / "two_loops" / "handdown")
+    text = str(refused.value)
+    assert "ControlTree" in text and down_key("SubmitMotion", "speed_scale") in text
+    assert "hand-down body" in text and "SubmitMotion" in text and "speed_scale" in text
+
+
+# ------------------------------------------------------------------------------------------------ S3
+
+
+@pytest.mark.parametrize("root_id", ROOTS)
+def test_s3_check_passes_each_root(root_id):
+    two_loops.check(repo(), root_id)
+
+
+def test_s3_check_refuses_a_key_written_on_both_threads(tmp_path):
+    """{outcome} is ScoreAttempt's on the control thread; the planning period copies it up. A planning-side scorer
+    would be a second writer."""
+    package = copy_package(tmp_path)
+    root_file = package / "tasks" / "trees" / "PickLoopSequential.xml"
+    text = root_file.read_text()
+    tally = '<Tally outcome="{outcome}" history="{history}" picks_done="{picks_done}"/>'
+    assert text.count(tally) == 1
+    root_file.write_text(text.replace(tally, '<ScoreAttempt plan="{plan}" point="lost" outcome="{outcome}" '
+                                             'attempt="{attempt}"/>\n                ' + tally))
+    with pytest.raises(two_loops.SplitRefused, match="outcome.*both threads"):
+        two_loops.check(Repo.load(package), "PickLoopSequential", handdown=package / "tasks" / "two_loops" / "handdown")
+
+
+def test_s3_check_refuses_a_planning_leaf_that_uses_the_controller(tmp_path):
+    package = copy_package(tmp_path)
+    leaf = package / "skills" / "leaves" / "start_from_rest.py"
+    leaf.write_text(leaf.read_text().replace("USES = ()", 'USES = ("jtc",)'))
+    with pytest.raises(two_loops.SplitRefused, match="StartFromRest.*jtc"):
+        two_loops.check(Repo.load(package), "PickLoopSequential", handdown=package / "tasks" / "two_loops" / "handdown")
+
+
+# ------------------------------------------------------------------------------------------------ S4
+
+
+def control_folder(tmp_path: Path, control_tree: str | None = None) -> Path:
+    """A tree folder holding the pick leaves, the five control subtrees and ControlTree (links to the package's
+    files), as the cell's control loop loads it."""
+    folder = tmp_path / "control"
+    (folder / "skills" / "leaves").mkdir(parents=True)
+    (folder / "skills" / "trees").mkdir(parents=True)
+    (folder / "tasks" / "trees").mkdir(parents=True)
+    for path in sorted((PACKAGE / "skills" / "leaves").glob("*.py")):
+        if path.name.startswith("_") or "\nUSES = " in path.read_text():
+            os.symlink(path, folder / "skills" / "leaves" / path.name)
+    for name in ADDRESSED:
+        os.symlink(PACKAGE / "skills" / "trees" / f"{name}.xml", folder / "skills" / "trees" / f"{name}.xml")
+    target = folder / "tasks" / "trees" / "ControlTree.xml"
+    if control_tree is None:
+        os.symlink(PACKAGE / "tasks" / "trees" / "ControlTree.xml", target)
+    else:
+        target.write_text(control_tree)
+    return folder
+
+
+def test_s4_control_tree_loads_in_the_python_tree_controller_and_never_answers(tmp_path):
+    from robot_bt.cpp_controller import Scripted, tree_controller
+
+    folder = control_folder(tmp_path)
+    scripted = Scripted.for_repo(folder)
+    controller = tree_controller(folder, "ControlTree", engine="python", scripted=scripted)
+    for tick in range(3):
+        assert controller.tick_once(0.002 * tick) == "RUNNING", "the control loop's tree never ends on its own"
+    assert controller.nodes[0]["tag"] == "KeepRunningUntilFailure"
+
+
+def test_s4_control_tree_loads_in_stock_behaviortree_cpp(tmp_path):
+    if not CPP_BUILD.is_dir():
+        print("BehaviorTree.CPP is not built here: run /home/bam/robot_bt/cpp/build.sh")
+        pytest.skip("BehaviorTree.CPP is not built here: run /home/bam/robot_bt/cpp/build.sh")
+    from robot_bt.cpp_controller import Scripted, tree_controller
+
+    folder = control_folder(tmp_path)
+    python = tree_controller(folder, "ControlTree", engine="python", scripted=Scripted.for_repo(folder))
+    cpp = tree_controller(folder, "ControlTree", engine="cpp", scripted=Scripted.for_repo(folder))
+    assert [(node["path"], node["tag"]) for node in python.nodes] == [(node["path"], node["tag"]) for node in cpp.nodes]
+    for tick in range(3):
+        assert cpp.tick_once(0.002 * tick) == python.tick_once(0.002 * tick) == "RUNNING"
+
+
+def test_s4_the_commands_row_is_in_the_reactive_profile_and_refuses_an_async_leaf(tmp_path):
+    text = (PACKAGE / "tasks" / "trees" / "ControlTree.xml").read_text()
+    body = ET.fromstring(text).find("BehaviorTree")[0]
+    (commands,) = [node for node in body.iter() if node.get("name") == "Commands"]
+    assert commands.tag == "ReactiveSequence" and commands.get("_profile") == "reactive"
+    TreeBuilder(Repo.load(control_folder(tmp_path))).build("ControlTree")
+    marker = '<ReactiveSequence name="Commands" _profile="reactive">'
+    assert text.count(marker) == 1
+    planted = text.replace(marker, marker + '\n          <StillMoving jtc="{jtc}" executing="{executing}"/>')
+    with pytest.raises(TreeRefused, match="StillMoving.*REACTIVE = True"):
+        TreeBuilder(Repo.load(control_folder(tmp_path / "planted", planted))).build("ControlTree")
+
+
+def test_s4_control_tree_rows_remap_every_handed_down_port_by_the_one_name_rule():
+    original = repo()
+    body = original.subtrees["ControlTree"].element
+    calls = {node.get("ID"): node for node in body.iter("SubTree")}
+    assert set(calls) == set(ADDRESSED)
+    for name, call in calls.items():
+        for port in original.subtrees[name].ports:
+            wanted = port if port in CONTROL_PORTS else down_key(name, port)
+            assert call.get(port) == "{" + wanted + "}", f"{name}.{port}"
+        assert "_thread" not in call.attrib, "ControlTree's own calls run in its tick"
+
+
+# ------------------------------------------------------------------------------------------------ S5
+
+
+@pytest.mark.parametrize("root_id", ROOTS)
+def test_s5_the_placement_reads_back_control_for_the_five_and_planning_for_the_root(root_id):
+    from robot_bt.lk import subtree_placement
+
+    where = subtree_placement(PACKAGE, root_id, address={root_id: {"thread": "planning"}})
+    assert where[root_id] == {"computer": "this", "process": "main", "thread": "planning"}
+    reached = {name for _, name, _ in call_sites(repo(), root_id)}
+    for name in set(ADDRESSED) & reached:
+        assert where[name] == {"computer": "this", "process": "main", "thread": "control",
+                               "from_tree": "across threads"}, name
+    for name in reached - set(ADDRESSED):
+        assert where[name] == "inline", name
+    same = subtree_placement(PACKAGE, root_id, address={root_id: {"thread": "control"}})
+    for name in set(ADDRESSED) & reached:
+        assert same[name]["from_tree"] == "same thread", name
+
+
+# ------------------------------------------------------------------------------------------------ the data file
+
+
+def test_the_hand_off_data_file_is_what_the_code_generates():
+    """`tasks/two_loops.json` is generated, never hand-kept: the wiring view draws the hand-off from it, so it must
+    say what the trees and the record types say. Regenerate: python -m robot_skills.tasks.two_loops --write"""
+    written = json.loads(two_loops.MANIFEST.read_text())
+    assert written == two_loops.manifest(repo()), "stale: run python -m robot_skills.tasks.two_loops --write"
+    assert set(written["subtrees"]) == set(ADDRESSED)
+    execute = written["subtrees"]["ExecuteGraspMotion"]
+    assert execute["thread"] == "control" and set(execute["handed_down"]) == {"plan", "stopping", "decision_lead_ticks"}
+    assert any(site.startswith("skills/trees/WindDown.xml:") for site in execute["call_sites"])
+    assert execute["control_tree_row"].startswith("tasks/trees/ControlTree.xml:")
+    assert execute["ports"]["output"] == ["submission"] and "plan" in execute["ports"]["input"]
+    down = {field["name"]: field for field in written["down"]["fields"]}
+    up = {field["name"]: field for field in written["up"]["fields"]}
+    assert written["down"]["type"] == "HandedDown" and written["up"]["type"] == "ReportedUp"
+    assert down["execute"]["kind"] == "call_site_port" and down["stamp_s"]["kind"] == "loop_value"
+    assert up["outcome"]["kind"] == "call_site_port" and up["writes_refused"]["kind"] == "loop_value"
+    assert "ExecuteGraspMotion.outcome" in up["outcome"]["ports"]
+    # the check can fail: a drifted file is caught
+    drifted = json.loads(two_loops.MANIFEST.read_text())
+    drifted["down"]["fields"].pop()
+    assert drifted != two_loops.manifest(repo())

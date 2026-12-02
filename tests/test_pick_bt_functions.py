@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from dataclasses import replace
 import subprocess
 import sys
 
@@ -25,6 +26,7 @@ from robot_msgs.sensor import JointState
 from robot_msgs.trajectory import JointTrajectory
 from robot_skills.pick_loop import bt_functions as fn
 from robot_skills.pick_loop.bt_types import (
+    DECISION_POINTS,
     Executing,
     JtcStatus,
     PhotoRequest,
@@ -118,9 +120,10 @@ def with_contingencies(bundle, *, reattempt=True):
     return fn.with_reactions(bundle, reactions)
 
 
-def status(state="running", clock_s=0.0, active="", pending=None, remaining=1.0, now_s=10.0) -> JtcStatus:
+def status(state="running", clock_s=0.0, active="", pending=None, remaining=1.0, now_s=10.0, prediction=None,
+           joint_names=JOINTS) -> JtcStatus:
     return JtcStatus(status=state, clock_s=clock_s, active=active, time_remaining_s=remaining, pending=pending,
-                     dt_s=DT, stamp_s=now_s)
+                     dt_s=DT, stamp_s=now_s, prediction=prediction, joint_names=joint_names)
 
 
 class Answer:  # what the controller's submit answers, read by attribute
@@ -704,6 +707,128 @@ def test_submit_request_sends_a_timed_start_as_it_is_and_a_rest_start_only_at_re
     assert fn.submit_request(timed, running, nothing) == SubmitRequest(timed.primary, 1.2, False)
     ready = fn.ready_motion(place.segment.trajectory, rest_start())
     assert fn.submit_request(ready, done, Executing()) == SubmitRequest(ready.segment, None, True)
+
+
+# ------------------------------------------------------------------------------------------------ the two-loop split
+
+
+def test_the_controller_status_carries_one_frozen_prediction_that_never_decides_equality():
+    """TWO_LOOPS 3.1 (critique 34): the control period calls `jtc.prediction()` ONCE and hands the value up on the
+    snapshot; two snapshots of the same instant are equal whatever prediction object each carries."""
+
+    class Prediction:
+        def predicted_state(self, at_s):
+            return np.zeros(2), np.zeros(2), np.zeros(2)
+
+    one, other = status(prediction=Prediction()), status(prediction=Prediction())
+    assert one == other and one.prediction is not other.prediction
+    assert one.joint_names == JOINTS and status(joint_names=("a",)) != one
+    assert JtcStatus(status="done", clock_s=0.0, active="", time_remaining_s=0.0, pending=None, dt_s=DT,
+                     stamp_s=0.0).prediction is None  # a status built without one still builds
+    assert {"aborted", "tripped", "settled"} <= set(DECISION_POINTS)
+
+
+def test_view_clear_at_s_is_the_loop_time_the_view_clears_and_agrees_with_view_is_clear_at_zero_lead():
+    """TWO_LOOPS 3.4: `jtc.stamp_s + view_clear_s - jtc.clock_s` on the active segment, now when done at ready, None
+    when a switch is pending (the arm is about to move again). At a lead of 0 it answers exactly what
+    `view_is_clear` answers, so the unsplit tree's photo instant is unchanged."""
+    bundle = bundle_for()
+    primary, place = bundle.primary, bundle.place_segment  # the place clears the view 0.5 s in
+    ready = fn.ready_motion(place.trajectory, rest_start()).segment
+    cases = [
+        (status(clock_s=0.4, active=place.name, now_s=20.0), Executing(active=place)),
+        (status(clock_s=0.5, active=place.name, now_s=20.0), Executing(active=place)),
+        (status(clock_s=0.9, active=place.name), Executing(active=place, pending=primary)),
+        (status(clock_s=0.9, active=place.name, pending=("x", 1.0)), Executing(active=place)),
+        (status(clock_s=0.4, active=primary.name), Executing(active=primary)),
+        (status("done", clock_s=2.0, active=primary.name), Executing(active=primary)),
+        (status("running", clock_s=0.5, active=ready.name), Executing(active=ready)),
+        (status("done", clock_s=2.0, active=ready.name, now_s=12.5), Executing(active=ready)),
+        (status("done"), Executing()), (None, None),
+    ]
+    for jtc, executing in cases:
+        clear_at = fn.view_clear_at_s(jtc, executing)
+        within = clear_at is not None and clear_at - jtc.stamp_s <= fn.CROSSING_TOLERANCE_S
+        assert within == fn.view_is_clear(jtc, executing), (jtc, executing)
+    assert fn.view_clear_at_s(*cases[0]) == pytest.approx(20.1)  # 0.1 s ahead on the loop clock
+    assert fn.view_clear_at_s(*cases[1]) == pytest.approx(20.0)
+    assert fn.view_clear_at_s(*cases[2]) is None and fn.view_clear_at_s(*cases[3]) is None
+    assert fn.view_clear_at_s(*cases[4]) is None  # a pick has no clear time
+    assert fn.view_clear_at_s(*cases[7]) == 12.5  # done at ready: clear now
+
+
+def test_start_from_rest_after_an_abort_starts_from_the_abort_hold_only_when_asked():
+    """TWO_LOOPS 4.4 (critique 35): Recover's ready move starts from the controller's hold after an abort (the JTC
+    latched it at the measured pose); without `after_abort` an aborted controller is never a start."""
+    asked = []
+
+    def predicted_state(at_s):
+        asked.append(at_s)
+        return np.array([0.3, 0.1]), np.array([0.5, 0.5]), np.array([1.0, 1.0])
+
+    aborted = status("aborted", clock_s=0.7, active="pick-1")
+    assert fn.start_from_rest(aborted, Executing(), predicted_state=predicted_state, joint_names=JOINTS) is None
+    start = fn.start_from_rest(aborted, Executing(), predicted_state=predicted_state, joint_names=JOINTS,
+                               after_abort="true")
+    assert start is not None and start.at_s is None and start.owner == "pick-1" and asked == [0.7]
+    assert np.all(start.state.velocity == 0.0) and np.allclose(start.state.position, [0.3, 0.1])
+    for not_a_rest in (status("running"), status("aborted", pending=("x", None)), status("done", pending=("x", 1.0))):
+        assert fn.start_from_rest(not_a_rest, Executing(), predicted_state=predicted_state, joint_names=JOINTS,
+                                  after_abort=True) is None
+    assert fn.start_from_rest(status("done"), Executing(), predicted_state=predicted_state, joint_names=JOINTS,
+                              after_abort=True) is not None  # a trip held the arm: done is a rest too
+
+
+def test_submit_request_after_an_abort_and_the_owner_changed_refusal():
+    """After an abort the controller takes only a from-rest submit with nothing pending (joint_trajectory.py: the
+    one form taken after an abort); `after_abort` lets exactly that through. A timed start planned on another
+    segment than the one now active is refused `owner_changed` (TWO_LOOPS 3.3, critique 8: the active clock restarts
+    at every switch, so an old at_s could read as a future time)."""
+    bundle = with_contingencies(bundle_for())
+    ready = fn.ready_motion(bundle.place_segment.trajectory, rest_start(owner="pick-1"))
+    aborted = status("aborted", active="pick-1")
+    assert fn.submit_request(ready, aborted, Executing()).reason == "not_at_rest"
+    assert fn.submit_request(ready, aborted, Executing(), from_rest=True, after_abort="true") == SubmitRequest(
+        ready.segment, None, True)
+    assert fn.submit_request(ready, status("aborted", pending=("x", None)), Executing(),
+                             after_abort=True).reason == "not_at_rest"
+    timed = bundle_for(start=rest_start(owner="place-1", at_s=1.2))
+    assert fn.submit_request(timed, status("running", active="place-1"), Executing()) == SubmitRequest(
+        timed.primary, 1.2, False)
+    refusal = fn.submit_request(timed, status("running", active="ready-7"), Executing())
+    assert isinstance(refusal, SubmitRefusal) and refusal.reason == "owner_changed" and refusal.at_s == 1.2
+    assert "place-1" in refusal.detail and "ready-7" in refusal.detail
+    # a reaction's time is on its bundle's own primary: it carries no start of its own to check
+    place = fn.reaction_for(bundle, "top", HELD)
+    assert fn.submit_request(place, status("running", active="other"), Executing()).at_s == bundle.top_s
+
+
+def test_score_attempt_at_a_fault_closes_the_open_attempt_and_settled_closes_a_held_one():
+    """TWO_LOOPS 4.3 / 8: an abort or a trip closes the open attempt: `stranded` when the hand holds what it closed
+    on (the bottom verdict was held), else `fail` at that point. `settled` closes a stranded pick `fail` at stage
+    `fault` once the hand is emptied. A closed outcome is only marked."""
+    bundle = with_contingencies(bundle_for())
+    for point in ("aborted", "tripped"):
+        early, attempt = fn.score_attempt(bundle, point, HELD, None, None, open_outcome(bundle), bundle, now_s=1.0)
+        assert early.result == "fail" and attempt is bundle and (bundle.id, point) in early.decided
+        assert [(scored.result, scored.stage_failed) for scored in early.attempts] == [("fail", point)]
+        held = replace(open_outcome(bundle), decided=(*open_outcome(bundle).decided, (bundle.id, "bottom")))
+        stranded, _ = fn.score_attempt(bundle, point, HELD, None, None, held, bundle, now_s=1.8)
+        assert stranded.result == "stranded" and stranded.attempts == ()
+        empty, _ = fn.score_attempt(bundle, point, EMPTY, None, None, held, bundle, now_s=1.8)
+        assert empty.result == "fail" and empty.attempts[-1].stage_failed == point
+        closed = PickOutcome(bundle.id, "success", decided=((bundle.id, "start"),))
+        marked, _ = fn.score_attempt(bundle, point, HELD, None, None, closed, bundle, now_s=2.0)
+        assert marked.result == "success" and marked.attempts == () and (bundle.id, point) in marked.decided
+    settled, attempt = fn.score_attempt(bundle, "settled", HELD, None, ACCEPTED, stranded, bundle, now_s=3.0)
+    assert settled.result == "fail" and attempt is bundle
+    assert [(scored.result, scored.stage_failed) for scored in settled.attempts] == [("fail", "fault")]
+    again, _ = fn.score_attempt(bundle, "settled", HELD, None, ACCEPTED, settled, bundle, now_s=4.0)
+    assert again == settled
+    nothing_held, _ = fn.score_attempt(bundle, "settled", HELD, None, ACCEPTED, early, bundle, now_s=3.0)
+    assert nothing_held.result == "fail" and nothing_held.attempts == early.attempts  # only marked
+    history, picks = fn.tally(settled, PickHistory())
+    assert (history.failures, history.successes, picks) == (1, 0, 0)
 
 
 # ------------------------------------------------------------------------------------------------ layering
