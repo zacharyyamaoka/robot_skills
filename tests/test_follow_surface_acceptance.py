@@ -55,6 +55,10 @@ ANGLES = (
 # the robot at x = 0.45 m - to press on it the arm must reach around the slab, and every IK solution's links pass
 # through it (arm_hits_scene).
 INFEASIBLE = {"vertical_facing_away": (0, 90, "passes through the slab")}
+# WHY added after the suite's first run (2026-12-01; the only expectation changed, no gate): the ceiling's no-edge slab
+# runs 0.24 m, and at the slide's end every IK solution puts the forearm through it; the ceiling WITH an edge (a 0.12 m
+# slab) is reachable and passes. Asserted infeasible here, with its reason, rather than dropped.
+INFEASIBLE_LAYOUTS = {("ceiling", False): "end: the arm passes through the slab"}
 
 
 def _failures(metrics, gates):
@@ -78,6 +82,9 @@ def test_a_plane_at_every_angle(case, edge):
     name, about_x, about_y = case
     scene = S.plane_scene(name, about_x, about_y, edge=edge)
     feasible, why = S.ik_feasible(S.scene_model(scene), scene)
+    if (name, edge) in INFEASIBLE_LAYOUTS:
+        assert not feasible and INFEASIBLE_LAYOUTS[(name, edge)] in why, why
+        return
     assert feasible, f"{name}: expected reachable, got: {why}"
     metrics = S.surface_metrics(S.run_surface(scene, driver_factory=driver()))
     gates = KEEPS_CONTACT + (NAMES_THE_EDGE if edge else (Gate("steps_named", "==", 0, "a step on a whole plane"),))
