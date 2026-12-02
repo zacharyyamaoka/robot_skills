@@ -883,9 +883,14 @@ def test_clear_fault_asks_the_cell_and_writes_what_it_cleared_or_why_not():
     refusing = InlineCall(lambda fault, jtc: ClearVerdict(False, "drive_fault_latched"))
     result, written = tick("ClearFault", wiring(clear=refusing, events=events), fault=fault, jtc=aborted)
     assert result == "FAILURE" and written == {"refused": "drive_fault_latched"}
+    # WHY no `refused` when the call itself failed (Zach, 2026-12-02, ruling R20: "a function that raised or timed out
+    # ... never the end of the run"; only the cell refusing to clear ends it): `refused` is the port Recover latches
+    # into a run end, so a clear that raised (a transient bus timeout in the rig's recovery) is a FAILURE that is
+    # asked again on the next tick, its error in the ledger's call record
     result, written = tick("ClearFault", wiring(clear=InlineCall(lambda fault, jtc: 1 / 0), events=events),
                            fault=fault, jtc=aborted)
-    assert result == "FAILURE" and written["refused"].startswith("clear_failed")
+    assert result == "FAILURE" and written == {}
+    assert "ZeroDivisionError" in call_events(events)[-1]["error"]
     assert [report["part"] for report in call_events(events)] == ["clear"] * 4
 
 
