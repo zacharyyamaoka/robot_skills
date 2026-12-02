@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Calibrate each drive's friction with no hands (2026-12-02; Zach, Daily Note: "also one for like Calibrate Friction"): Fresh? -> Plan
+     (per drive two poses that load it differently, a speed ladder, a breakaway ramp) -> Execute -> Fit (Fc0 + Kl |tau|, viscous, static;
+     sim2real's fits) -> Check (feedback share on held-out sweeps against today's constants) -> Promote (a PROPOSED result only). A routine
+     that stops short writes its report and fails, so CalibrateAll records the step and moves on. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="CalibrateFriction">
+    <Fallback name="FreshOrCalibrateFriction">
+      <IsCalibrationFresh name="FrictionFresh" result="{friction_result}" outcome="{friction_outcome}"/>
+      <Fallback name="CalibrateFrictionOrReport">
+        <Sequence name="PlanExecuteFitCheckPromoteFriction">
+          <PlanFriction poses="{friction_poses}" drives="{friction_drives}" prior="{friction_prior}" calibration_dir="{calibration_dir}" plan="{friction_plan}" run_dir="{friction_run_dir}" why="{why}"/>
+          <CollectFrictionRuns plan="{friction_plan}" run_dir="{friction_run_dir}" runs="{friction_runs}" why="{why}"/>
+          <FitFriction plan="{friction_plan}" runs="{friction_runs}" run_dir="{friction_run_dir}" fit="{friction_fit}" why="{why}"/>
+          <CheckFriction plan="{friction_plan}" runs="{friction_runs}" fit="{friction_fit}" prior="{friction_prior}" run_dir="{friction_run_dir}" check="{friction_check}" why="{why}"/>
+          <PromoteCalibration name="PromoteFriction" routine="friction" run_dir="{friction_run_dir}" plan="{friction_plan}" fit="{friction_fit}" check="{friction_check}" result_key="friction_result" outcome="{friction_outcome}"/>
+        </Sequence>
+        <ForceFailure name="ReportFrictionAndFail">
+          <ReportCalibration name="ReportFriction" routine="friction" calibration_dir="{calibration_dir}" run_dir="{friction_run_dir}" why="{why}" plan="{friction_plan}" fit="{friction_fit}" check="{friction_check}" outcome="{friction_outcome}" report_dir="{friction_run_dir}"/>
+        </ForceFailure>
+      </Fallback>
+    </Fallback>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="CheckFriction" _mock_duration_ms="0">
+      <input_port name="plan" type="FrictionPlan">PlanFriction's plan</input_port>
+      <input_port name="runs" type="SequenceRuns">CollectFrictionRuns' recordings</input_port>
+      <input_port name="fit" type="FrictionFit">FitFriction's fit</input_port>
+      <input_port name="prior" type="FrictionPrior">today's constants, the bar the fit must beat</input_port>
+      <input_port name="run_dir" type="string">this run's folder</input_port>
+      <output_port name="check" type="Check">passed, feedback_share {fitted, today}, per drive, failures</output_port>
+      <output_port name="why" type="string">the failures, when red</output_port>
+    </Action>
+    <Action ID="CollectFrictionRuns" _mock_duration_ms="0">
+      <input_port name="plan" type="FrictionPlan">PlanFriction's plan</input_port>
+      <input_port name="run_dir" type="string">this run's folder</input_port>
+      <output_port name="runs" type="SequenceRuns">the recorded runs (robot_msgs SequenceRun), one per drive</output_port>
+      <output_port name="why" type="string">which run did not finish</output_port>
+    </Action>
+    <Action ID="FitFriction" _mock_duration_ms="0">
+      <input_port name="plan" type="FrictionPlan">PlanFriction's plan</input_port>
+      <input_port name="runs" type="SequenceRuns">CollectFrictionRuns' recordings</input_port>
+      <input_port name="run_dir" type="string">this run's folder</input_port>
+      <output_port name="fit" type="FrictionFit">per drive coulomb_nm, load_coeff, static_nm, viscous ...</output_port>
+      <output_port name="why" type="string">which drive could not be fitted, and why</output_port>
+    </Action>
+    <Condition ID="IsCalibrationFresh" _mock_duration_ms="0">
+      <input_port name="result" type="">the routine's current result, or empty for none</input_port>
+      <input_port name="max_age_h" type="double" default="24">a result older than this is stale</input_port>
+      <output_port name="outcome" type="string">fresh: when it was made, and where (on SUCCESS)</output_port>
+    </Condition>
+    <Action ID="PlanFriction" _mock_duration_ms="0">
+      <input_port name="poses" type="Poses">candidate sweep poses, one angle per joint (rad)</input_port>
+      <input_port name="drives" type="string">the drives to sweep, comma-separated joint names</input_port>
+      <input_port name="prior" type="FrictionPrior">{joint: {coulomb_nm, viscous_nm_s_rad}}: today's constants (sizes the ramp)</input_port>
+      <input_port name="calibration_dir" type="string">the folder every calibration run is written under</input_port>
+      <output_port name="plan" type="FrictionPlan">the plan (plain data, also plan.json)</output_port>
+      <output_port name="run_dir" type="string">this run's folder</output_port>
+      <output_port name="why" type="string">why it could not plan</output_port>
+    </Action>
+    <Action ID="PromoteCalibration" _mock_duration_ms="0">
+      <input_port name="routine" type="string">kt or friction: names the proposed file</input_port>
+      <input_port name="run_dir" type="string">this run's folder</input_port>
+      <input_port name="plan" type="">the routine's plan</input_port>
+      <input_port name="fit" type="">the routine's fit (its drives are what is proposed)</input_port>
+      <input_port name="check" type="Check">the check that passed</input_port>
+      <input_port name="note" type="string">what the outcome adds, if anything</input_port>
+      <input_port name="result_key" type="string">the blackboard entry that holds the routine's current result</input_port>
+      <output_port name="outcome" type="string">passed (and the note)</output_port>
+    </Action>
+    <Action ID="ReportCalibration" _mock_duration_ms="0">
+      <input_port name="routine" type="string">kt or friction</input_port>
+      <input_port name="calibration_dir" type="string">the folder every calibration run is written under</input_port>
+      <input_port name="run_dir" type="string">this run's folder, if it got that far</input_port>
+      <input_port name="why" type="string">why it stopped</input_port>
+      <input_port name="plan" type="">the routine's plan, if any</input_port>
+      <input_port name="fit" type="">the routine's fit, if any</input_port>
+      <input_port name="check" type="Check">the routine's check, if any</input_port>
+      <output_port name="outcome" type="string">skipped: why / failed: why</output_port>
+      <output_port name="report_dir" type="string">the folder the report is in</output_port>
+    </Action>
+  </TreeNodesModel>
+</root>

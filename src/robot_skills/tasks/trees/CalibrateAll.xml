@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The calibration wizard (2026-12-02): CalibrateKt, then CalibrateFriction, then IdentifyMasses. Each step's outcome is recorded
+     (passed / skipped: why / failed: why) and the next step runs whatever it was (Zach, Daily Note: "just like prusa, it skips that and
+     moves onto the next thing"). The weight left in the claw (payload_unknown) skips IdentifyMasses with that reason; friction still runs.
+     The wizard answers SUCCESS once every step is recorded; its summary (calibration_summary, and the file it names) says what passed. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="CalibrateAll">
+    <Sequence name="CalibrationWizard">
+      <BeginCalibration calibration_dir="{calibration_dir}" summary="{calibration_summary}" why="{why}"/>
+      <ForceSuccess name="KtStep">
+        <SubTree ID="CalibrateKt" _autoremap="true"/>
+      </ForceSuccess>
+      <RecordStep name="RecordKt" step="CalibrateKt" outcome="{kt_outcome}" summary="{calibration_summary}" recorded="{calibration_summary}" why="{why}"/>
+      <ForceSuccess name="FrictionStep">
+        <SubTree ID="CalibrateFriction" _autoremap="true"/>
+      </ForceSuccess>
+      <RecordStep name="RecordFriction" step="CalibrateFriction" outcome="{friction_outcome}" summary="{calibration_summary}" recorded="{calibration_summary}" why="{why}"/>
+      <Fallback name="MassesStep">
+        <Sequence name="MassesIfPayloadKnown">
+          <IsPayloadKnown payload_unknown="{payload_unknown}" why="{why}"/>
+          <SubTree ID="IdentifyMasses" _autoremap="true"/>
+          <StepOutcome name="MassesPassed" passed="true" why="{why}" outcome="{masses_outcome}"/>
+        </Sequence>
+        <StepOutcome name="MassesStopped" passed="false" why="{why}" result="{mass_parameters}" outcome="{masses_outcome}"/>
+      </Fallback>
+      <RecordStep name="RecordMasses" step="IdentifyMasses" outcome="{masses_outcome}" summary="{calibration_summary}" recorded="{calibration_summary}" why="{why}"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="BeginCalibration" _mock_duration_ms="0">
+      <input_port name="calibration_dir" type="string">the folder every calibration run is written under</input_port>
+      <output_port name="summary" type="CalibrationSummary">{path, steps: []}</output_port>
+      <output_port name="why" type="string">emptied: each step starts without a reason</output_port>
+    </Action>
+    <Condition ID="IsPayloadKnown" _mock_duration_ms="0">
+      <input_port name="payload_unknown" type="bool">true: a calibration weight may still be in the claw</input_port>
+      <output_port name="why" type="string">payload_unknown: ... (on FAILURE)</output_port>
+    </Condition>
+    <Action ID="RecordStep" _mock_duration_ms="0">
+      <input_port name="step" type="string">the step's name (its subtree's ID)</input_port>
+      <input_port name="outcome" type="string">the step's outcome; empty reads as failed</input_port>
+      <input_port name="summary" type="CalibrationSummary">the wizard's summary so far</input_port>
+      <output_port name="recorded" type="CalibrationSummary">the summary with this step added</output_port>
+      <output_port name="why" type="string">emptied for the next step</output_port>
+    </Action>
+    <Action ID="StepOutcome" _mock_duration_ms="0">
+      <input_port name="passed" type="bool" default="false">true: the step succeeded</input_port>
+      <input_port name="why" type="string">why it did not (empty: it said nothing)</input_port>
+      <input_port name="result" type="">the step's result, read for a reason when `why` is empty (detail, missing)</input_port>
+      <output_port name="outcome" type="string">passed / skipped: why / failed: why</output_port>
+    </Action>
+    <SubTree ID="CalibrateFriction"/>
+    <SubTree ID="CalibrateKt"/>
+    <SubTree ID="IdentifyMasses"/>
+  </TreeNodesModel>
+</root>
