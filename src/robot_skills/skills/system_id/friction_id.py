@@ -479,7 +479,12 @@ def check_friction(rd: Any, fit: Mapping[str, Any], runs: Sequence[Any], *, plan
         drive = entry["drive"]
         found = fit["drives"].get(drive)
         run = _run_of(runs, drive)
-        if found is None or run is None:
+        if found is None:
+            continue
+        if run is None:
+            # WHY a failure, not a skip (the Codex goal audit, 2026-12-02): a fitted drive whose recording is missing is unvalidated,
+            # and the other drives must not pass the check for it
+            failures.append(f"{drive}: no held-out sweep (its recording is missing), so its fit is not validated")
             continue
         j = joints.index(drive)
         if not (found["coulomb_nm"] > 0.0 and 0.0 <= found["load_coeff"] < 0.5

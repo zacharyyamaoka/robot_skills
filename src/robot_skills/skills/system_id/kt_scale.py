@@ -276,8 +276,8 @@ def identify_kt(rd: Any, baseline_runs: Sequence[Any], loaded_runs: Sequence[Any
 def check_kt(rd: Any, fit: Mapping[str, Any], baseline_runs: Sequence[Any], loaded_runs: Sequence[Any], *, plan: Mapping[str, Any],
              mass_kg: float, tolerance: float = 0.05, scale_range: tuple[float, float] = (0.7, 1.3)) -> dict:
     """Held-out poses: the board's rise predicted from the fitted scale (model / scale) within `tolerance` of the measured rise (each
-    pose's cycles averaged); every scale plausible (inside `scale_range`). `passed` needs at least one drive identified and nothing
-    failing."""
+    pose's cycles averaged); every scale plausible (inside `scale_range`). `passed` needs at least one drive identified, every identified drive
+    scored on at least one held-out pose, no held-out pose it cannot score (a non-finite or zero rise), and nothing failing."""
     import numpy as np
 
     joints = tuple(plan["joints"])
@@ -289,15 +289,30 @@ def check_kt(rd: Any, fit: Mapping[str, Any], baseline_runs: Sequence[Any], load
         if scale is None:
             continue
         plausible = scale_range[0] <= scale <= scale_range[1]
-        errors = []
+        errors, unscorable = [], []
         for index in np.flatnonzero(held_out):
-            rows = (pose == index) & np.isfinite(reported[:, j]) & np.isfinite(model[:, j])
-            if rows.any():
-                measured, predicted = float(reported[rows, j].mean()), float(model[rows, j].mean()) / scale
-                errors.append(abs(predicted - measured) / abs(measured))
-        drives[joint] = {"plausible": plausible, "held_out_relative_error": errors, "held_out_poses": len(errors)}
+            at_pose = pose == index
+            # WHY NaN and inf differ: NaN is "not measured here" (a pose that doesn't load this drive is NaN by construction), inf is a
+            # corrupt capture. Neither may count as a pass (the Codex goal audit, 2026-12-02).
+            if (at_pose & (np.isinf(reported[:, j]) | np.isinf(model[:, j]))).any():
+                unscorable.append(f"pose {index}: a non-finite rise")
+                continue
+            rows = at_pose & np.isfinite(reported[:, j]) & np.isfinite(model[:, j])
+            if not rows.any():
+                continue
+            measured, predicted = float(reported[rows, j].mean()), float(model[rows, j].mean()) / scale
+            error = abs(predicted - measured) / abs(measured) if measured != 0.0 else math.nan
+            if not math.isfinite(error):
+                unscorable.append(f"pose {index}: measured rise {measured:.3g} N.m leaves no relative error to score")
+                continue
+            errors.append(error)
+        drives[joint] = {"plausible": plausible, "held_out_relative_error": errors, "held_out_poses": len(errors), "unscorable": unscorable}
         if not plausible:
             failures.append(f"{joint}: scale {scale:.3f} outside {scale_range[0]:g}-{scale_range[1]:g}")
+        # WHY: a fit no held-out pose scored is unvalidated, whatever its training residual says
+        if not errors:
+            failures.append(f"{joint}: no held-out pose measured it, so its fit is not validated")
+        failures.extend(f"{joint}: held-out {reason}" for reason in unscorable)
         if any(error > tolerance for error in errors):
             failures.append(f"{joint}: a held-out pose off by {100 * max(errors):.1f} % (tolerance {100 * tolerance:g} %)")
     if not drives:
