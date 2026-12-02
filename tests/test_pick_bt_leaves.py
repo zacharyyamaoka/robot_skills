@@ -408,6 +408,28 @@ def test_start_from_rest_asks_the_controller_for_its_hold_and_never_after_an_abo
     assert tick("StartFromRest", table, jtc=status("done"), executing=Executing()) == ("FAILURE", {})
 
 
+def test_a_start_from_rest_on_a_real_controller_s_published_status_names_its_joints():
+    """TWO_LOOPS 3.1: the published status carries the controller's joint names (`JtcStatus.joint_names`), in its
+    trajectory's order. With them StartFromRest names the start's joints with no active segment on the executing
+    port (the first look, a restart after Recover); without them it could not, and HoldAtMeasured would fall back to
+    every measured joint (checker defect 4 of the stage-1 fix: nothing pinned the field)."""
+    joint_trajectory = pytest.importorskip("robot_controllers.controllers.joint_trajectory",
+                                           reason="the real controller (robot_skills[contact])")
+    from robot_skills.pick_loop.bt_parts import jtc_status
+
+    move, _ = rest_to_rest((("approach", 0.1, (0.3, 0.1)),))
+    controller = joint_trajectory.JointTrajectoryController(
+        move, joint_trajectory.JointTrajectoryConfig(path_tolerance_rad=1.0))
+    for _ in range(200):
+        position = controller.predicted_state(controller.clock_s)[0]
+        controller.tick(JointState(name=JOINTS, position=np.array(position), velocity=np.zeros(2)), DT)
+    published = jtc_status(controller, dt_s=DT, now_s=NOW)
+    assert published.status == "done"
+    assert published.joint_names == tuple(controller.trajectory.joint_names) == JOINTS
+    result, written = tick("StartFromRest", wiring(), jtc=published, executing=Executing())
+    assert result == "SUCCESS" and tuple(written["start"].state.name) == JOINTS
+
+
 def test_start_on_the_move_predicts_the_state_at_the_time_its_policy_names():
     bundle = bundle_for()
     place = bundle.place_segment
@@ -561,6 +583,33 @@ def test_submit_trajectory_reports_a_refusal_and_an_unset_motion_as_data():
                            executing=Executing())
     assert result == "FAILURE" and written["submission"].reason == "no_motion" and len(refusing.submits) == 1
     assert written["submission"].accepted is False
+
+
+def test_submit_trajectory_after_an_abort_starts_from_the_abort_hold_only_when_asked():
+    """TWO_LOOPS 4.4 and 8 (critique 35): Recover's moves reach the controller through SubmitTrajectory's `after_abort`
+    port. On an aborted controller with nothing pending, a start from rest goes with the measured joints on the next
+    tick (`at_s=None`: the controller's one accepted form after an abort, joint_trajectory.py `submit`) only when
+    `after_abort` is true. Without it the abort hold is no rest and nothing is sent; with a trajectory already pending
+    it is no rest either (checker defect 3 of the stage-1 fix: nothing exercised the port)."""
+    controller = Controller()
+    ready = bundle_for()  # planned from rest
+    measured = JointState(name=JOINTS, position=np.zeros(2), velocity=np.zeros(2))
+    for not_asked in ({}, {"after_abort": "false"}):  # the port's default, and false said
+        result, written = tick("SubmitTrajectory", wiring(jtc=controller), motion=ready, jtc=status("aborted"),
+                               state=measured, executing=Executing(), **not_asked)
+        assert result == "FAILURE" and controller.submits == [], not_asked
+        assert written == {"submission": written["submission"]} and written["submission"].reason == "not_at_rest"
+    result, written = tick("SubmitTrajectory", wiring(jtc=controller), motion=ready, jtc=status("aborted"),
+                           state=measured, after_abort="true", executing=Executing())
+    assert result == "SUCCESS" and len(controller.submits) == 1
+    name, at_s, sent_measured, trajectory = controller.submits[0]
+    assert (name, at_s, sent_measured) == (ready.primary.name, None, measured)
+    assert trajectory is ready.primary.trajectory
+    assert written == {"submission": SubmitAnswer.of(ACCEPTED), "executing": Executing(pending=ready.primary)}
+    result, written = tick("SubmitTrajectory", wiring(jtc=controller), motion=ready,
+                           jtc=status("aborted", pending=("ready-2", None)), state=measured, after_abort="true",
+                           executing=Executing())
+    assert result == "FAILURE" and len(controller.submits) == 1 and written["submission"].reason == "not_at_rest"
 
 
 def test_cancel_pending_drops_only_this_bundle_s_queued_primary():
