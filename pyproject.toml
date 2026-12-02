@@ -18,7 +18,10 @@ dependencies = ["robot-msgs"]
 bt = ["robot-bt"]
 # WHY an extra: only skills/contact (follow_surface) drives a controller; it imports robot_controllers lazily, so the
 # rest of the package never needs it. `pip install robot-skills[contact]`.
-contact = ["robot-controllers"]
+# WHY mujoco pinned <4: follow_surface's acceptance (tests/test_follow_surface_acceptance.py) runs robot_controllers'
+# MuJoCo bench; under mujoco 4.1 the vertical_facing_away plane reads as reachable and the suite goes red (43/43 on 3.11,
+# robot_controllers' locked version; 42/43 on 4.1, measured 2026-12-01). Re-check before lifting the cap.
+contact = ["robot-controllers", "mujoco>=3.11,<4"]
 
 [dependency-groups]
 # WHY bam-belt-background (test only): tests/test_capture_background.py drives CaptureBackground against the real world-model
