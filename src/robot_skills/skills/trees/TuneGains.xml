@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The PD auto-tune you drop onto a robot and run (docs/TUNE_GAINS_CONTRACT.md). `stage` picks the part: bench tunes kp and kd on
+     trajectories the robot plays, from the model's analytic seed; deployed improves them from the robot's own logs behind a canary.
+     Zach, 2026-12-02 ("finish PID"): "we can just drop and run on the robot", two parts, at BENCH and at DEPLOYMENT; the model is
+     calibrated, so only kp and kd change (PD, no integrator); results go to memory and to the boards.
+     The run's working values and its report are cleared first (the stock node, on the entries this tree owns), so a report is always
+     the last run's. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="TuneGains">
+    <Sequence name="TuneGains">
+      <UnsetBlackboard name="ForgetTheLastReport" key="pid_tuning_report"/>
+      <UnsetBlackboard name="ForgetTheLastTune" key="pid_tuned"/>
+      <UnsetBlackboard name="ForgetTheLastProposal" key="pid_proposal"/>
+      <Fallback name="RunTheStage">
+        <Sequence name="AtTheBench">
+          <StageIs stage="bench"/>
+          <SubTree ID="TuneGainsBench" _autoremap="true"/>
+        </Sequence>
+        <Sequence name="AtDeployment">
+          <StageIs stage="deployed"/>
+          <SubTree ID="TuneGainsDeployed" _autoremap="true"/>
+        </Sequence>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Condition ID="StageIs" _mock_duration_ms="0">
+      <input_port name="stage" type="string">the stage this branch runs: bench | deployed</input_port>
+      <input_port name="current" type="string" default="{stage}">the run's stage (the blackboard's stage)</input_port>
+    </Condition>
+    <SubTree ID="TuneGains">
+      <input_port name="stage" type="string">bench | deployed</input_port>
+    </SubTree>
+    <SubTree ID="TuneGainsBench"/>
+    <SubTree ID="TuneGainsDeployed"/>
+  </TreeNodesModel>
+</root>
