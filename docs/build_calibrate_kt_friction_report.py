@@ -202,7 +202,7 @@ def tests_block() -> str:
         return ""
     data = json.loads(TESTS.read_text())
     rows = "".join(f"<tr><td><code>{esc(test['name'].split('::')[-1])}</code><br><span class='muted'>{esc(test['name'].split('::')[0])}"
-                   f"</span></td><td>{outcome_badge('passed' if test['passed'] else 'failed')}</td>"
+                   f"</span></td><td>{outcome_badge(test.get('outcome') or ('passed' if test['passed'] else 'failed'))}</td>"
                    f"<td>{esc(test.get('note', ''))}</td></tr>" for test in data["tests"])
     notes = "".join(f"<p>{note}</p>" for note in data.get("notes", ()))
     return (f"<h2>The ruler</h2><p class='muted'>{esc(data.get('summary', ''))}</p><table class='ruler'><colgroup><col style='width:38%'>"
@@ -211,7 +211,7 @@ def tests_block() -> str:
 
 
 def outcome_badge(outcome: str) -> str:
-    cls = "ok" if outcome.startswith("passed") else "warn" if outcome.startswith("skipped") else "bad"
+    cls = "ok" if outcome.startswith(("passed", "caught")) else "warn" if outcome.startswith(("skipped", "xfail")) else "bad"
     return f"<span class='{cls}'>{esc(outcome)}</span>"
 
 
@@ -251,7 +251,7 @@ def build() -> str:
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Calibrate Kt and friction</title><style>{CSS}</style></head><body>
 <h1>Calibrate Kt and friction: the Prusa-style wizard</h1>
-<p class="muted">robot_skills branch <code>calibrate-kt-friction-1202</code> · sim2real branch <code>calibrate-kt-friction-1202</code> · results built {esc(results['built_utc'])} on the bam_fb_v2 twin with a sealed actuator truth · <b>not run on hardware</b></p>
+<p class="muted">on robot_skills <code>main</code> and sim2real <code>main</code> (branches <code>calibrate-kt-friction-1202</code>, landed 2026-12-02) · results built {esc(results['built_utc'])} on the bam_fb_v2 twin with a sealed actuator truth · <b>not run on hardware</b></p>
 <p class="verdict">CalibrateKt recovers J2 / C1 / W1's torque-constant scale {'within 3 %' if kt_ok else 'NOT within 3 %'}; CalibrateFriction recovers Fc0, the load term Kl, the static level and net viscous on J2 / C1, and its feed-forward's feedback share on held-out sweeps is {share['fitted']:.3f} against today's constants' {share['today']:.3f}. An unanswered prompt skips its step after 5 simulated minutes and the wizard runs the rest.</p>
 <p>Zach, Daily Note 2026-12-02 (“# Gravity calibration”): <i>“I want a subtree for like Calibrate KT”</i>, <i>“also one for like Calibrate Friction”</i>, <i>“Plan, Execute data collection, fit”</i>, and a 5 min timeout <i>“just like prusa, it skips that and moves onto the next thing”</i>. Every routine is Fresh? → Plan → Execute → Fit → Check → Promote; Promote writes a PROPOSED result in the run folder only on a pass, never a board's config or the live description.</p>
 
@@ -280,7 +280,7 @@ def build() -> str:
 <p>A sign flip of every recorded board torque (a motor wired backwards): the Kt check is <span class="{'bad' if not mutations['kt']['passed'] else 'ok'}">{'red' if not mutations['kt']['passed'] else 'green (WRONG)'}</span> ({esc('; '.join(mutations['kt']['failures']))}), the friction check is <span class="{'bad' if not mutations['friction']['passed'] else 'ok'}">{'red' if not mutations['friction']['passed'] else 'green (WRONG)'}</span> ({esc('; '.join(mutations['friction']['failures'])[:300])}).</p>
 
 <h2>Run it</h2>
-<p class="muted">These name the main checkouts, so they run once both <code>calibrate-kt-friction-1202</code> branches have landed; until then put <code>/home/bam/robot_skills_calibrate_wt</code> and <code>/home/bam/sim2real_calibrate_wt</code> in their place.</p>
+<p class="muted">These name the main checkouts (both branches have landed on main).</p>
 <p>The wizard on the twin, one scenario (answered / never_answered / remove_unanswered):</p>
 <pre>{esc(twin_cmd)}</pre>
 <p>The acceptance tests (the ruler, frozen before the code):</p>
