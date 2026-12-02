@@ -8,9 +8,11 @@ skipped after 5 simulated minutes, the rest runs), remove_unanswered (the weight
 The person is a ScriptedOperator and the cell's clock is simulated, so the 5 minutes pass in no wall time. The twin and its truth are
 tests/calibration_twin.py (the acceptance tests' harness).
 
-Hardware: NOT RUN. The same tree runs on a real cell when it is handed a CalibrationRig whose `run` plays a JointCommandSequence through
-that cell's HardwareInterface (robot_msgs.control.run_sequence) and whose operator is a FileOperator (a prompt.json a page or a phone
-answers) or a ConsoleOperator; reports/calibrate-kt-friction-2026-12-02.html says what each cell still needs.
+Hardware: NOT RUN. `--rig module:function` runs the same tree on any cell: the function returns (a CalibrationRig whose `run` plays a
+JointCommandSequence through that cell's HardwareInterface, robot_msgs.control.run_sequence, and whose operator is a FileOperator or a
+ConsoleOperator; the blackboard: calibration_dir, kt_poses, kt_check_poses, friction_poses, friction_drives, friction_prior, poses,
+payload_unknown False, kt_result "", friction_result "", why ""). No cell has that function yet: reports/calibrate-kt-friction-2026-12-02.html
+says what the rack pendulum and the arm still need.
 """
 
 from __future__ import annotations
@@ -29,7 +31,10 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--scenario", default="answered", choices=("answered", "never_answered", "remove_unanswered"))
     parser.add_argument("--out", default=None, help="the calibration folder (default: a fresh temporary one)")
+    parser.add_argument("--rig", default=None, help="module:function returning (CalibrationRig, blackboard) for a real cell")
     args = parser.parse_args(argv)
+    if args.rig:
+        return run_on_rig(args.rig)
 
     from calibration_twin import JOINTS, SEALED, TODAY, run_wizard
 
@@ -60,6 +65,27 @@ def main(argv=None) -> int:
     print(f"  summary: {board['calibration_summary']['path']}")
     print(json.dumps({"joints": JOINTS, "calibration_dir": str(out)}))
     return 0 if run.statuses[-1] == "SUCCESS" else 1
+
+
+def run_on_rig(spec: str) -> int:
+    """CalibrateAll on a cell a deployment binds: ticked on the cell's own clock, every 10 ms while a leaf waits (a person, a run)."""
+    import importlib
+
+    from robot_bt.cpp_controller import tree_controller
+
+    module, _, name = spec.partition(":")
+    rig, blackboard = getattr(importlib.import_module(module), name)()
+    controller = tree_controller(ROOT / "src" / "robot_skills", "CalibrateAll", engine="python", robot=rig, blackboard=dict(blackboard))
+    status = "RUNNING"
+    while status == "RUNNING":
+        status = controller.tick_once()
+        if status == "RUNNING":
+            rig.wait_s(0.01)
+    summary = controller.blackboard.get("calibration_summary") or {}
+    for step in summary.get("steps", ()):
+        print(f"  {step['step']:<18} {step['outcome']}")
+    print(f"  summary: {summary.get('path')}")
+    return 0 if status == "SUCCESS" else 1
 
 
 if __name__ == "__main__":
