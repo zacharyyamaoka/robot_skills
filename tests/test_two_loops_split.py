@@ -390,6 +390,54 @@ def test_s4_control_tree_holds_only_stock_nodes_leaves_and_the_five_subtrees_and
     assert "tasks/two_loops/ControlTree.xml" not in stale_files(control), "run python -m robot_skills.tasks.two_loops --write"
 
 
+# ------------------------------------------------------------------------------------------------ the planning folder
+
+
+def swapped_in(root_id: str) -> set[str]:
+    original = repo()
+    planning = two_loops.planning_repo(original, root_id)
+    return {name for name in original.subtrees if planning.subtrees[name] is not original.subtrees[name]}
+
+
+@pytest.mark.parametrize("root_id", ROOTS)
+def test_the_planning_folder_holds_the_hand_down_bodies_where_the_swapped_subtrees_were(tmp_path, root_id):
+    """`planning_folder` (TWO_LOOPS 2.1) is `planning_repo` as files, for a planning tree that BehaviorTree.CPP ticks
+    (it reads files): each swapped subtree's file is its hand-down body, everything else links to the package."""
+    out = two_loops.planning_folder(PACKAGE, root_id, tmp_path / "planning")
+    original, swapped = repo(), swapped_in(root_id)
+    assert {"ExecuteGraspMotion", "SubmitMotion"} <= swapped
+    for name, tree in original.subtrees.items():
+        path = out / tree.file
+        if name in swapped:
+            assert not path.is_symlink() and path.read_text() == (HANDDOWN / f"{name}.xml").read_text(), name
+        else:
+            assert path.is_symlink() and path.resolve() == (PACKAGE / tree.file).resolve(), name
+    for leaf in original.leaves.values():
+        assert (out / leaf.file).resolve() == (PACKAGE / leaf.file).resolve(), leaf.id
+    loaded = Repo.load(out)
+    assert set(loaded.subtrees) == set(original.subtrees) and set(loaded.leaves) == set(original.leaves)
+    for name in swapped:
+        assert loaded.subtrees[name].element.tag == f"HandDown{name}", name
+    TreeBuilder(loaded).build(root_id)
+
+
+def test_the_planning_folder_loads_in_stock_behaviortree_cpp_as_the_planning_repo_does_in_python(tmp_path):
+    if not CPP_BUILD.is_dir():
+        print("BehaviorTree.CPP is not built here: run /home/bam/robot_bt/cpp/build.sh")
+        pytest.skip("BehaviorTree.CPP is not built here: run /home/bam/robot_bt/cpp/build.sh")
+    from robot_bt.cpp_controller import Scripted, tree_controller
+
+    for root_id in ROOTS:
+        out = two_loops.planning_folder(PACKAGE, root_id, tmp_path / root_id)
+        cpp = tree_controller(out, root_id, engine="cpp", scripted=Scripted.for_repo(out))
+        python = tree_controller(two_loops.planning_repo(repo(), root_id), root_id, engine="python",
+                                 robot=unbound_wiring())
+        assert [(node["path"], node["tag"]) for node in cpp.nodes] == [
+            (node["path"], node["tag"]) for node in python.nodes], root_id
+        tags = {node["tag"] for node in cpp.nodes}
+        assert {f"HandDown{name}" for name in swapped_in(root_id)} <= tags and "SubmitTrajectory" not in tags, root_id
+
+
 # ------------------------------------------------------------------------------------------------ S5
 
 
