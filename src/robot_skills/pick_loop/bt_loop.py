@@ -59,8 +59,8 @@ LOOP_KEYS = ("state", "grasp_status", "jtc", "executing", "stop_requested", "sto
 LEAF_ERROR = "leaf_error"  # the stop reason of a run a leaf's own exception ended (ledger.OUTCOME_OF: "failed")
 WRITE_REFUSED = "write_refused"  # the stop reason of a refused write whose refusal names none
 ABORTED = "aborted"  # the run ended on a controller that aborted, and no leaf error or refused write came first
-NO_SIGNALS: Mapping[str, float] = MappingProxyType({})
-EXECUTE = ADDRESSED[0]  # the one addressed subtree that is not a one-shot: the open attempt the control loop owns  # what the grasp monitor is given when the cell passes none
+NO_SIGNALS: Mapping[str, float] = MappingProxyType({})  # what the grasp monitor is given when the cell passes none
+EXECUTE = ADDRESSED[0]  # the one addressed subtree that is not a one-shot: the open attempt the control loop owns
 
 
 @dataclass(frozen=True)
