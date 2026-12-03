@@ -75,6 +75,16 @@
        reach this tree's own entry, critique 14). It is lowered also when a step fails (LowerWhenRecoverFails), and
        Recover still fails then. WHY (Zach, 2026-12-02, ruling R20; TWO_LOOPS.md 3.3; checker 2 of stage 2 r3, D2): a
        ready move the controller refused left it raised, and every later pick was handed down with stopping on.
+     - a clear the cell refuses (on either branch) ends the run, but first the attempt the fault interrupted is
+       counted (CountTheRefusedAttemptThenRefuse): ClearFault writes the cell's reason on Recover's own
+       {clear_refused}; once the control loop has closed the attempt (a latched stop is refused before WaitHeld, so it
+       may still be open), Tally counts its verdict, a stranded one with no verdict (`unplaced`, as the ledger leaves
+       the run that ends with it in the hand), and only then is {recover_refused} written, which the root's guard ends
+       the run on (it would halt Recover before the count). A call that failed (raised, timed out) writes no reason, so
+       TheCellRefused (a copy of an unset entry answers FAILURE, robot_bt engine.py's stock SetBlackboard) fails it:
+       Recover fails and asks again, as before. WHY (dispatcher ruling R27, 2026-12-03: "ledger and {history} must
+       agree on every run"; found carrying stage 4 onto main's clear-first branches, 2026-12-03): a refused clear
+       ended the run with the attempt in the ledger and never in {history};
      The photo is marked spent right after the fault is cleared, before the steps that can fail (D2: a refused ready
      move skipped it).
      The fault reaches here through {recover_fault}, which only the planning period writes; ClearFault puts what it
@@ -91,8 +101,24 @@
               <FaultIs name="IsALatchedStop" fault="{recover_fault}"
                        reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply,collision"
                 />
-              <ClearFault name="AskTheCellToClear" fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}"
-                          refused="{recover_refused}"/>
+              <Fallback name="ClearOrCountThenRefuse">
+                <ClearFault name="AskTheCellToClear" fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}"
+                            refused="{clear_refused}"/>
+                <ForceFailure name="RefusedBeforeHeld">
+                  <Sequence name="CountTheRefusedAttemptThenRefuse">
+                    <SetBlackboard name="TheCellRefused" value="{clear_refused}" output_key="refused_reason"/>
+                    <RetryUntilSuccessful name="UntilTheAttemptIsClosed" num_attempts="-1">
+                      <Inverter name="AttemptClosedBeforeTheEnd">
+                        <OutcomeIs outcome="{outcome}" result="pending"/>
+                      </Inverter>
+                    </RetryUntilSuccessful>
+                    <Tally name="TallyTheRefusedAttempt" outcome="{outcome}" history="{history}" picks_done="{picks_done}"/>
+                    <Tally name="TallyTheRefusedAttemptInTheHand" outcome="{outcome}" history="{history}"
+                           picks_done="{picks_done}" unplaced="{always_true}"/>
+                    <SetBlackboard name="RefuseWithTheCellsReason" value="{refused_reason}" output_key="recover_refused"/>
+                  </Sequence>
+                </ForceFailure>
+              </Fallback>
               <RetryUntilSuccessful name="UntilHeld" num_attempts="-1">
                 <ReactiveSequence name="WaitHeld">
                   <Inverter name="AttemptClosed">
@@ -157,7 +183,23 @@
                   </Inverter>
                 </ReactiveSequence>
               </RetryUntilSuccessful>
-              <ClearFault fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}" refused="{recover_refused}"/>
+              <Fallback name="ClearOrCountThenRefuseAfterHeld">
+                <ClearFault fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}" refused="{clear_refused}"/>
+                <ForceFailure name="RefusedAfterHeld">
+                  <Sequence name="CountTheRefusedAttemptThenRefuse">
+                    <SetBlackboard name="TheCellRefused" value="{clear_refused}" output_key="refused_reason"/>
+                    <RetryUntilSuccessful name="UntilTheAttemptIsClosed" num_attempts="-1">
+                      <Inverter name="AttemptClosedBeforeTheEnd">
+                        <OutcomeIs outcome="{outcome}" result="pending"/>
+                      </Inverter>
+                    </RetryUntilSuccessful>
+                    <Tally name="TallyTheRefusedAttempt" outcome="{outcome}" history="{history}" picks_done="{picks_done}"/>
+                    <Tally name="TallyTheRefusedAttemptInTheHand" outcome="{outcome}" history="{history}"
+                           picks_done="{picks_done}" unplaced="{always_true}"/>
+                    <SetBlackboard name="RefuseWithTheCellsReason" value="{refused_reason}" output_key="recover_refused"/>
+                  </Sequence>
+                </ForceFailure>
+              </Fallback>
             </Sequence>
           </Fallback>
           <MarkSpent name="SpendThePhotoBeforeTheFault" ranked="{ranked}" spent_stamp="{spent_stamp}"/>
