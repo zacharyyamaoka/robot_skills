@@ -77,7 +77,7 @@ reset the tripped joints (the cell sends the board's stop), wait until the arm i
 event. Every other fault keeps the old order (<b>WaitThenClear</b>). The rest of Recover (spend the photo, settle the
 hand, move to ready) is unchanged.</p>
 {image("recover-watchdog-branch.png", "Recover's new watchdog branch in the btflow studio")}
-<p class="mut">Drawn by the btflow studio from the live XML (<code>pnpm --dir /home/bam/beautiful-bt run studio:robot</code>, pick "Recover").</p>
+<p class="mut">Drawn by the btflow studio from the live XML (<code>sh /home/bam/beautiful-bt/scripts/studio-robot.sh</code>, pick "Recover").</p>
 
 <h2>Why the old order could not do it</h2>
 <p>A real board watchdog <i>latches</i>: it refuses every command until one stop resets it. The old Recover waited
