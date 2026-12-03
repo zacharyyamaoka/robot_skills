@@ -526,7 +526,7 @@ def make_bundle(grasp: GraspCandidate, motion: PlannedMotion, start: StartState,
     primary = MotionSegment(
         name=segment_name("pick" if parent is None else "regrasp", label), kind="pick",
         trajectory=primary_trajectory, stages=pick_stages, ends_at="lift_top", attempt=attempt,
-        bottleneck=start.bottleneck if attempt == 1 else None, **common,
+        bottleneck=start.bottleneck if attempt == 1 else None, view_clear_s=motion.pick_view_clear_s, **common,
     )
     view_clear_s = None if motion.view_clear_s is None else max(float(motion.view_clear_s) - top_s, 0.0)
     place = MotionSegment(

@@ -147,6 +147,11 @@ class PlannedMotion:
     release_end_s: float  # end of the release dwell
     view_clear_s: float | None  # from when the arm stays out of the camera's view; None = not searched or never
     valid_for: StartState
+    # From when, on this motion's clock, a photo taken DURING the pick (before the close) is usable; it goes on the
+    # primary's `view_clear_s`. None (every cell before it) = no photo during a pick. WHY (Zach, 2026-12-03: "Build
+    # this as a proper behaviour tree we can integrate into our stack"): the pick20 cell's depth camera masks the arm,
+    # so it looks while the arm flies to the grasp (the fast loop's overlap) instead of only once the arm has left.
+    pick_view_clear_s: float | None = None
 
     @property
     def stamp_s(self) -> float:

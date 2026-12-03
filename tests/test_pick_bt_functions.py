@@ -885,3 +885,19 @@ def test_importing_the_new_modules_leaves_robot_controllers_out():
     # the check can fail: the same probe sees the module once it is imported
     done = subprocess.run([sys.executable, "-c", "import robot_controllers; " + code], capture_output=True, text=True)
     assert done.returncode == 1 and "robot_controllers" in done.stdout
+
+
+def test_a_pick_view_clear_time_goes_on_the_primary_and_the_default_keeps_the_primary_never_clear():
+    """pick20 (Zach, 2026-12-03, "Build this as a proper behaviour tree we can integrate into our stack"): a cell whose
+    camera masks the arm (the pick20 cell's depth render) looks while the arm flies to the grasp, so a pick's own
+    look-ahead time reaches the primary; without one the primary carries none, as before."""
+    grasp, start = candidate(), rest_start()
+    motion = motion_for(grasp, start, drop=True)
+    plain, _ = fn.make_bundle(grasp, motion, start)
+    assert plain.primary.view_clear_s is None
+
+    looking = PlannedMotion(**{**motion.__dict__, "pick_view_clear_s": 0.15})
+    bundle, result = fn.make_bundle(grasp, looking, start)
+    assert result.ok
+    assert bundle.primary.view_clear_s == pytest.approx(0.15)
+    assert bundle.place_segment.view_clear_s == plain.place_segment.view_clear_s  # the place is unchanged
