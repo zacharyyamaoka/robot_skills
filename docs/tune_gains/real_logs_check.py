@@ -225,11 +225,13 @@ def load_arm_logs(run_dirs: Iterable[str | Path]) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------------------------------------- the twin (runner venv)
-def twin_spec(npz: str | Path, *, board: Mapping[str, float] | None = None, power_npz: str | Path | None = None, tag: str = "") -> dict[str, Any]:
-    """One twin replay: ``npz``'s own command stream through TWIN, with the board's position-loop config overridden by ``board`` (kp, kd, ki,
-    ilimit in board units; max_current_A) and the board's power settings read from ``power_npz``'s session dump (default its own)."""
+def twin_spec(npz: str | Path, *, board: Mapping[str, float] | None = None, power_npz: str | Path | None = None, tag: str = "",
+              twin: str = TWIN) -> dict[str, Any]:
+    """One twin replay: ``npz``'s own command stream through ``twin`` (default the twin of record, TWIN), with the board's position-loop
+    config overridden by ``board`` (kp, kd, ki, ilimit in board units; max_current_A) and the board's power settings read from
+    ``power_npz``'s session dump (default its own)."""
 
-    return {"npz": str(npz), "board": dict(board or {}), "power_npz": str(power_npz) if power_npz else None, "twin": TWIN, "tag": tag}
+    return {"npz": str(npz), "board": dict(board or {}), "power_npz": str(power_npz) if power_npz else None, "twin": twin, "tag": tag}
 
 
 def _spec_key(spec: Mapping[str, Any]) -> str:
@@ -626,7 +628,7 @@ def hardware_chatter_nm(hw: Mapping[str, float], gains, deployed) -> float:
     return float(math.sqrt(max(value, 0.0)))
 
 
-def case_1b(cache: Path, workers: int, quick: bool) -> dict[str, Any]:
+def case_1b(cache: Path, workers: int, quick: bool, *, runs: Sequence[Path] | None = None, label: str = "heldout 2026-12-02") -> dict[str, Any]:
     from pidtuna import gains as gainlib
     from pidtuna.analytic import gain_margin, limits
     from pidtuna.finetune import TWIN_FIDELITY, WN_STEPS, ZETA_STEPS
@@ -634,8 +636,9 @@ def case_1b(cache: Path, workers: int, quick: bool) -> dict[str, Any]:
     from pidtuna.types import Gains, Objective
 
     objective = Objective()  # damping 0.8 (band 0.65-1.0), gain margin 2, tracking slack 1.10, max saturation 2 %, min improvement 10 %
-    runs = latest_runs(quick)
-    logs = load_pendulum_logs(runs, group="heldout 2026-12-02", level="B")
+    # WHY runs / label: heldout_checks.py runs the same search on the 2026-11-30 logs to nominate, then scores on these
+    runs = latest_runs(quick) if runs is None else list(runs)
+    logs = load_pendulum_logs(runs, group=label, level="B")
     deployed_board = {"kp": logs[0]["gains"]["kp"], "kd": logs[0]["gains"]["kd"]}
     kp_scale, kd_scale = logs[0]["gains"]["kp_scale"], logs[0]["gains"]["kd_scale"]
     deployed_ilimit = logs[0]["gains"]["ilimit"]
@@ -734,7 +737,7 @@ def case_1b(cache: Path, workers: int, quick: bool) -> dict[str, Any]:
     deployed_row = {"tracking_rms_deg": twin_dep["rms_deg"], "stop_p90_deg": twin_dep["stop_p90_deg"]}
     return {
         "what": "pidtuna.finetune's deployed stage with the model FIXED (twin can11-r18a, never re-identified): a (wn, zeta) trust region around the "
-                "deployed gains, plus the Objective's damping-band zetas at the same wn steps, on the LOGGED tapes of the 2026-12-02 held-out suite "
+                f"deployed gains, plus the Objective's damping-band zetas at the same wn steps, on the LOGGED tapes of {label} "
                 "(each run's own command stream and feed-forward), pidtuna Objective gates + its analytic bounds; propose or stay.",
         "runs": [log["source"] for log in logs], "runs_count": len(logs),
         "deployed_board": {**deployed_board, "ki": logs[0]["gains"]["ki"], "ilimit": deployed_ilimit, "kp_scale": kp_scale, "kd_scale": kd_scale,
