@@ -416,11 +416,14 @@ def run_control_period(wiring: CellWiring, tree: Any, *, dt_s: float, memory: Co
         try:
             memory.root_status = tree.tick_once()
         except Exception as error:  # noqa: BLE001 - whatever a tick raised, the arm still gets its command (R2, R20)
+            _keep_answers(memory, board, due_ids, period, submission_before)
             _fail_raised_rows(memory, due_ids, period)
             fault = _control_tree_error(wiring, memory, tree, error, None, now_s, stop_on_error)
         else:
             error_after = board.get("last_error")
             if error_after is not None and error_after != error_before:
+                # the engine fails the raising leaf and ticks on: a row that answered keeps its answer (checker 3, D2)
+                _keep_answers(memory, board, due_ids, period, submission_before)
                 _fail_raised_rows(memory, due_ids, period)
                 fault = _control_tree_error(wiring, memory, tree, None, str(error_after), now_s, stop_on_error)
             else:
@@ -507,7 +510,10 @@ def _take_down(wiring: CellWiring, memory: ControlMemory, board: Any, down: Any,
         # stop, while WindDown's cancel round trip runs; a stalled planning loop forces it
         board[down_key(EXECUTE, "stopping")] = (truthy(memory.execute.inputs.get("stopping"))
                                                or bool(down.stopping) or stalled)
-    if not stalled:
+    # WHY not while the plant refuses writes (Zach, 2026-12-02, ruling R20: "a stop request ends the run"; checker 3
+    # of stage 2 r3, D1): ControlTree's trip guard keeps every row from ticking then, and a request marked run but
+    # never ticked was spent unanswered; it stays in down and is taken once writes are taken again
+    if not stalled and not memory.writes_refused:
         for request in down.one_shots:
             if memory.run_ids.get(request.subtree) == request.id:
                 continue
@@ -554,7 +560,7 @@ def _keep_answers(memory: ControlMemory, board: Any, due: Mapping[str, str], per
 
 
 def _fail_raised_rows(memory: ControlMemory, due: Mapping[str, str], period: int) -> None:
-    """A tick that raised answers every one-shot row due in it FAILURE: the row runs once per id (it is never run
+    """A tick that raised answers FAILURE every one-shot row due in it that gave no answer of its own: the row runs once per id (it is never run
     again), so without an answer its hand-down would wait for ever. ExecuteGraspMotion's open attempt is re-entered
     next period on its bundle instead (TWO_LOOPS.md 4.3).
     WHY (Zach, 2026-12-02, ruling R20: "You just deal with it, and then the behavior tree just keeps on ticking";
@@ -647,7 +653,7 @@ def run_planning_period(wiring: CellWiring, tree: Any, *, memory: PlanningMemory
 
     refused = board.get("recover_refused")
     if refused and not memory.stop_requested:
-        # WHY a stop and not an end here (ruling R20: a recovery the robot cannot do ends the run "with that reason"):
+        # WHY a stop and not an end here (Zach, 2026-12-02, ruling R20: a recovery the robot cannot do ends the run "with that reason"):
         # the root's own guard then winds the run down to rest
         memory.stop_requested, memory.stop_reason = True, str(refused)
     stopping = truthy(board.get("winding_down")) or truthy(board.get("recovering")) or bool(

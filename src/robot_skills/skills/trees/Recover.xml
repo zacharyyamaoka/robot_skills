@@ -20,7 +20,7 @@
      - ReadyFromHere: from the controller's hold, also the abort hold (after_abort), to ready; never GoToReady, whose
        HeadingToReady shortcut would take a move that was cut short for one that reached ready (critique 13);
      - the proposals the faulted pick was planned from are marked spent (MarkSpent on {ranked}): the next pick looks
-       again. WHY (ruling R20, and found by stage 2's R20 scenarios, 2026-12-02): after a fault the scene that photo
+       again. WHY (Zach, 2026-12-02, ruling R20, and found by stage 2's R20 scenarios, 2026-12-02): after a fault the scene that photo
        shows is gone (the object settled, placed or knocked), and once no held segment carries its image stamp its
        proposals read unused again (ProposalsUnused), so the run would re-pick what Recover had just placed;
      - {recovering} is lowered (copied from the cell's {always_false}, ruling C2; an erase through a remap would only
