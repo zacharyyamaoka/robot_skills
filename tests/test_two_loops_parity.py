@@ -546,6 +546,7 @@ class Parity:
     differences: list[str] = field(default_factory=list)
     late_answers: int = 0
     shifts: list[int] = field(default_factory=list)  # per planning-made submit: split period - one-tree period
+    bounds: list[int] = field(default_factory=list)  # per planning-made submit: E1's bound on its shift
     e2: list[str] = field(default_factory=list)
     e4_after_tick: int | None = None
 
@@ -608,6 +609,7 @@ def compare_runs(name: str, scenario: dict, one, split: SplitRun, r20: bool = Fa
             shift = tick_split - tick_one
             answers_since = late[tick_split - 1] - (late[previous_split_tick - 1] if previous_split_tick else 0)
             parity.shifts.append(shift)
+            parity.bounds.append(previous_shift + answers_since)
             # E1, as a bound: a late answer delays the planning step after it by one period unless a wait on the
             # controller absorbs it (TWO_LOOPS.md 7.1 states equality; stage 2 found it false, see the report)
             if not 0 <= shift <= previous_shift + answers_since:
@@ -695,6 +697,22 @@ def test_n1_one_period_split_reproduces_the_one_tree_attempt_by_attempt(tree_fol
         assert one.world.ledger.stats["attempts"] == split.world.ledger.stats["attempts"], E3_SCENARIOS[name]
         return
     assert parity.differences == [], "\n".join(parity.differences)
+
+
+def test_e1_bound_at_the_first_attempt_counts_no_late_answer_before_the_run_began(tree_folder):
+    """E1's bound (TWO_LOOPS.md 7.1, ruling R25, dispatcher 2026-12-03): `0 <= shift_i <= shift_(i-1) + k_i * T_c`,
+    `k_i` the late answers since the previous attempt's primary. At the first planning-made submit there is no previous
+    one: shift_0 is 0 and k counts from 0, so a submit in the first period (control tick 0) has a bound of 0, never the
+    run's total late answers (`late_answers[-1]`, what `late[tick - 1]` reads at tick 0)."""
+    name = TRACER_SCENARIO
+    scenario = PARITY_SCENARIOS[name]
+    split = run_split(tree_folder, scenario)
+    from test_bt_subtree_scenarios import run_scenario
+
+    parity = compare_runs(name, scenario, run_scenario(tree_folder, scenario), split)
+    first_tick = next(tick for tick, submit_name, _, _ in submitted(split) if not made_by_control(submit_name))
+    assert first_tick == 0 and split.late_answers[-1] > 0  # the case the hole hides: a first submit at tick 0
+    assert parity.bounds[0] == 0, (parity.bounds, split.late_answers[-1])
 
 
 # ------------------------------------------------------------------------------------------------ the tracer
