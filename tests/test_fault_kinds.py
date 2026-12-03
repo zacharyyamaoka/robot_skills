@@ -10,6 +10,7 @@ import pytest
 
 from robot_skills.pick_loop import fault_kinds
 from robot_skills.pick_loop.fault_kinds import (
+    BOARDS_SILENT,
     BUS_TIMEOUT,
     OFF_READY,
     OVER_TEMPERATURE,
@@ -36,6 +37,8 @@ WORDS = [
     ("REFUSED: the hand-off from arm-hold: off READY by {'C1': 7.89} deg (over 3 there)", OFF_READY),
     ("board temperature [60. 50.] degC at or above 60.0; a controlled stop", OVER_TEMPERATURE),
     ("J1 board temperature 61.0 degC at or above 60.0", OVER_TEMPERATURE),
+    ("REFUSED: the one-bus layout puts CAN [14, 15, 16] on fdcanusb 0607623A with the five-bar, but CAN [14, 15, 16] did "
+     "not answer there (CAN 14 silent, CAN 15 silent, CAN 16 silent); nothing was commanded.", BOARDS_SILENT),
 ]
 
 

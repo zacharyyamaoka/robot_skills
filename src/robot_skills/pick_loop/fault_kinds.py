@@ -5,10 +5,11 @@ A cell's `hw.write` answers a refusal (`bt_loop.WriteRefusal`) whose `reason` be
 `FaultIs` branches on it (Recover.xml, "ClearThenHold"). The rig's cell turns the plant's words (a `PlantTrip`'s text)
 into a reason with `reason_of`; a sim cell names the reason itself.
 
-WHY these five and in this order (robot_skills docs/uptime/fault_census.json, commit f76c599, 24 h: 15.8 % uptime, each
+WHY these and in this order (robot_skills docs/uptime/fault_census.json, commit f76c599, 24 h: 15.8 % uptime, each
 arm trip ending the session at 10-20 min a restart): the arm faults ranked by downtime. Each is a stop the plant holds
 (or brakes) and LATCHES: it refuses every write until the cell acts (resets, re-takes, cools, re-readies), so Recover
 asks the cell to clear it FIRST and only then waits for the arm held and writes taken (the watchdog's order, Recover.xml).
+boards_silent_at_start came last (the coordinator, 2026-12-03, lowest priority): a start refused with nothing commanded.
 
 Every reason has its own event name, so the run's events say which fault cost how long (`no_command_s`: Zach,
 2026-12-03, Daily Note "Add auto recovery": "Its important to just log it as an even in this case basically").
@@ -30,6 +31,9 @@ BUS_TIMEOUT = "bus_timeout"
 OFF_READY = "off_ready"
 #: a board at or above 60 degC: a controlled stop; the arm holds and cools until under the resume line
 OVER_TEMPERATURE = "over_temperature"
+#: at open, the wrist's boards did not answer on the one bus (nothing commanded): the session takes no write until
+#: RobotDx's reset ladder (io-diagnostics `recover --owner-pid`) has brought them back
+BOARDS_SILENT = "boards_silent_at_start"
 
 #: reason -> the event Recover's RecordRecovery writes on the loop lane once it is recovered (Recover.xml names the same;
 #: tests/test_fault_kinds.py checks the two agree)
@@ -39,6 +43,7 @@ EVENTS = {
     BUS_TIMEOUT: "bus_trip_retaken",
     OFF_READY: "off_ready_reready",
     OVER_TEMPERATURE: "over_temperature_cooled",
+    BOARDS_SILENT: "boards_silent_reset",
 }
 
 #: reason -> the plant's words, as the live loop writes them (fault_census.json `signature`; the live runtime's
@@ -56,6 +61,8 @@ SIGNATURES = (
     (OFF_READY, re.compile(r"the hand-off from arm-hold: off READY by")),
     # fivebar_plant.py:2790 (J1) and 2806 (J2 / C1)
     (OVER_TEMPERATURE, re.compile(r"board temperature .* degC at or above")),
+    # fivebar_plant.py:1833 (_check_layout: a rider queried alone at open did not answer; run 143136, 235 s)
+    (BOARDS_SILENT, re.compile(r"the one-bus layout puts CAN \[[\d, ]+\] on fdcanusb .* did not answer there")),
 )
 
 
@@ -67,5 +74,5 @@ def reason_of(words: str) -> str | None:
     return None
 
 
-__all__ = ["BUS_TIMEOUT", "EVENTS", "OFF_READY", "OVER_TEMPERATURE", "SIGNATURES", "WATCHDOG", "WRIST_TRACKING",
+__all__ = ["BOARDS_SILENT", "BUS_TIMEOUT", "EVENTS", "OFF_READY", "OVER_TEMPERATURE", "SIGNATURES", "WATCHDOG", "WRIST_TRACKING",
            "reason_of"]
