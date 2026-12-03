@@ -13,6 +13,7 @@ def kind_of(text, stopped_by=None):
     if re.search(r"CAN \d+ mode 11 fault", t): return "board_watchdog_mode11"
     if "error stepped" in t or "off its commanded position" in t: return "wrist_tracking_trip"
     if "hand-off from arm-hold: off READY" in t: return "handoff_off_ready"
+    if "did not answer there" in t or ("silent" in t and "CAN" in t and "REFUSED" in t): return "boards_silent_at_start"
     if "board_rad" in t: return "startup_crash_attributeerror"
     if "board temperature" in t: return "board_overtemp"
     if "no admitted route" in t: return "start_route_refused"

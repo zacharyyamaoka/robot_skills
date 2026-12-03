@@ -1,19 +1,19 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-03T14:49:08Z",
+ "written_utc": "2026-12-03T14:49:24Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-02T14:49:08Z",
-   "2026-12-03T14:49:08Z"
+   "2026-12-02T14:49:24Z",
+   "2026-12-03T14:49:24Z"
   ],
   "last_7d": [
-   "2026-11-26T14:49:08Z",
-   "2026-12-03T14:49:08Z"
+   "2026-11-26T14:49:24Z",
+   "2026-12-03T14:49:24Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-03T14:49:08Z"
+   "2026-12-03T14:49:24Z"
   ]
  },
  "uptime_pct_24h": 15.83,
@@ -34,7 +34,7 @@
  "top5_by_downtime_24h": [
   {
    "id": "planned_hold",
-   "downtime_s": 18817,
+   "downtime_s": 18801,
    "count": null
   },
   {
@@ -44,7 +44,7 @@
   },
   {
    "id": "wrist_tracking_trip",
-   "downtime_s": 10579,
+   "downtime_s": 10595,
    "count": 23
   },
   {
@@ -61,7 +61,7 @@
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 456328,
+   "downtime_s": 456312,
    "count": 1
   },
   {
@@ -81,14 +81,14 @@
   },
   {
    "id": "wrist_tracking_trip",
-   "downtime_s": 11743,
+   "downtime_s": 11759,
    "count": 25
   }
  ],
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 456328,
+   "downtime_s": 456312,
    "downtime_s_24h": 0,
    "count_7d": 1
   },
@@ -100,8 +100,8 @@
   },
   {
    "id": "wrist_tracking_trip",
-   "downtime_s": 11743,
-   "downtime_s_24h": 10579,
+   "downtime_s": 11759,
+   "downtime_s_24h": 10595,
    "count_7d": 25
   },
   {
@@ -162,7 +162,7 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 456328,
+   "downtime_s_7d": 456312,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
@@ -241,8 +241,8 @@
    "count_7d": 25,
    "in_session_recovered_24h": 9,
    "in_session_recovered_7d": 9,
-   "downtime_s_24h": 10579,
-   "downtime_s_7d": 11743,
+   "downtime_s_24h": 10595,
+   "downtime_s_7d": 11759,
    "recovered_by": "Held stop. In-session: trip_recover.py (--session-trip-recover 3, on since 12-03 ~02:xxZ) walks to the park and continues - 8 recovered in-session in 7 d. Past N or a re-trip: session ends -> launcher stock return-home (auto).",
    "recovery_observed_7d": {
     "no recovery step logged (next session/attempt)": 3,
@@ -642,8 +642,8 @@
    ]
   },
   {
-   "id": "other:Refused: REFUSED: the one-bus layout puts CAN [14, 15, 16] o",
-   "name": "other:Refused: REFUSED: the one-bus layout puts CAN [14, 15, 16] o",
+   "id": "boards_silent_at_start",
+   "name": "boards_silent_at_start",
    "signature": "?",
    "detected_at": [],
    "count_24h": 1,
@@ -695,10 +695,10 @@
    ],
    "count_24h": null,
    "count_7d": 39,
-   "downtime_s_24h": 18817,
+   "downtime_s_24h": 18801,
    "downtime_s_7d": 47605,
    "breakdown_s_24h": {
-    "coordinator diagnosis hold (item-starved / systematic miss)": 8750,
+    "coordinator diagnosis hold (item-starved / systematic miss)": 8734,
     "coordinator ends a session to switch chooser": 226,
     "calibration / experiments on the arm": 3792,
     "rack slot yield (shared 24 V supply; retired 12-03)": 5290,
