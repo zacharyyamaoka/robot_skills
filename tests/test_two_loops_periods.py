@@ -303,7 +303,7 @@ def test_p2_the_up_record_holds_this_period_s_state_and_the_controller_before_th
     cell.run(3)
     first, second, _ = cell.planning_tree.snapshots
     assert first.period == 0 and second.period == 1
-    assert first.state is cell.log[[i for i, call in enumerate(cell.log) if call[0] == "jtc.tick"][0]][1]
+    assert first.state is cell.log[[index for index, call in enumerate(cell.log) if call[0] == "jtc.tick"][0]][1]
     # period 0: the planning tick saw the controller holding, before the submit and the tick that started "a"
     assert (first.jtc.active, first.jtc.status, first.jtc.pending) == ("hold", "done", None)
     assert (second.jtc.active, second.jtc.status) == ("a", "running")
@@ -332,6 +332,18 @@ def test_p3_a_one_shot_is_marked_run_before_the_tick_so_a_row_that_submits_and_r
     assert cell.memory.run_ids["SubmitMotion"] == "SubmitMotion-1-1"
     assert not any(result.finished for result in results)  # R20: an exception is never an end
     assert [side for side, _ in cell.events.errors] == ["control"]
+
+
+def test_p3_a_one_shot_row_that_raised_answers_failure_so_its_hand_down_never_waits_for_ever():
+    """R20 and TWO_LOOPS 3.3 (checker 2 of stage 2 r3, D1): a one-shot runs once per id, so a row whose tick raised
+    is answered FAILURE (it did not do what it was asked); without an answer the planning tree's hand-down would wait
+    RUNNING for ever and a stop in WindDown, or Recover, could never finish."""
+    request = one_shot("SubmitMotion", "SubmitMotion-1-1")
+    cell = SplitCell(control=answering(raises_when_due="SubmitMotion"),
+                     plan=lambda tree: (tree.handoff.stage(request), "RUNNING")[1])
+    cell.run(4)
+    answer = cell.handoff.up.answers.get("SubmitMotion")
+    assert answer is not None and (answer.id, answer.status) == ("SubmitMotion-1-1", "FAILURE"), answer
 
 
 @pytest.mark.parametrize("every_n", [1, 5, 25])
@@ -641,6 +653,32 @@ def test_a_refused_write_raises_writes_refused_from_the_next_period_and_one_faul
     assert not any(result.finished for result in results)
     trips = [fault for fault in cell.memory.faults if fault.kind == "write_refused"]
     assert len(trips) == 1 and trips[0].reason == "tripped"
+
+
+def test_an_up_record_carries_at_most_eight_faults_and_drops_the_oldest():
+    """TWO_LOOPS 3.1 (`ReportedUp.faults`: oldest first, at most 8): nine trips nobody clears leave the newest eight."""
+    module = bt_loop()
+    cell = SplitCell(control=answering())
+    for number in range(1, 19, 2):  # nine trips of one period each
+        cell.hw.write_answers[number] = module.WriteRefusal("tripped", "bus")
+    cell.run(20)
+    assert [fault.id for fault in cell.handoff.up.faults] == [f"control-{number}" for number in range(2, 10)]
+
+
+def test_the_planning_period_is_finished_only_once_the_controller_rests_after_the_root_answered():
+    """TWO_LOOPS 4.2: the run is finished when the root answered AND the controller rests (done, nothing pending);
+    a root that answers while the arm still moves keeps the run going until the arm is at rest."""
+    cell = SplitCell(control=answering(), plan=lambda tree: "SUCCESS")
+    cell.jtc.run("a", 10)
+    statuses, finished = [], []
+    for _ in range(20):
+        result = cell.period()
+        statuses.append(cell.handoff.up.jtc.status)
+        finished.append(result.planning.finished)
+    moving = [index for index, status in enumerate(statuses) if status == "running"]
+    assert moving, "the controller moved while the root had answered"
+    assert not any(finished[index] for index in moving), list(zip(statuses, finished))
+    assert finished[-1] and cell.results[-1].finished
 
 
 def test_a_control_tree_exception_is_recorded_halted_and_ticked_again_next_period():

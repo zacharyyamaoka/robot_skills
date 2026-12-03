@@ -101,6 +101,57 @@ def test_p12_the_first_traceback_of_each_distinct_error_is_recorded_then_only_co
     assert len([event for event in events if event.state == "error"]) == 3
 
 
+def test_p12_an_error_text_whose_numbers_change_every_period_is_one_error_counted():
+    """TWO_LOOPS 4.3 (checker 2 of stage 2 r3, D3): an engine-caught leaf error reaches the ledger as text. Text that
+    differs only in its numbers is the same error: one record, then a count, never a record and a key per period."""
+    records, events = ledger()
+    for period in range(500):
+        records.error("control", None, f"PlanActive at ControlTree/Row: ValueError: joint 3 off by {period * 0.001:.3f}",
+                      float(period))
+    assert len([event for event in events if event.state == "error"]) == 1
+    assert list(records.stats["errors"].values()) == [500]
+
+
+def wrapped(cause: BaseException) -> BaseException:
+    """`cause` re-raised from one line as another type, as an engine wraps a leaf's exception."""
+    try:
+        try:
+            raise cause
+        except BaseException as inner:
+            raise LookupError(f"a leaf failed: {inner}") from inner
+    except LookupError as outer:
+        return outer
+
+
+def raise_elsewhere(message: str):
+    try:
+        raise KeyError(message)
+    except KeyError as error:
+        return error
+
+
+def test_p12_two_errors_wrapped_on_one_line_are_two_distinct_errors_by_their_cause():
+    """TWO_LOOPS 4.3: distinct by (type, file, line) of the error itself; an exception wrapped by the engine is keyed by
+    its cause, so two different bugs are never counted as one."""
+    records, events = ledger()
+    records.error("control", wrapped(raise_at_one_place("one")), "LookupError: one", 1.0)
+    records.error("control", wrapped(raise_elsewhere("two")), "LookupError: two", 1.0)
+    records.error("control", wrapped(raise_at_one_place("one again")), "LookupError: one again", 1.0)
+    assert len([event for event in events if event.state == "error"]) == 2
+    assert sorted(records.stats["errors"].values()) == [1, 2]
+
+
+def test_p12_the_distinct_errors_kept_are_bounded():
+    """A growing allocation in the period is a hazard (STAGE_2 phase 2): past 64 distinct errors the rest are only
+    counted together."""
+    records, events = ledger()
+    names = [f"Leaf{chr(65 + first)}{chr(65 + second)}" for first in range(10) for second in range(10)]
+    for name in names:
+        records.error("control", None, f"{name}: RuntimeError: scripted", 1.0)
+    assert len(records.stats["errors"]) <= 65 and sum(records.stats["errors"].values()) == 100
+    assert len([event for event in events if event.state == "error"]) <= 65
+
+
 def test_p12_queued_events_hand_the_ledger_at_most_64_per_control_period():
     """Through the control period itself: the planning loop's records wait in the queue, the period drains 64."""
     from robot_skills.pick_loop import bt_loop

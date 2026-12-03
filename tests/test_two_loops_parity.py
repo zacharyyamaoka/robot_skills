@@ -46,6 +46,7 @@ from test_pick_bt_functions import JOINTS, rest_to_rest
 
 from robot_skills.pick_loop import bt_loop
 from robot_skills.pick_loop.bt_handoff import (
+    ONE_SHOTS,
     CameraProxy,
     Handoff,
     UpClock,
@@ -257,6 +258,7 @@ class SplitRun(Run):
         self.plans_seen: dict[str, object] = {}
         self.results: list = []
         self.late_answers: list[int] = []
+        self.ups: list = []  # each period's up record, in period order
         if self.events is None:
             self.events = list(scenario.get("events", ()))
 
@@ -287,6 +289,7 @@ class SplitRun(Run):
                                     handoff=self.handoff, planning=self.planning, stop_requested=self.stopped,
                                     stop_reason=self.stop_reason, stop_on_error=self.stop_on_error)
         self.results.append(result)
+        self.ups.append(self.handoff.up)
         self.late_answers.append(self.planning.memory.late_answers)  # counted to the end of this period
         if self.raise_at is None:
             for board, side in ((self.board, "planning"), (self.control.blackboard, "control")):
@@ -443,6 +446,41 @@ def test_p8_a_control_tree_exception_is_recorded_once_goes_up_as_a_fault_and_the
     check_split(run, {"root": "SUCCESS", "placed_set": ["a", "b"], "stop_reason": "tray_empty", "arm_at": "ready"})
 
 
+def test_p8_a_control_tree_exception_in_wind_down_s_turn_back_still_lets_the_stop_end_the_run(tree_folder):
+    """R20 (checker 2 of stage 2 r3, D1): a stop at period 150 and ControlTree's SubmitTrajectory raising once in the
+    same period (TurnBack's row). The row is answered FAILURE, so WindDown is not left waiting on it: the stop still
+    ends the run, at rest, well before the scenario's 3000 periods (without the raise it ends at period 216)."""
+    scenario = {**TWO_OBJECTS, "events": [{"do": "stop", "at_tick": 150}]}
+    run = run_split(tree_folder, scenario, raise_at=("control", "SubmitTrajectory", 150))
+    assert run.raised_on is not None
+    assert run.results[-1].finished and len(run.results) < 600, (len(run.results), run.status)
+    assert run.results[-1].stop_reason == "cancelled"
+
+
+def test_p8_a_control_tree_exception_in_recover_s_own_move_is_recovered_from_and_the_run_picks_on(tree_folder):
+    """R20 (checker 2 of stage 2 r3, D1): Recover's ready move (SubmitMotion's SubmitTrajectory) raises once; its row
+    is answered FAILURE, the new control_tree_error fault goes through Recover again, and the run picks a and b."""
+    scenario = SPLIT_SCENARIOS["sequential__a_trip_at_rest_holds_the_arm_then_the_run_picks_on"]
+    run = run_split(tree_folder, scenario, raise_at=("control", "SubmitTrajectory", 45))
+    assert run.raised_on is not None and run.memory.control_tree_errors == 1
+    check_split(run, {"root": "SUCCESS", "placed": ["a", "b"], "stop_reason": "tray_empty", "arm_at": "ready"})
+
+
+def test_recover_whose_ready_move_is_refused_still_lowers_recovering_and_the_picks_after_it_react_normally(
+        tree_folder):
+    """TWO_LOOPS 3.3 and 4.4 (checker 2 of stage 2 r3, D2): Recover's ReadyFromHere refused (`start_tolerance`, the
+    controller's own designed refusal) fails Recover; {recovering} must not stay raised, or every later pick is
+    handed down with stopping on and never re-attempts."""
+    base = SPLIT_SCENARIOS["sequential__a_trip_at_rest_holds_the_arm_then_the_run_picks_on"]
+    scenario = {**base, "cell": {**base.get("cell", {}), "refuse_submit": {"ready-*": ["", "start_tolerance"]}}}
+    run = run_split(tree_folder, scenario)
+    stopping = {period: result.planning.down.stopping for period, result in enumerate(run.results, start=1)
+                if result.planning is not None and result.planning.down is not None}
+    picks = [tick for tick, name, _, _ in submitted(run) if role(name) in ("pick", "place")]
+    assert picks and all(stopping[tick + 1] is False for tick in picks), [(tick, stopping[tick + 1]) for tick in picks]
+    assert not run.board.get("recovering")
+
+
 def test_p8_a_planning_tree_exception_is_recorded_hands_down_stopping_and_the_next_tick_runs_recover(tree_folder):
     run = run_split(tree_folder, {**TWO_OBJECTS, "events": []}, raise_at=("planning", "StillMoving", 1))
     assert run.raised_on is not None
@@ -534,6 +572,27 @@ def on_the_move_after_a_one_shot(name: str, at_s) -> bool:
     return role(name) == "ready" and "@" not in name and at_s is not None
 
 
+def one_shot_answers_between(run: SplitRun, after_tick: int, tick: int) -> int:
+    """The one-shot answers (subtree, id) the up records first carried after control tick `after_tick`, up to and
+    including the period of control tick `tick` (the up record of period p is `run.ups[p - 1]`; tick t runs in
+    period t + 1)."""
+    seen: set = set()
+    counted = 0
+    for index, up in enumerate(run.ups[:tick + 1]):
+        for subtree, answer in ({} if up is None else up.answers).items():
+            if subtree in ONE_SHOTS and (subtree, answer.id) not in seen:
+                seen.add((subtree, answer.id))
+                counted += index >= after_tick
+    return counted
+
+
+def started_on_the_move_between(run: SplitRun, after_tick: int, tick: int) -> bool:
+    """A planning-side StartOnTheMove answered SUCCESS in a period after control tick `after_tick`, up to tick's."""
+    return any(run.leaf_ids.get(path) == "StartOnTheMove" and what == "tick" and status == "SUCCESS"
+               and after_tick < period <= tick + 1 and not path.startswith("control:")
+               for period, path, what, status, _ in run.leaf_log)
+
+
 #: The stages an R20 fault scores an open attempt with (TWO_LOOPS.md 4.3).
 R20_STAGES = ("aborted", "tripped", "fault")
 
@@ -597,8 +656,16 @@ def compare_runs(name: str, scenario: dict, one, split: SplitRun, r20: bool = Fa
         if e2 and at_one != at_split:
             parity.e2.append(f"{name_split}: at_s {at_one} -> {at_split}")
             steps = (at_split - at_one) / dt
+            # TWO_LOOPS 7.1 E2 (checker 2 of stage 2 r3, D5): a start StartOnTheMove made after a one-shot answer,
+            # moved by T_c per one-shot answered ahead of it, never more
+            one_shots = one_shot_answers_between(split, previous_split_tick, tick_split)
             if not (steps > -1e-9 and abs(steps - round(steps)) < 1e-6):
                 parity.differ(f"E2 at_s of {name_split} is not a whole number of periods later", at_one, at_split)
+            elif round(steps) > one_shots:
+                parity.differ(f"E2: {name_split} moved {round(steps)} periods with {one_shots} one-shot answers "
+                              f"ahead of it", at_one, at_split)
+            elif not started_on_the_move_between(split, previous_split_tick, tick_split):
+                parity.differ(f"E2: {name_split} was not started by StartOnTheMove", at_one, at_split)
         elif at_one != at_split:
             parity.differ(f"at_s of {name_split}", at_one, at_split)
         segments_one, segments_split = one.world.segments.get(name_one), split.world.segments.get(name_split)
