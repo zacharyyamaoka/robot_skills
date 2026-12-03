@@ -12,7 +12,9 @@ The ruler. The truth is the plant's own potential energy (test_mass_id._true_gra
 cannot grade itself:
 1. On the measured plant, `predict_gravity` from the fit matches the plant's gravity within 2 % (vector norm) at test_mass_id's ten
    unseen poses. The CAD prior misses by more than 30 %, and the best three-mass CAD-COM fit by more than 2 %: the gate needs COMs.
-2. Every mass the fit reports is physical: within 0.5-2x its CAD value. Nothing is left missing, so the round answers SUCCESS.
+2. l1, l2 and c2 are all reported, each within 0.5-2x its CAD value, and each labelled "data" (the runs identify it) or "prior" (the
+   CAD prior anchors it) in `evidence["mass_source"]`: gravity can be predicted right while single masses are not identified (the Codex
+   goal audit, 2026-12-02). Nothing is left missing, so the round answers SUCCESS.
 3. A sign flip of the board's torque fails the fit or its gate.
 4. In the answered CalibrateAll wizard (Kt errors of -7 to +11 % on the boards, load-dependent friction), IdentifyMasses passes and its
    result predicts PHYSICAL gravity within 5 %. A fit that ignores the Kt the wizard found sits near 11.5 %; with Kt on J2, C1 and W1
@@ -125,14 +127,42 @@ def test_on_the_measured_plant_the_fit_predicts_gravity_in_ten_unseen_poses_with
     assert len(errors) == 10 and errors.max() <= GATE_MEASURED
 
 
-def test_every_mass_it_reports_is_physical_and_none_is_left_missing(measured):
-    rd, estimate, _, _ = measured
-    print(f"\nmasses: {estimate.masses_kg}; missing {estimate.missing}; {estimate.detail}")
+SOURCES = {"data", "prior"}
+
+
+def _assert_physical_and_labelled(nominal_kg, estimate):
+    """Every link's mass is reported (an empty or partial dict never passes), within 0.5-2x CAD, and labelled: `evidence["mass_source"]
+    [link]` is "data" when the runs identify it, "prior" when the CAD prior anchors it (the fit's own rule, stated in its docstring).
+    WHY both (the Codex goal audit, 2026-12-02): gravity prediction can be right while single masses are not identified; say which."""
     assert estimate.ok and not estimate.missing, estimate.detail
-    for key, mass in estimate.masses_kg.items():
-        cad = rd.nominal_masses_kg.get(key)
-        if cad is not None:
-            assert PHYSICAL[0] * cad <= mass <= PHYSICAL[1] * cad, (key, mass, cad)
+    assert set(LINKS) <= set(estimate.masses_kg), f"every link reported: {sorted(estimate.masses_kg)}"
+    for link in LINKS:
+        cad, mass = nominal_kg[link], estimate.masses_kg[link]
+        assert PHYSICAL[0] * cad <= mass <= PHYSICAL[1] * cad, (link, mass, cad)
+    sources = (estimate.evidence or {}).get("mass_source") or {}
+    assert all(sources.get(link) in SOURCES for link in LINKS), sources
+
+
+def test_every_link_is_reported_physical_and_labelled_data_or_prior(measured):
+    rd, estimate, _, _ = measured
+    sources = (estimate.evidence or {}).get("mass_source")
+    print(f"\nmasses: {estimate.masses_kg}; source {sources}; missing {estimate.missing}; {estimate.detail}")
+    _assert_physical_and_labelled(rd.nominal_masses_kg, estimate)
+
+
+def test_an_omitted_link_or_a_missing_label_fails_that_check():
+    """The check above, on hand-made estimates: it must go red for an omitted link and for an unlabelled one."""
+    from robot_models.results import MassParameters
+
+    nominal = {"l1": 0.294, "l2": 0.465, "c2": 0.122}
+    labels = {"mass_source": {"l1": "data", "l2": "data", "c2": "prior"}}
+    _assert_physical_and_labelled(nominal, MassParameters(ok=True, masses_kg=dict(nominal), missing=(), evidence=labels))
+    for broken in (MassParameters(ok=True, masses_kg={}, missing=(), evidence=labels),
+                   MassParameters(ok=True, masses_kg={"l1": 0.294, "c2": 0.122}, missing=(), evidence=labels),
+                   MassParameters(ok=True, masses_kg=dict(nominal), missing=(), evidence={"mass_source": {"l1": "data", "l2": "data"}}),
+                   MassParameters(ok=True, masses_kg=dict(nominal), missing=(), evidence={"mass_source": {**labels["mass_source"], "c2": "?"}})):
+        with pytest.raises(AssertionError):
+            _assert_physical_and_labelled(nominal, broken)
 
 
 def test_a_sign_flip_of_the_boards_torque_fails_the_fit(measured):
