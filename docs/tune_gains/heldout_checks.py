@@ -1030,7 +1030,8 @@ def c4_score(cache: Path, workers: int, results: dict[str, Any]) -> dict[str, An
     if choice["CHOICE"] != "STAY":
         arms["choice"] = chosen
     if choice.get("fidelity_gate_lifted_step"):
-        arms["fidelity_gate_lifted (twin-only)"] = choice["fidelity_gate_lifted_step"]["board"]
+        name = ("fidelity gate lifted (twin-only)" if choice["fidelity"] > 0.30 else "nearest admissible candidate, not chosen (twin-only)")
+        arms[name] = choice["fidelity_gate_lifted_step"]["board"]
     specs, index = [], []
     for name, board in arms.items():
         for log, path in zip(logs, held):

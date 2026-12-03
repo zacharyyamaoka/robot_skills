@@ -70,6 +70,16 @@
    "utc": "2026-12-03T01:39:23Z",
    "step": "C4",
    "event": "choice annotated before commit (wording only: line, fidelity-gate note, integral note; no number changed)"
+  },
+  {
+   "utc": "2026-12-03T01:39:41Z",
+   "step": "C4",
+   "event": "scoring starts: the 12 designated held-out A runs loaded now"
+  },
+  {
+   "utc": "2026-12-03T01:39:52Z",
+   "step": "C4",
+   "event": "scored on the 12 designated held-out trajectories (twin replay)"
   }
  ],
  "test_W": {
@@ -2337,7 +2347,7 @@
   "heldout_can11_round8.png",
   "heldout_can11_nominate_twin_only.png"
  ],
- "written_utc": "2026-12-03T01:38:37Z",
+ "written_utc": "2026-12-03T01:39:53Z",
  "script": "/home/bam/bam_ws/src/core/robot_skills/docs/tune_gains/heldout_checks.py",
  "test_C": {
   "C1_round8": {
@@ -8026,6 +8036,7 @@
   "C2_twin_only": "nominated on 2026-11-30: stay: damping band: 1 candidate(s) beat the deployed twin cost by >= 10 % and every one is refused - trust region: wn x1.15, zeta 0.46 (kp 1062 / kd 17.8, cost  | on unseen 2026-12-02 (twin): stay: min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15,  | rank agreement Spearman 0.65",
   "C3_search": "NOT SEARCHED (2026-12-02). no CAN 11 log at any kp / kd other than 800 / 12 with ilimit 1.0 was found among the files read; ilimit 1.0 was first written 2026-11-30T08:53Z, so only rack_2026-11-29 ... 2026-12-02 could hold one, and those were not exhaustively searched (UNCONFIRMED)",
   "C4_choice (pre-registered)": "Selector from 400 / 8 on A's 30 repeats: STAY -> board kp 400.0 / kd 8.00 (predicted cost ratio 1.000); binding: min_improvement: no candidate reaches the bar even with its gates ignored (cheapest wn x1.15 zeta 0.47 x0.910, bar x0.90); fidelity 20.5 % (does not bind); lifting it changes nothing; nearest admissible candidate (twin-only): wn x1.15 zeta 0.47 = kp 529 / kd 11.95 (ilimit 0.0) x0.910",
+  "C4_score": "as_found 400 / 8: twin cost x1.000, RMS 0.1205 deg, stop p90 0.0896 deg | nearest admissible candidate, not chosen (twin-only): twin cost x0.611, RMS 0.0842 deg, stop p90 0.0468 deg | real A held-out RMS 0.1326 deg | B (stored 800 / 12) cannot validate this choice (stored kp 400.0 / kd 8.00): only the twin-scored number exists",
   "missing_for_a_real_pd_only_improvement_claim": [
    "a REAL run at a gain the selector itself NOMINATED (every real kp / kd change here was chosen by people or ladders, not by the selector)",
    "for the wrist: a twin that passes the selector's own 30 % fidelity gate on r1-style logs (the fixed single-joint twin is 46-52 % off), so the deployed stage would propose at all; then a real run at its proposed step (wn x1.15), not a 2x jump",
@@ -8371,6 +8382,88 @@
    "B_can_validate": false,
    "line": "Selector from 400 / 8 on A's 30 repeats: STAY -> board kp 400.0 / kd 8.00 (predicted cost ratio 1.000); binding: min_improvement: no candidate reaches the bar even with its gates ignored (cheapest wn x1.15 zeta 0.47 x0.910, bar x0.90); fidelity 20.5 % (does not bind); lifting it changes nothing; nearest admissible candidate (twin-only): wn x1.15 zeta 0.47 = kp 529 / kd 11.95 (ilimit 0.0) x0.910",
    "integral_note": "9 of 9 candidates are spelled ki 16000 with ilimit 0 (pidtuna gains.board_spelling: PD only), while the deployed keeps its hold integral (ilimit 0.5); the deployed kp / kd without the integral (wn x1 zeta 0.37) costs x1.458"
+  },
+  "score": {
+   "held_out_runs": [
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s11_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s13_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s25_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s27_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s39_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s41_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s53_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s55_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s67_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s69_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s81_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s83_can11_waypoints.npz"
+   ],
+   "arms_board": {
+    "as_found 400 / 8": {},
+    "nearest admissible candidate, not chosen (twin-only)": {
+     "kp": 528.9999999999999,
+     "kd": 11.945289627535578,
+     "ki": 16000.0,
+     "ilimit": 0.0
+    }
+   },
+   "real_A_held_out": {
+    "rms_deg": 0.13261797165301917,
+    "stop_p90_deg": 0.09414584046941028,
+    "stop_max_deg": 0.10336003049815796,
+    "max_error_deg": 0.9193959010560262,
+    "stops": 12,
+    "ringing_mrad": 0.04755353959921138,
+    "chatter_nm": 0.04847866146606919,
+    "saturation": 0.0,
+    "crossings": 0,
+    "complete": true
+   },
+   "twin": {
+    "as_found 400 / 8": {
+     "rms_deg": 0.12051584296041855,
+     "stop_p90_deg": 0.08956721189251225,
+     "stop_max_deg": 0.11547035054066275,
+     "max_error_deg": 0.7594703530051022,
+     "stops": 12,
+     "ringing_mrad": 2.4108579157435186e-05,
+     "chatter_nm": 1.5420234244649898e-06,
+     "saturation": 0.0,
+     "crossings": 0,
+     "complete": true,
+     "cost_ratio_vs_as_found": 1.0
+    },
+    "nearest admissible candidate, not chosen (twin-only)": {
+     "rms_deg": 0.08416809583452307,
+     "stop_p90_deg": 0.046847111980664005,
+     "stop_max_deg": 0.051321114186349714,
+     "max_error_deg": 0.5540452562003713,
+     "stops": 12,
+     "ringing_mrad": 4.920918625358933e-07,
+     "chatter_nm": 1.3301394666746452e-07,
+     "saturation": 0.0,
+     "crossings": 0,
+     "complete": true,
+     "cost_ratio_vs_as_found": 0.61071861530971
+    }
+   },
+   "twin_fidelity_on_held_out": {
+    "rms": {
+     "predicted": 0.12051584296041855,
+     "real": 0.13261797165301917,
+     "ratio": 0.9087444292673654,
+     "within_20pct": true
+    },
+    "stop_p90": {
+     "predicted": 0.08956721189251225,
+     "real": 0.09414584046941028,
+     "ratio": 0.9513666397360836,
+     "within_20pct": true
+    }
+   },
+   "B_can_validate": false,
+   "B_note": "B (stored 800 / 12) cannot validate this choice (stored kp 400.0 / kd 8.00): only the twin-scored number exists",
+   "choice_score": "STAY: the choice IS the as-found 400 / 8; its held-out twin cost ratio is 1 by construction"
   }
  }
 }
