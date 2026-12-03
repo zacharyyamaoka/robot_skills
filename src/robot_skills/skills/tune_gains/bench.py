@@ -142,18 +142,39 @@ def _document(tuning: Any, servo: Any, gains: Any) -> dict[str, Any]:
     return finite(document)
 
 
+def as_found_won(tuning: Any, joint: str) -> bool:
+    """Whether the board AS FOUND won the held-out comparison (contract §11 R3 and its clarification): pidtuna kept the as-found gains
+    and the controller it delivered did not itself pass the held-out gate. WHY not pidtuna's `kept_as_found` alone: pidtuna also sets it
+    when its integral-off fallback (the as-found kp and kd, PD) beat the integrating as-found; that is a PD the board does not run yet, a
+    write. When nothing passed, pidtuna hands back that fallback anyway; then the board as found is what won, and nothing is written."""
+    if not tuning.verdicts.get(joint, {}).get("kept_as_found"):
+        return False
+    delivered = tuning.gains[joint]
+    finals = [event for event in tuning.log.find(stage="verify", kind="final", joint=joint) if event.gains == delivered]
+    return not any(not event.gates.get("rejected") and event.gates.get("beats_as_found") for event in finals)
+
+
 def tune_bench(robot: Any, targets: Mapping[str, Any], *, objective: Any, compare_feedforward: bool = True, ff_only: Any = None,
-               joints: Any = None, log_root: str | Path) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
-    """Tune every joint in scope on the robot. Returns (pid_tuned entries, report entries, notes); writes no board and no memory."""
+               joints: Any = None, log_root: str | Path, scales: Mapping[str, Any] | None = None,
+               allow_board_write: bool = False) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
+    """Tune every joint in scope on the robot. Returns (pid_tuned entries, report entries, notes); writes no gain and no memory.
+
+    Gains are EFFECTIVE throughout (what the joint runs: stored x `scales`, contract §11 R4). The board's integral is switched per
+    candidate while the tapes play (R2) and put back as found before this returns, whatever happened."""
     from pidtuna import tune  # noqa: PLC0415
 
     scope = joints_in_scope(targets, robot, joints)
     if not scope:
         raise ValueError("no joint of the targets file is driven by this robot: nothing to tune")
     with_ff_only = ff_only_scored(robot, ff_only) if compare_feedforward else False
-    found = boards.read_board_gains(robot, scope)
+    found = boards.read_board_gains(robot, scope, scale=scales)
+    for joint in scope:
+        if found[joint].integrates and any(boards.integral_settings(robot, joint)):
+            # R2: the per-candidate integral toggle is a board write; on a real board it needs the flag, refused before any motion
+            boards.check_write_allowed(robot, allow_board_write, f"switching {joint}'s integral per candidate (R2)")
     state = robot.joints.read()
     start = {name: float(state.position[index]) for index, name in enumerate(state.name)}
+    feedforward = {name: servo.feedforward for name, servo in targets.items()}
     tuned_gains: dict[str, Any] = {}
     tuned: dict[str, dict[str, Any]] = {}
     report: dict[str, dict[str, Any]] = {}
@@ -164,27 +185,43 @@ def tune_bench(robot: Any, targets: Mapping[str, Any], *, objective: Any, compar
         # WHY the board's gains, not the file's (contract §2): the as-found gains are what the joint runs now
         servo = targets[joint].with_gains(found[joint])
         seed = seed_of(servo, objective)
-        plant = RobotPlant(robot, servo, holds=holds_for(joint, targets, robot, tuned_gains, start))
-        ff_fb = tune(servo, plant, objective, feedforward=servo.feedforward, seed=seed, oracle=False)
-        gains = ff_fb.gains[joint]
-        log_dir = ff_fb.log.save(Path(log_root) / joint / "ff_fb")
-        fb_gains, comparison = None, None
-        if compare_feedforward:
-            fb = tune(servo, plant, objective, feedforward=None, seed=seed, oracle=False)
-            fb_gains = fb.gains[joint]
-            fb.log.save(Path(log_root) / joint / "fb_only")
-            comparison = compare(plant, servo, objective, gains, fb_gains, ff_only=with_ff_only)
+        plant = RobotPlant(robot, servo, holds=holds_for(joint, targets, robot, tuned_gains, start), found=found[joint],
+                           allow_board_write=allow_board_write, feedforward=feedforward)
+        try:
+            ff_fb = tune(servo, plant, objective, feedforward=servo.feedforward, seed=seed, oracle=False)
+            kept = as_found_won(ff_fb, joint)
+            # R3: a keep is the board as found, integral included; anything else is the PD the tune scored (integral off)
+            gains = found[joint] if kept else ff_fb.gains[joint]
+            before = ff_fb.before.get(joint)
+            after = before if kept else ff_fb.after.get(joint)  # WHY: kept, the board runs the as-found; its own score is the after
+            log_dir = ff_fb.log.save(Path(log_root) / joint / "ff_fb")
+            fb_gains, comparison = None, None
+            if compare_feedforward:
+                fb = tune(servo, plant, objective, feedforward=None, seed=seed, oracle=False)
+                fb_gains = found[joint] if as_found_won(fb, joint) else fb.gains[joint]
+                fb.log.save(Path(log_root) / joint / "fb_only")
+                comparison = compare(plant, servo, objective, gains, fb_gains, ff_only=with_ff_only)
+        finally:
+            plant.restore_integral()
         changes, stale, stale_terms = model_drift(servo.priors, ff_fb.models.get(joint))
         source = f"bench: {plant.commands} commands over {plant.runs} tapes on {backend} ({kind})"
-        integrating = found[joint].integrates
-        tuned[joint] = {"kp": float(gains.kp), "kd": float(gains.kd), "ki": 0.0, "ilimit": 0.0 if integrating else None,
-                        "data_source": source, "document": _document(ff_fb, servo, gains)}
+        if kept:
+            # memory records the controller the board RUNS (§11): the as-found kp, kd, ki and ilimit
+            entry = {"kp": float(gains.kp), "kd": float(gains.kd), "ki": float(gains.ki), "ilimit": gains.ilimit, "kept_as_found": True}
+            notes.append(f"{joint}: the board as found won the held-out comparison: kept, nothing written")
+        else:
+            # a written PD runs with no integral: ki 0, and ilimit 0 on a board that has an integral (§1, §11)
+            integral = any(boards.integral_settings(robot, joint))
+            entry = {"kp": float(gains.kp), "kd": float(gains.kd), "ki": 0.0, "ilimit": 0.0 if integral else None, "kept_as_found": False}
+        entry.update(data_source=source, document={**_document(ff_fb, servo, gains), "kept_as_found": kept})
+        tuned[joint] = entry
         tuned_gains[joint] = gains
-        report[joint] = {"as_found": gains_dict(found[joint]), "seed": gains_dict(seed), "deployed": gains_dict(gains),
-                         "before": score_dict(ff_fb.before.get(joint)), "after": score_dict(ff_fb.after.get(joint)),
+        report[joint] = {"as_found": gains_dict(found[joint]), "as_found_integral": {"ki": found[joint].ki, "ilimit": found[joint].ilimit},
+                         "seed": gains_dict(seed), "deployed": gains_dict(gains), "kept_as_found": kept,
+                         "before": score_dict(before), "after": score_dict(after),
                          "held_out_tapes": held_out_names(servo), "log_dir": str(log_dir), "comparison": comparison,
                          "model_stale": stale, "drift": {"terms": changes, "outside_95": stale_terms}, "proposal": None, "canary": None,
-                         "commands": plant.commands, "tune_notes": list(ff_fb.notes)}
+                         "commands": plant.commands, "aborts": plant.aborts, "tune_notes": list(ff_fb.notes)}
         notes += [f"{joint}: {note}" for note in ff_fb.notes]
     return tuned, report, notes
 
@@ -195,5 +232,5 @@ def held_out_names(servo: Any) -> list[str]:
     return [tape.name for tape in tape_math.evaluation(servo, seed=TUNE_HELD_OUT_SEED)]
 
 
-__all__ = ["COMPARISON_SEED", "REFERENCE", "compare", "comparison_tapes", "ff_only_scored", "held_out_names", "holds_for",
+__all__ = ["COMPARISON_SEED", "REFERENCE", "as_found_won", "compare", "comparison_tapes", "ff_only_scored", "held_out_names", "holds_for",
            "joints_in_scope", "model_drift", "seed_of", "tune_bench"]

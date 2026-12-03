@@ -1,7 +1,8 @@
 """The targets file: the calibrated model the PD tune is handed, one pidtuna `Servo` per joint (contract §2).
 
-    save_targets(path, [servo, ...])      # schema "robot_skills/pid-targets-1"
+    save_targets(path, [servo, ...], command_gain_scale={joint: {"kp": 2.0, "kd": 2.0}})   # schema "robot_skills/pid-targets-1"
     load_targets(path)[joint] == servo    # field for field
+    load_gain_scales(path)[joint]         # the command path's GainScale (contract §11 R4; 1.0 when the entry states none)
     model_digest(path)                    # first 16 hex of sha256 of the file's canonical JSON
 
 WHY read-only (Zach, 2026-12-02: kinematics and inertia are already calibrated, so the tuner may NOT touch the model, only the PD
@@ -11,8 +12,13 @@ memory, so a new calibration (a new file) is what makes the bench tune again, an
 WHY the whole Servo, gains included: the round trip is exact (`load_targets(p)[j] == servo`), but the skill never reads those gains;
 the as-found gains always come from the board (`board.read_board_gains`).
 
+WHY `command_gain_scale` beside the Servo (contract §11 R4): a deployment's command path may multiply the board's stored gains (the
+CAN 11 runner: kp and kd x 2.0); pidtuna's Servo has no field for it, so an entry carries it as its own key, {kp, kd}, written only when
+it is not 1.0. It is part of the file, so it is part of the model digest: a new command path re-tunes.
+
 JSON has no NaN or infinity, so a non-finite float is written as {"float": "nan" | "inf" | "-inf"}; NaN comes back as `math.nan`
-itself, the object pidtuna's dataclass defaults hold, so a default NaN field still compares equal after the round trip.
+itself, the object pidtuna's dataclass defaults hold. (On Python >= 3.13 a dataclass compares its fields with ==, so a PlantModel with a
+NaN field never equals a copy of itself, however exact the copy; field for field, every value is the one saved.)
 """
 
 from __future__ import annotations
@@ -28,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA = "robot_skills/pid-targets-1"
+SCALE_KEY = "command_gain_scale"  # an entry's optional {kp, kd}: the command path's multiplier on the board's stored gains
 
 
 def _encode(value: Any) -> Any:
@@ -113,13 +120,23 @@ def servo_from_document(document: Mapping[str, Any]) -> Any:
     return dataclasses.replace(servo, loop=None if loop is None else _dataclass(loop_type, loop))
 
 
-def save_targets(path: str | Path, servos: Iterable[Any] | Mapping[str, Any]) -> Path:
-    """Write the targets file: one pidtuna `Servo` per joint (a list, or a mapping joint -> Servo), keyed by `Servo.name`."""
+def save_targets(path: str | Path, servos: Iterable[Any] | Mapping[str, Any], *, command_gain_scale: Mapping[str, Any] | None = None) -> Path:
+    """Write the targets file: one pidtuna `Servo` per joint (a list, or a mapping joint -> Servo), keyed by `Servo.name`, and each
+    joint's `command_gain_scale` ({joint: {kp, kd}} or GainScale) where it is not 1.0."""
+    from .board import GainScale  # noqa: PLC0415
+
     items = list(servos.values()) if isinstance(servos, Mapping) else list(servos)
     names = [servo.name for servo in items]
     if len(set(names)) != len(names):
         raise ValueError(f"one entry per joint: {names}")
+    unknown = sorted(set(command_gain_scale or {}) - set(names))
+    if unknown:
+        raise ValueError(f"command_gain_scale names {unknown}, which are not joints of the file ({names})")
     document = {"schema": SCHEMA, "joints": {servo.name: servo_document(servo) for servo in items}}
+    for joint, value in (command_gain_scale or {}).items():
+        scale = GainScale.of(value)
+        if not scale.unit:
+            document["joints"][joint][SCALE_KEY] = scale.as_dict()
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     # WHY not sorted: the joints keep the order they were given in (a bench tunes them in that order)
@@ -135,10 +152,20 @@ def load_targets(path: str | Path) -> dict[str, Any]:
     return {joint: servo_from_document(entry) for joint, entry in document["joints"].items()}
 
 
+def load_gain_scales(path: str | Path) -> dict[str, Any]:
+    """{joint: board.GainScale}: what the deployment's command path multiplies each board's stored kp and kd by (1.0 when unstated)."""
+    from .board import GainScale  # noqa: PLC0415
+
+    document = json.loads(Path(path).read_text())
+    if document.get("schema") != SCHEMA:
+        raise ValueError(f"{path}: not a {SCHEMA} file (schema {document.get('schema')!r})")
+    return {joint: GainScale.of(entry.get(SCALE_KEY)) for joint, entry in document["joints"].items()}
+
+
 def model_digest(path: str | Path) -> str:
     """The model's version: first 16 hex of sha256 of the file's canonical JSON (sorted keys, no spaces)."""
     canonical = json.dumps(json.loads(Path(path).read_text()), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
-__all__ = ["SCHEMA", "load_targets", "model_digest", "save_targets", "servo_document", "servo_from_document"]
+__all__ = ["SCALE_KEY", "SCHEMA", "load_gain_scales", "load_targets", "model_digest", "save_targets", "servo_document", "servo_from_document"]

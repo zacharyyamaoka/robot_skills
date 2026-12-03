@@ -19,7 +19,8 @@ def record_tier(ledger_path: str, tier: str, documents: Mapping[str, Mapping[str
                 memory: Mapping[str, Any] | None = None) -> tuple[dict[str, Any], str]:
     """Append ONE TierRecord holding every joint's document; return (memory's `pid_gains` with those joints updated, its digest).
 
-    `gains[joint]` = {kp, kd, ilimit}; ki is 0 in memory whatever the board's spelling (PD only)."""
+    `gains[joint]` = {kp, kd, ki, ilimit[, kept_as_found]}: EFFECTIVE gains (contract §11 R4) and the integral the board RUNS (§11 R3:
+    ki 0 / ilimit 0 for a written PD, the as-found ki / ilimit for a keep)."""
     from pidtuna.tiers import Ledger, record, utc_stamp  # noqa: PLC0415
 
     stamp = utc_stamp()
@@ -28,8 +29,10 @@ def record_tier(ledger_path: str, tier: str, documents: Mapping[str, Mapping[str
     digest = Ledger(ledger_path).add(item)
     updated = {joint: dict(entry) for joint, entry in (memory or {}).items()}
     for joint, entry in gains.items():
-        updated[joint] = {"kp": float(entry["kp"]), "kd": float(entry["kd"]), "ki": 0.0, "ilimit": entry.get("ilimit"), "tier": tier,
-                          "model_digest": model_version, "data_source": data_source, "stamp": stamp, "record": digest}
+        ilimit = entry.get("ilimit")
+        updated[joint] = {"kp": float(entry["kp"]), "kd": float(entry["kd"]), "ki": float(entry.get("ki") or 0.0),
+                          "ilimit": None if ilimit is None else float(ilimit), "kept_as_found": bool(entry.get("kept_as_found", False)),
+                          "tier": tier, "model_digest": model_version, "data_source": data_source, "stamp": stamp, "record": digest}
     return updated, digest
 
 

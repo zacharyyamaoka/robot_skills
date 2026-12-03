@@ -1,8 +1,10 @@
-"""Write gains to the boards and read them back: `source` tuned (the bench's result), memory (memory's gains for this model), proposal
-(a deployed proposal; its canary is then pending) or backup (memory's `pid_board_backup`, exactly: a failed canary's roll back).
+"""Write gains to the boards and read them back: `source` tuned (the bench's result; a joint whose as-found board won is NOT written),
+memory (memory's controller for this model), proposal (a deployed proposal; its canary is then pending) or backup (memory's
+`pid_board_backup`, exactly: a failed canary's roll back).
 
-PD only (ki 0, or ilimit 0 on a board whose ki is set). Never a motion command. A board that is not simulated is refused before any
-configure unless `pid_allow_board_write` is true.
+Effective gains in, the board stores effective / the targets entry's `command_gain_scale`. A PD gain switches the board's integral off
+(ilimit 0 where the board has one); a kept controller writes its integral as found. Never a motion command. A board that is not
+simulated is refused before any configure unless `pid_allow_board_write` is true.
 """
 
 ID = "WriteBoardGains"

@@ -16,7 +16,12 @@ The spec is docs/TUNE_GAINS_CONTRACT.md (frozen); the ruler tests/acceptance/tes
 - `plant`: pidtuna's plant seam on the robot: one JointCommandSequence per tape through `robot.run(plan)`.
 - `bench`: seed, FF+FB tune, FB-only tune, the comparison on held-out tapes.
 - `deployed`: `propose` (fine_tune on the robot's own logs, twin = the GIVEN model), the canary, the logs folder.
-- `board`: read, write (refused on a real board without `allow_board_write`), back up, restore.
+- `board`: read, write (refused on a real board without `allow_board_write`), back up, restore; EFFECTIVE gains (stored x the targets
+  entry's `command_gain_scale`, §11 R4), the integral a gain carries (PD: off).
+
+Real boards (contract §11, the CAN 11 rehearsal): a tape aborts only by pidtuna ServoSim's envelope and overspeed rules, and the joint is
+held until at rest after one (R1); every tape plays the candidate's whole controller, the board's integral off for PD and as found for
+the as-found reference (R2); when the board as found wins, nothing is written and memory says `kept_as_found` (R3).
 - `record`: one ledger record per result, memory to match. `steps`: what each leaf does. `memory`: the blackboard keys.
 - The trees: skills/trees/TuneGains.xml (stage bench | deployed), TuneGainsBench.xml, TuneGainsDeployed.xml, and the bring-up form
   tasks/trees/EnsureGainsTuned.xml; the leaves in skills/leaves/.

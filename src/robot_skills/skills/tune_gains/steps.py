@@ -20,7 +20,7 @@ from . import bench, board, deployed
 from .memory import (ALLOW, BACKUP, CANARY, COMPARE, FF_ONLY, GAINS, JOINTS, LEDGER, LOGS, OBJECTIVE, PROPOSAL, REPORT, TARGETS, TUNED,
                      finite, flag, gains_dict, joint_report, objective_of, report_of, thawed)
 from .record import record_tier
-from .targets import load_targets, model_digest
+from .targets import load_gain_scales, load_targets, model_digest
 
 BOARD_MATCH_REL = 1e-9  # IsBoardAtGains: the board reads back memory's kp and kd this close (contract §3)
 LEDGER_NAME = "pid_tuning_ledger.jsonl"
@@ -38,6 +38,11 @@ def _targets(params: Mapping[str, Any]) -> tuple[dict[str, Any], str, str]:
     if not path:
         raise ValueError(f"{TARGETS} names no targets file: there is no model to tune from")
     return load_targets(path), model_digest(path), str(path)
+
+
+def _scales(params: Mapping[str, Any]) -> dict[str, Any]:
+    """{joint: board.GainScale}: the command path's multiplier on each board's stored gains (contract §11 R4; 1.0 when unstated)."""
+    return load_gain_scales(params[TARGETS])
 
 
 def ledger_of(params: Mapping[str, Any]) -> str:
@@ -68,7 +73,8 @@ def is_gains_tuned(params: Mapping[str, Any]) -> bool:
 
 
 def is_board_at_gains(params: Mapping[str, Any]) -> bool:
-    """Every board in scope reads back memory's kp and kd (rel 1e-9)."""
+    """Every board in scope runs memory's controller: stored kp and kd x the command gain scale within rel 1e-9 of memory's
+    (EFFECTIVE, §11 R4), and the integral memory records (on as found, or off)."""
     robot = params.get("robot")
     if robot is None or not params.get(TARGETS):
         return False
@@ -77,9 +83,8 @@ def is_board_at_gains(params: Mapping[str, Any]) -> bool:
     memory = params.get(GAINS) or {}
     if not scope or any(not isinstance(memory.get(joint), Mapping) for joint in scope):
         return False
-    read = board.read_board_gains(robot, scope)
-    return all(math.isclose(read[joint].kp, float(memory[joint]["kp"]), rel_tol=BOARD_MATCH_REL)
-               and math.isclose(read[joint].kd, float(memory[joint]["kd"]), rel_tol=BOARD_MATCH_REL) for joint in scope)
+    read = board.read_board_gains(robot, scope, scale=_scales(params))
+    return all(board.runs(read[joint], memory[joint], BOARD_MATCH_REL) for joint in scope)
 
 
 def tune_on_trajectories(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -94,13 +99,15 @@ def tune_on_trajectories(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]
     targets, digest, _ = _targets(params)
     log_root = run_folder(Path(ledger_of(params)).parent / "pid_tuning_logs")
     tuned, joints, notes = bench.tune_bench(robot, targets, objective=objective_of(params.get(OBJECTIVE)), compare_feedforward=compare,
-                                            ff_only=ff_only, joints=params.get(JOINTS), log_root=log_root)
+                                            ff_only=ff_only, joints=params.get(JOINTS), log_root=log_root, scales=_scales(params),
+                                            allow_board_write=flag(params.get(ALLOW), False))
     report = report_of(params, "bench")
     for joint, entry in joints.items():
         joint_report(report, joint).update(entry)
     report["notes"] += notes
     report["model_digest"] = digest
-    picks = ", ".join("%s kp %.5g kd %.5g" % (joint, entry["kp"], entry["kd"]) for joint, entry in tuned.items())
+    picks = ", ".join("%s kp %.5g kd %.5g%s" % (joint, entry["kp"], entry["kd"], " (kept as found)" if entry["kept_as_found"] else "")
+                      for joint, entry in tuned.items())
     report["result"] = f"tuned on trajectories: {picks}"
     return "SUCCESS", {TUNED: tuned, REPORT: finite(report)}
 
@@ -114,11 +121,13 @@ def backup_board_gains(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
     return "SUCCESS", {BACKUP: backup}
 
 
-def _canary_entry(entry: Mapping[str, Any], digest: str) -> dict[str, Any]:
+def _canary_entry(entry: Mapping[str, Any], digest: str, integral: bool) -> dict[str, Any]:
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    # WHY the written integral: a proposal is PD (pidtuna fine_tune's candidates are board-spelled PD), so on a board with an integral
+    # the board then RUNS ki 0 / ilimit 0, and memory must say so when the canary keeps it (contract §11 R3)
     return {"proposed": entry["proposed"], "deployed": entry["deployed"], "predicted_ratio": entry["predicted_ratio"],
             "logged": entry["logged"], "stamp": stamp, "twin_deployed": entry["twin_deployed"], "twin_proposed": entry["twin_proposed"],
-            "fidelity": entry["fidelity"], "model_digest": digest}
+            "fidelity": entry["fidelity"], "model_digest": digest, "ki": 0.0, "ilimit": 0.0 if integral else None}
 
 
 def write_board_gains(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -128,6 +137,7 @@ def write_board_gains(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
     source = str(params.get("source") or "").strip()
     allow = flag(params.get(ALLOW), False)
     targets, digest, _ = _targets(params)
+    scales = _scales(params)
     stage = "deployed" if source in ("proposal", "backup") else "bench"
     report = report_of(params, stage)
     outputs: dict[str, Any] = {}
@@ -142,7 +152,15 @@ def write_board_gains(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
         outputs[CANARY] = {}
     else:
         if source == "tuned":
-            chosen = dict(params.get(TUNED) or {})
+            tuned = dict(params.get(TUNED) or {})
+            # WHY skip a keep (contract §11 R3): the board as found won; writing it back would still be a write. Nothing is configured
+            kept = [joint for joint, entry in tuned.items() if entry.get("kept_as_found")]
+            chosen = {joint: entry for joint, entry in tuned.items() if joint not in kept}
+            for joint in kept:
+                joint_report(report, joint)["after_write"] = "kept as found: not written"
+            if not chosen:
+                report["result"] = f"kept as found, nothing written: {', '.join(kept)}"
+                return "SUCCESS", {REPORT: finite(report)}
         elif source == "memory":
             memory = params.get(GAINS) or {}
             chosen = {joint: memory[joint] for joint in _scope(params, targets) if joint in memory}
@@ -152,12 +170,12 @@ def write_board_gains(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
             raise ValueError(f"WriteBoardGains: source {source!r} is not tuned, memory, proposal or backup")
         if not chosen:
             raise ValueError(f"WriteBoardGains: no {source} gains to write")
-        read = board.write_board_gains(robot, chosen, allow_board_write=allow)
+        read = board.write_board_gains(robot, chosen, allow_board_write=allow, scale=scales)
         for joint in chosen:
             joint_report(report, joint)["after_write"] = gains_dict(read[joint])
         if source == "proposal":
             proposals = params.get(PROPOSAL) or {}
-            outputs[CANARY] = {joint: _canary_entry(proposals[joint], digest) for joint in chosen}
+            outputs[CANARY] = {joint: _canary_entry(proposals[joint], digest, any(board.integral_settings(robot, joint))) for joint in chosen}
             report["result"] = f"proposal applied, canary pending: {', '.join(chosen)}"
         elif source == "memory":
             report["result"] = f"the board did not hold memory's gains; written back from memory: {', '.join(chosen)}"
@@ -196,8 +214,8 @@ def record_tuning(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
                                        "as_found": config.gains_dict(Gains(kp=before["kp"], kd=before["kd"])),
                                        "predicted_ratio": entry["predicted_ratio"], "fidelity": entry.get("fidelity"),
                                        "logged": entry.get("logged"), "canary": entry.get("verdict")})
-            previous = memory.get(joint) or {}
-            gains[joint] = {"kp": proposed["kp"], "kd": proposed["kd"], "ilimit": previous.get("ilimit")}
+            gains[joint] = {"kp": proposed["kp"], "kd": proposed["kd"], "ki": entry.get("ki", 0.0), "ilimit": entry.get("ilimit"),
+                            "kept_as_found": False}
         verdicts = [entry.get("verdict") or {} for entry in canary.values()]
         source = (f"deployment logs ({params.get(LOGS)}): canary live ratio "
                   + ", ".join(f"{verdict.get('ratio', math.nan):.3f} <= {verdict.get('threshold', math.nan):.3f}" for verdict in verdicts))
@@ -234,7 +252,7 @@ def propose_from_logs(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
     if not scope:
         raise ValueError(f"the logs name no joint in scope ({sorted(logs)} vs {_scope(params, targets)})")
     objective = objective_of(params.get(OBJECTIVE))
-    found = board.read_board_gains(robot, scope)
+    found = board.read_board_gains(robot, scope, scale=_scales(params))
     report = report_of(params, "deployed")
     proposals = {}
     for joint in scope:
@@ -250,6 +268,12 @@ def propose_from_logs(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
             "drift": {"terms": changes, "outside_95": terms},
             "proposal": {key: entry[key] for key in ("proposed", "deployed", "predicted_ratio", "fidelity", "changes", "notes")},
             "logs": len(logs[joint])})
+        if found[joint].integrates:
+            # WHY said, not gated (contract §10, the CAN 11 rehearsal): the twin plays PD candidates against logs the board made with its
+            # integral on; it cannot reproduce them, so "stay" here means "this stage cannot judge an integrating board", not "tuned"
+            report["notes"].append(f"{joint}: the board integrates (ki {found[joint].ki:.6g}, ilimit {found[joint].ilimit}); the deployed "
+                                   f"stage's PD twin cannot reproduce logs made with the integral on (fidelity {entry['fidelity']}), so "
+                                   "its proposal is no evidence either way: a stay here is not a verdict on the gains")
     changed = [joint for joint, entry in proposals.items() if entry["changes"]]
     report["model_digest"] = digest
     report["result"] = f"proposal from the logs: {', '.join(changed)}" if changed else "the logs propose no change: the gains stay"

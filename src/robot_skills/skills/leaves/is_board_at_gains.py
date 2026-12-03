@@ -1,4 +1,5 @@
-"""Does every board hold memory's gains? SUCCESS when each joint in scope reads back memory's kp and kd (rel 1e-9).
+"""Does every board hold memory's gains? SUCCESS when each joint in scope runs memory's controller: its stored kp and kd times the
+command path's gain scale within rel 1e-9 of memory's (effective) kp and kd, and the integral memory records.
 
 A board that lost its gains (a reflash, a swap) while memory is still valid for the model is written back from memory, with no motion.
 """
