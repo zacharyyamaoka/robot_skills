@@ -143,14 +143,16 @@ class KtScaled:
 
 
 def calibration_description():
-    """(rd, config): the CAD prior the leaves get. test_mass_id's five-bar copy (gravity_terms, nominal_masses_kg: the CAD masses) plus
-    self_weigh's tool_position seam and the boards' torque caps as the joint limits' max_effort (the CAD's 24.25 N.m is the motor's, not
-    what the boards allow)."""
+    """(rd, config): the CAD prior the leaves get. test_mass_id's five-bar copy (gravity_terms, nominal_masses_kg: the CAD masses) with
+    the first-moment seam (fivebar_gravity_regressor: gravity_parameters, gravity_regressor - CAD priors, reached through __getattr__)
+    plus self_weigh's tool_position seam and the boards' torque caps as the joint limits' max_effort (the CAD's 24.25 N.m is the motor's,
+    not what the boards allow)."""
     from robot_controllers.bench import fivebar
     from robot_msgs.trajectory import JointLimits
-    from test_mass_id import _fivebar_copy
 
-    mass_rd, config = _fivebar_copy()
+    from fivebar_gravity_regressor import fivebar_description
+
+    mass_rd, config = fivebar_description()
     cad = mass_rd.description.joint_limits().select(JOINTS)
     limits = JointLimits(joint_names=JOINTS, min_position=cad.min_position, max_position=cad.max_position,
                          max_velocity=np.minimum(cad.max_velocity, 2.0), max_effort=fivebar.FIVEBAR_TRUTH.torque_cap_nm)
