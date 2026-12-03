@@ -1,0 +1,218 @@
+{
+ "boards_ladder_pages/N1/planning": {
+  "ended": "boards_silent_at_start: RobotDx recover exit 4 (a human is needed) on ladder run 1: a human is needed",
+  "ended_after_ms": 3004.0
+ },
+ "boards_ladder_pages/N25/planning": {
+  "ended": "boards_silent_at_start: RobotDx recover exit 4 (a human is needed) on ladder run 1: a human is needed",
+  "ended_after_ms": 3052.0
+ },
+ "boards_silent/N1/planning": {
+  "back_at_ready_ms": 3004.0,
+  "bound_ms": 3012.0,
+  "no_command_ms": 3004.0,
+  "writes_refused_ms": 3002.0
+ },
+ "boards_silent/N1/start": {
+  "back_at_ready_ms": 3004.0,
+  "bound_ms": 3012.0,
+  "no_command_ms": 3004.0,
+  "writes_refused_ms": 3002.0
+ },
+ "boards_silent/N25/planning": {
+  "back_at_ready_ms": 3052.0,
+  "bound_ms": 3108.0,
+  "no_command_ms": 3100.0,
+  "writes_refused_ms": 3050.0
+ },
+ "boards_silent/N25/start": {
+  "back_at_ready_ms": 3052.0,
+  "bound_ms": 3108.0,
+  "no_command_ms": 3100.0,
+  "writes_refused_ms": 3050.0
+ },
+ "boards_still_silent/N1/planning": {
+  "ended": "boards_silent_at_start: the boards are still silent after 2 RobotDx reset ladder runs: a human is needed",
+  "ended_after_ms": 6004.0
+ },
+ "boards_still_silent/N25/planning": {
+  "ended": "boards_silent_at_start: the boards are still silent after 2 RobotDx reset ladder runs: a human is needed",
+  "ended_after_ms": 6052.0
+ },
+ "bus_braked/N1/carry": {
+  "back_at_ready_ms": 3456.0,
+  "bound_ms": 612.0,
+  "no_command_ms": 602.0,
+  "writes_refused_ms": 600.0
+ },
+ "bus_braked/N1/planning": {
+  "back_at_ready_ms": 602.0,
+  "bound_ms": 612.0,
+  "no_command_ms": 602.0,
+  "writes_refused_ms": 600.0
+ },
+ "bus_braked/N25/carry": {
+  "back_at_ready_ms": 3538.0,
+  "bound_ms": 708.0,
+  "no_command_ms": 682.0,
+  "writes_refused_ms": 632.0
+ },
+ "bus_braked/N25/planning": {
+  "back_at_ready_ms": 602.0,
+  "bound_ms": 708.0,
+  "no_command_ms": 650.0,
+  "writes_refused_ms": 600.0
+ },
+ "bus_held/N1/carry": {
+  "back_at_ready_ms": 2906.0,
+  "bound_ms": 62.0,
+  "no_command_ms": 52.0,
+  "writes_refused_ms": 50.0
+ },
+ "bus_held/N1/planning": {
+  "back_at_ready_ms": 52.0,
+  "bound_ms": 62.0,
+  "no_command_ms": 52.0,
+  "writes_refused_ms": 50.0
+ },
+ "bus_held/N25/carry": {
+  "back_at_ready_ms": 2988.0,
+  "bound_ms": 158.0,
+  "no_command_ms": 132.0,
+  "writes_refused_ms": 82.0
+ },
+ "bus_held/N25/planning": {
+  "back_at_ready_ms": 52.0,
+  "bound_ms": 158.0,
+  "no_command_ms": 100.0,
+  "writes_refused_ms": 50.0
+ },
+ "bus_lost/N1/planning": {
+  "ended": "bus_lost: no reply for 2.00 s, over the 2 s recovery window: the adapter or the bus needs its own reset",
+  "ended_after_ms": 2004.0
+ },
+ "bus_lost/N25/planning": {
+  "ended": "bus_lost: no reply for 2.05 s, over the 2 s recovery window: the adapter or the bus needs its own reset",
+  "ended_after_ms": 2052.0
+ },
+ "off_ready/N1/planning": {
+  "back_at_ready_ms": 432.0,
+  "bound_ms": 12.0,
+  "no_command_ms": 4.0,
+  "writes_refused_ms": 2.0
+ },
+ "off_ready/N1/start": {
+  "back_at_ready_ms": 432.0,
+  "bound_ms": 12.0,
+  "no_command_ms": 4.0,
+  "writes_refused_ms": 2.0
+ },
+ "off_ready/N25/planning": {
+  "back_at_ready_ms": 530.0,
+  "bound_ms": 108.0,
+  "no_command_ms": 100.0,
+  "writes_refused_ms": 50.0
+ },
+ "off_ready/N25/start": {
+  "back_at_ready_ms": 530.0,
+  "bound_ms": 108.0,
+  "no_command_ms": 100.0,
+  "writes_refused_ms": 50.0
+ },
+ "off_ready_rotor_turn/N1/planning": {
+  "ended": "off_ready: off READY by {'shoulder_lift_joint': 36.0} deg, over the 20 deg restore bound: another pose or a re-latched board, not a sag",
+  "ended_after_ms": 4.0
+ },
+ "off_ready_rotor_turn/N25/planning": {
+  "ended": "off_ready: off READY by {'shoulder_lift_joint': 36.0} deg, over the 20 deg restore bound: another pose or a re-latched board, not a sag",
+  "ended_after_ms": 52.0
+ },
+ "over_temperature/N1/carry": {
+  "back_at_ready_ms": 74526.0,
+  "bound_ms": 71680.6,
+  "no_command_ms": 71672.0,
+  "writes_refused_ms": 71670.0
+ },
+ "over_temperature/N1/planning": {
+  "back_at_ready_ms": 71672.0,
+  "bound_ms": 71680.6,
+  "no_command_ms": 71672.0,
+  "writes_refused_ms": 71670.0
+ },
+ "over_temperature/N25/carry": {
+  "back_at_ready_ms": 74588.0,
+  "bound_ms": 71776.6,
+  "no_command_ms": 71732.0,
+  "writes_refused_ms": 71682.0
+ },
+ "over_temperature/N25/planning": {
+  "back_at_ready_ms": 71702.0,
+  "bound_ms": 71776.6,
+  "no_command_ms": 71750.0,
+  "writes_refused_ms": 71700.0
+ },
+ "over_temperature_stays/N1/planning": {
+  "ended": "over_temperature: 59.9 degC after 5 s held, not under 50 degC: something holds it hot",
+  "ended_after_ms": 5004.0
+ },
+ "over_temperature_stays/N25/planning": {
+  "ended": "over_temperature: 59.9 degC after 5 s held, not under 50 degC: something holds it hot",
+  "ended_after_ms": 5052.0
+ },
+ "watchdog/N1/carry": {
+  "back_at_ready_ms": 2858.0,
+  "bound_ms": 12.0,
+  "no_command_ms": 4.0,
+  "writes_refused_ms": 2.0
+ },
+ "watchdog/N1/planning": {
+  "back_at_ready_ms": 4.0,
+  "bound_ms": 12.0,
+  "no_command_ms": 4.0,
+  "writes_refused_ms": 2.0
+ },
+ "watchdog/N25/carry": {
+  "back_at_ready_ms": 2938.0,
+  "bound_ms": 108.0,
+  "no_command_ms": 82.0,
+  "writes_refused_ms": 32.0
+ },
+ "watchdog/N25/planning": {
+  "back_at_ready_ms": 52.0,
+  "bound_ms": 108.0,
+  "no_command_ms": 100.0,
+  "writes_refused_ms": 50.0
+ },
+ "wrist/N1/carry": {
+  "back_at_ready_ms": 2858.0,
+  "bound_ms": 12.0,
+  "no_command_ms": 4.0,
+  "writes_refused_ms": 2.0
+ },
+ "wrist/N1/planning": {
+  "back_at_ready_ms": 4.0,
+  "bound_ms": 12.0,
+  "no_command_ms": 4.0,
+  "writes_refused_ms": 2.0
+ },
+ "wrist/N25/carry": {
+  "back_at_ready_ms": 2938.0,
+  "bound_ms": 108.0,
+  "no_command_ms": 82.0,
+  "writes_refused_ms": 32.0
+ },
+ "wrist/N25/planning": {
+  "back_at_ready_ms": 52.0,
+  "bound_ms": 108.0,
+  "no_command_ms": 100.0,
+  "writes_refused_ms": 50.0
+ },
+ "wrist_board_fault/N1/planning": {
+  "ended": "wrist_tracking: a real board fault (fault 33): a human looks first",
+  "ended_after_ms": 4.0
+ },
+ "wrist_board_fault/N25/planning": {
+  "ended": "wrist_tracking: a real board fault (fault 33): a human looks first",
+  "ended_after_ms": 52.0
+ }
+}

@@ -1,0 +1,303 @@
+{
+ "schema": "robot_skills/uptime-recoveries/1",
+ "written_utc": "2026-12-03T15:10:39Z",
+ "commits": {
+  "robot_skills": "522d7fa",
+  "pick_loop_agent": "925ea1e"
+ },
+ "source": "fault_census.json (f76c599): the arm faults by downtime; kind 1 (watchdog) was done in d6aae11",
+ "cell": "pick_loop_agent sim cell (ur5e_robotiq kinematic, 500 hz control), N1 = planning every control period, N25 = 20 hz planning; each case measured once (the sim is deterministic)",
+ "rows": [
+  {
+   "kind": "board_watchdog_mode11",
+   "reason": "watchdog",
+   "signature": "PlantTrip: CAN 11|12 mode 11 fault 104|0; J2 and C1 braked",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_watchdog_trip_is_reset_logged_and_the_loop_picks_on",
+   "status": "sim_proven",
+   "why": "A board that got no command within its watchdog latches in mode 11 and takes only a STOP. The cell resets it (STOP + hold) first, then the tree waits for writes taken and logs watchdog_reset. A real fault code with the latch, or a fourth in 10 min, ends the run (the cell refuses).",
+   "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
+   "event": "watchdog_reset",
+   "recover_ms": {
+    "watchdog/N1/carry": 4.0,
+    "watchdog/N1/planning": 4.0,
+    "watchdog/N25/carry": 82.0,
+    "watchdog/N25/planning": 100.0
+   },
+   "back_at_ready_ms": {
+    "watchdog/N1/carry": 2858.0,
+    "watchdog/N1/planning": 4.0,
+    "watchdog/N25/carry": 2938.0,
+    "watchdog/N25/planning": 52.0
+   },
+   "bound_ms": {
+    "watchdog/N1/carry": 12.0,
+    "watchdog/N1/planning": 12.0,
+    "watchdog/N25/carry": 108.0,
+    "watchdog/N25/planning": 108.0
+   }
+  },
+  {
+   "kind": "wrist_tracking_trip",
+   "reason": "wrist_tracking",
+   "signature": "PlantTrip: W1's|W3's error stepped -0.62 deg in one tick (over 0.45 + 0.10 for a reply 22.6 ms late) | W1 is +1.22 deg off its commanded position (over 1.2): the wrist lost track",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_latched_rig_fault_is_cleared_first_logged_and_the_loop_picks_on[wrist-*]",
+   "status": "sim_proven",
+   "why": "A controlled stop: every drive held where measured, writes refused until take_over (full_arm.py:1351 _hold_all; fivebar_plant.py:2139). The cell takes the hold over (trip_recover.py's step 1), the tree settles the hand and walks to READY from the hold. A real board fault code or a fourth trip in 10 min (trip_recover's N = 3) ends the run.",
+   "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
+   "event": "wrist_trip_retaken",
+   "recover_ms": {
+    "wrist/N1/carry": 4.0,
+    "wrist/N1/planning": 4.0,
+    "wrist/N25/carry": 82.0,
+    "wrist/N25/planning": 100.0
+   },
+   "back_at_ready_ms": {
+    "wrist/N1/carry": 2858.0,
+    "wrist/N1/planning": 4.0,
+    "wrist/N25/carry": 2938.0,
+    "wrist/N25/planning": 52.0
+   },
+   "bound_ms": {
+    "wrist/N1/carry": 12.0,
+    "wrist/N1/planning": 12.0,
+    "wrist/N25/carry": 108.0,
+    "wrist/N25/planning": 108.0
+   }
+  },
+  {
+   "kind": "bus_exchange_timeout",
+   "reason": "bus_timeout",
+   "signature": "PlantTrip: bus exchange failed (TimeoutError) after 0.151 s; a controlled stop: J2 and C1 held | ...; J2 and C1 braked | held start: the hold exchange failed (TimeoutError)",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_latched_rig_fault_is_cleared_first_logged_and_the_loop_picks_on[bus_held-*] and [bus_braked-*]",
+   "status": "sim_proven",
+   "why": "The plant holds on a lost frame (every board answers alone) and brakes when a board timed out during the stall (fivebar_plant.py _lost_exchange 2918-2972). The cell waits while the bus is silent (AskTheCellToClear RUNNING, the plant holding), then re-takes the boards. Silent past 2 s (BRAKE_BUS_GONE_S) or a real fault code ends the run: the adapter needs its own reset (RobotDx).",
+   "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
+   "event": "bus_trip_retaken",
+   "recover_ms": {
+    "bus_braked/N1/carry": 602.0,
+    "bus_braked/N1/planning": 602.0,
+    "bus_braked/N25/carry": 682.0,
+    "bus_braked/N25/planning": 650.0,
+    "bus_held/N1/carry": 52.0,
+    "bus_held/N1/planning": 52.0,
+    "bus_held/N25/carry": 132.0,
+    "bus_held/N25/planning": 100.0
+   },
+   "back_at_ready_ms": {
+    "bus_braked/N1/carry": 3456.0,
+    "bus_braked/N1/planning": 602.0,
+    "bus_braked/N25/carry": 3538.0,
+    "bus_braked/N25/planning": 602.0,
+    "bus_held/N1/carry": 2906.0,
+    "bus_held/N1/planning": 52.0,
+    "bus_held/N25/carry": 2988.0,
+    "bus_held/N25/planning": 52.0
+   },
+   "bound_ms": {
+    "bus_braked/N1/carry": 612.0,
+    "bus_braked/N1/planning": 612.0,
+    "bus_braked/N25/carry": 708.0,
+    "bus_braked/N25/planning": 708.0,
+    "bus_held/N1/carry": 62.0,
+    "bus_held/N1/planning": 62.0,
+    "bus_held/N25/carry": 158.0,
+    "bus_held/N25/planning": 158.0
+   }
+  },
+  {
+   "kind": "handoff_off_ready",
+   "reason": "off_ready",
+   "signature": "RealRefused: REFUSED: the hand-off from arm-hold: off READY by {'C1': 7.89} deg (over 3 there)",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_an_arm_off_ready_is_reready_logged_and_the_loop_picks_on",
+   "status": "sim_proven",
+   "why": "The held arm sagged off READY (bus lapses under arm-hold). The cell re-takes the hold at the MEASURED pose (no step) and Recover's ReadyFromHere walks it back to READY. Past arm-hold's 20 deg restore bound (fullarm_hold.py:259; a whole rotor turn is 36 deg) it is another pose or a re-latched board: the run ends. Proven at the run's start and while waiting at READY; mid-carry it is the controller's abort instead.",
+   "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
+   "event": "off_ready_reready",
+   "recover_ms": {
+    "off_ready/N1/planning": 4.0,
+    "off_ready/N1/start": 4.0,
+    "off_ready/N25/planning": 100.0,
+    "off_ready/N25/start": 100.0
+   },
+   "back_at_ready_ms": {
+    "off_ready/N1/planning": 432.0,
+    "off_ready/N1/start": 432.0,
+    "off_ready/N25/planning": 530.0,
+    "off_ready/N25/start": 530.0
+   },
+   "bound_ms": {
+    "off_ready/N1/planning": 12.0,
+    "off_ready/N1/start": 12.0,
+    "off_ready/N25/planning": 108.0,
+    "off_ready/N25/start": 108.0
+   }
+  },
+  {
+   "kind": "board_overtemp",
+   "reason": "over_temperature",
+   "signature": "PlantTrip: board temperature [60. 50.] degC at or above 60.0; a controlled stop",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_latched_rig_fault_is_cleared_first_logged_and_the_loop_picks_on[over_temperature-*]",
+   "status": "sim_proven",
+   "why": "A controlled stop held where measured. The cell holds until the board is under 50 degC (a 10 degC hysteresis under the 60 degC trip: fivebar_plant.py:389 board_trip_c = moteus' derate onset, fault_temperature 80 - temperature_margin 20, repick.py:6667-6669; 50 = envelope.py TEMP_LIMIT_C), then takes over. Not under 50 after 300 s held: the run ends. The recover time is the sim's cooling curve (Newton, tau 213 s fitted to 55.5 -> 48 degC in 60 s at READY), not the tree's.",
+   "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
+   "event": "over_temperature_cooled",
+   "recover_ms": {
+    "over_temperature/N1/carry": 71672.0,
+    "over_temperature/N1/planning": 71672.0,
+    "over_temperature/N25/carry": 71732.0,
+    "over_temperature/N25/planning": 71750.0
+   },
+   "back_at_ready_ms": {
+    "over_temperature/N1/carry": 74526.0,
+    "over_temperature/N1/planning": 71672.0,
+    "over_temperature/N25/carry": 74588.0,
+    "over_temperature/N25/planning": 71702.0
+   },
+   "bound_ms": {
+    "over_temperature/N1/carry": 71680.6,
+    "over_temperature/N1/planning": 71680.6,
+    "over_temperature/N25/carry": 71776.6,
+    "over_temperature/N25/planning": 71776.6
+   }
+  },
+  {
+   "kind": "boards_silent_at_start",
+   "reason": "boards_silent_at_start",
+   "signature": "REFUSED: the one-bus layout puts CAN [14, 15, 16] on fdcanusb ... did not answer there (CAN 14 silent ...); nothing was commanded",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_boards_silent_at_start_are_brought_back_by_the_reset_ladder_and_the_loop_picks_on",
+   "status": "sim_proven",
+   "why": "At open a rider board did not answer alone (fivebar_plant.py:1833 _check_layout; run 143136, 235 s lost). Nothing was commanded. The cell runs RobotDx's reset ladder (io-diagnostics `recover --owner-pid`, exit 0 answers / 3 owner re-probes), then re-takes the boards; the adapter is reset, never the boards (fdcanusb-wedge-self-reset). Still silent after 2 ladder runs, or exit 1 / 2 / 4: the run ends. The sim ladder takes 3 s (an assumption, not measured), so recover_ms is mostly that.",
+   "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
+   "event": "boards_silent_reset",
+   "recover_ms": {
+    "boards_silent/N1/planning": 3004.0,
+    "boards_silent/N1/start": 3004.0,
+    "boards_silent/N25/planning": 3100.0,
+    "boards_silent/N25/start": 3100.0
+   },
+   "back_at_ready_ms": {
+    "boards_silent/N1/planning": 3004.0,
+    "boards_silent/N1/start": 3004.0,
+    "boards_silent/N25/planning": 3052.0,
+    "boards_silent/N25/start": 3052.0
+   },
+   "bound_ms": {
+    "boards_silent/N1/planning": 3012.0,
+    "boards_silent/N1/start": 3012.0,
+    "boards_silent/N25/planning": 3108.0,
+    "boards_silent/N25/start": 3108.0
+   }
+  }
+ ],
+ "not_auto_recoverable": [
+  {
+   "kind": "wrist_tracking_trip with a real board fault",
+   "reason": "wrist_tracking",
+   "status": "not_auto_recoverable",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_fault_the_cell_must_not_clear_ends_the_run_with_its_reason",
+   "why": "fault code 32-50 with the trip (trip_recover.py:96-99 board_faults): a human looks first",
+   "ended": {
+    "wrist_board_fault/N1/planning": {
+     "ended": "wrist_tracking: a real board fault (fault 33): a human looks first",
+     "ended_after_ms": 4.0
+    },
+    "wrist_board_fault/N25/planning": {
+     "ended": "wrist_tracking: a real board fault (fault 33): a human looks first",
+     "ended_after_ms": 52.0
+    }
+   }
+  },
+  {
+   "kind": "bus lost past the recovery window",
+   "reason": "bus_timeout",
+   "status": "not_auto_recoverable",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_fault_the_cell_must_not_clear_ends_the_run_with_its_reason",
+   "why": "no reply for over 2 s (fivebar_plant.py:136-139 BRAKE_BUS_GONE_S): the adapter or bus needs its own reset",
+   "ended": {
+    "bus_lost/N1/planning": {
+     "ended": "bus_lost: no reply for 2.00 s, over the 2 s recovery window: the adapter or the bus needs its own reset",
+     "ended_after_ms": 2004.0
+    },
+    "bus_lost/N25/planning": {
+     "ended": "bus_lost: no reply for 2.05 s, over the 2 s recovery window: the adapter or the bus needs its own reset",
+     "ended_after_ms": 2052.0
+    }
+   }
+  },
+  {
+   "kind": "over-temperature that will not cool",
+   "reason": "over_temperature",
+   "status": "not_auto_recoverable",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_fault_the_cell_must_not_clear_ends_the_run_with_its_reason",
+   "why": "still at or over 50 degC after the hold's cap (300 s; 5 s in the test)",
+   "ended": {
+    "over_temperature_stays/N1/planning": {
+     "ended": "over_temperature: 59.9 degC after 5 s held, not under 50 degC: something holds it hot",
+     "ended_after_ms": 5004.0
+    },
+    "over_temperature_stays/N25/planning": {
+     "ended": "over_temperature: 59.9 degC after 5 s held, not under 50 degC: something holds it hot",
+     "ended_after_ms": 5052.0
+    }
+   }
+  },
+  {
+   "kind": "off READY by a rotor turn",
+   "reason": "off_ready",
+   "status": "not_auto_recoverable",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_fault_the_cell_must_not_clear_ends_the_run_with_its_reason",
+   "why": "over arm-hold's 20 deg restore bound: another pose or a re-latched board, not a sag",
+   "ended": {
+    "off_ready_rotor_turn/N1/planning": {
+     "ended": "off_ready: off READY by {'shoulder_lift_joint': 36.0} deg, over the 20 deg restore bound: another pose or a re-latched board, not a sag",
+     "ended_after_ms": 4.0
+    },
+    "off_ready_rotor_turn/N25/planning": {
+     "ended": "off_ready: off READY by {'shoulder_lift_joint': 36.0} deg, over the 20 deg restore bound: another pose or a re-latched board, not a sag",
+     "ended_after_ms": 52.0
+    }
+   }
+  },
+  {
+   "kind": "boards still silent after the reset ladder",
+   "reason": "boards_silent_at_start",
+   "status": "not_auto_recoverable",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_fault_the_cell_must_not_clear_ends_the_run_with_its_reason",
+   "why": "2 RobotDx ladder runs (exit 3, owner re-probe) and still silent",
+   "ended": {
+    "boards_still_silent/N1/planning": {
+     "ended": "boards_silent_at_start: the boards are still silent after 2 RobotDx reset ladder runs: a human is needed",
+     "ended_after_ms": 6004.0
+    },
+    "boards_still_silent/N25/planning": {
+     "ended": "boards_silent_at_start: the boards are still silent after 2 RobotDx reset ladder runs: a human is needed",
+     "ended_after_ms": 6052.0
+    }
+   }
+  },
+  {
+   "kind": "the reset ladder pages",
+   "reason": "boards_silent_at_start",
+   "status": "not_auto_recoverable",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_fault_the_cell_must_not_clear_ends_the_run_with_its_reason",
+   "why": "RobotDx recover exit 4: a human is needed (exit 1 / 2 the same)",
+   "ended": {
+    "boards_ladder_pages/N1/planning": {
+     "ended": "boards_silent_at_start: RobotDx recover exit 4 (a human is needed) on ladder run 1: a human is needed",
+     "ended_after_ms": 3004.0
+    },
+    "boards_ladder_pages/N25/planning": {
+     "ended": "boards_silent_at_start: RobotDx recover exit 4 (a human is needed) on ladder run 1: a human is needed",
+     "ended_after_ms": 3052.0
+    }
+   }
+  },
+  {
+   "kind": "the same kind past the cap",
+   "reason": "wrist_tracking",
+   "status": "not_auto_recoverable",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_wrist_trip_that_keeps_coming_back_ends_the_run_past_the_cap",
+   "why": "a fourth recovery of one kind in 600 s (trip_recover.py's --session-trip-recover 3)"
+  }
+ ]
+}
