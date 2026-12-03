@@ -1,0 +1,90 @@
+"""Build the living uptime report: reports/uptime-living.html.
+
+Reads docs/uptime/fault_census.json (rebuild it first: runs.py -> census.py -> build.py, all in this folder) and, when
+present, docs/uptime/recoveries.json (one row per fault kind: the tree recovery and its sim-proven time to recover).
+
+WHY one living page (Zach, 2026-12-03: "monitor basically every single fault that the robot has ... add a recovery for
+it ... achieve 99.9% uptime"): every 20-minute tick of the uptime loop rebuilds this same page, so the scoreboard and
+what is covered sit in one place.
+
+    python3 /home/bam/robot_skills/docs/uptime/build_uptime_report.py
+"""
+
+from __future__ import annotations
+
+import html
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CENSUS = HERE / "fault_census.json"
+RECOVERIES = HERE / "recoveries.json"
+OUT = Path("/home/bam/robot_skills/reports/uptime-living.html")
+GOAL_PCT = 99.9
+
+
+def esc(value) -> str:
+    return html.escape(str(value))
+
+
+def bars(kinds: list[dict], key: str) -> str:
+    rows = [kind for kind in kinds if (kind.get(key) or 0) > 0][:14]
+    if not rows:
+        return "<p class='mut'>none</p>"
+    top = max(kind[key] for kind in rows)
+    left, width, row_h = 250, 760, 24
+    out = [f'<svg viewBox="0 0 {width} {row_h * len(rows) + 8}" role="img" aria-label="downtime by fault kind">']
+    for i, kind in enumerate(rows):
+        y = 4 + i * row_h
+        w = (width - left - 90) * kind[key] / top
+        out.append(f'<text x="{left - 8}" y="{y + 14}" text-anchor="end" class="lbl">{esc(kind["id"])}</text>'
+                   f'<rect x="{left}" y="{y + 3}" width="{max(w, 2):.1f}" height="15" class="bar"/>'
+                   f'<text x="{left + w + 6:.1f}" y="{y + 14}" class="lbl">{kind[key] / 60:.0f} min</text>')
+    return "".join(out) + "</svg>"
+
+
+def main() -> None:
+    census = json.loads(CENSUS.read_text())
+    recoveries = {row["kind"]: row for row in json.loads(RECOVERIES.read_text())} if RECOVERIES.exists() else {}
+    kinds = sorted(census.get("kinds", []), key=lambda kind: -(kind.get("downtime_s_24h") or 0))
+    up24, up7 = census.get("uptime_pct_24h"), census.get("uptime_pct_7d")
+    budget_s = 86400 * (1 - GOAL_PCT / 100)
+    table = []
+    for kind in kinds:
+        row = recoveries.get(kind["id"], {})
+        status = row.get("status", "not covered")
+        cls = {"sim_proven": "ok", "live": "ok"}.get(status, "warn" if status == "not covered" else "")
+        times = row.get("recover_ms")
+        recover = (f"{min(times.values()):g}–{max(times.values()):g} ms" if isinstance(times, dict) and times
+                   else esc(times or ""))
+        table.append(f"<tr><td>{esc(kind['id'])}</td><td>{kind.get('count_24h') if kind.get('count_24h') is not None else ''}</td>"
+                     f"<td>{(kind.get('downtime_s_24h') or 0) / 60:.0f} min</td><td>{esc(kind.get('recovered_by') or '')}</td>"
+                     f"<td class='{cls}'>{esc(status)}</td><td>{recover}</td><td>{esc(row.get('tree_branch', ''))}</td></tr>")
+    page = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Arm uptime</title><style>
+:root{{--bg:#fff;--fg:#1d1d1f;--mut:#6e6e73;--line:#e3e3e8;--bar:#2f6fdf;--ok:#1f8a4c;--warn:#b26a00}}
+@media (prefers-color-scheme:dark){{:root{{--bg:#151517;--fg:#ececf0;--mut:#9a9aa2;--line:#2c2c31;--bar:#6b9bff;--ok:#4fc27e;--warn:#e0a03a}}}}
+body{{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;max-width:1100px;margin:0 auto;padding:24px 16px}}
+h1{{font-size:24px;margin:0}} h2{{font-size:18px;margin:28px 0 8px}} .mut{{color:var(--mut)}}
+.kpis{{display:flex;gap:28px;flex-wrap:wrap;margin:16px 0}} .kpi b{{font-size:30px;display:block}}
+table{{border-collapse:collapse;width:100%;font-size:13px}} td,th{{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}}
+svg{{width:100%}} .lbl{{fill:var(--fg);font-size:12px}} .bar{{fill:var(--bar)}} .ok{{color:var(--ok)}} .warn{{color:var(--warn)}}
+</style></head><body>
+<h1>Arm uptime: real picking time vs downtime</h1>
+<p class="mut">Goal {GOAL_PCT} % (≤ {budget_s:.0f} s of downtime a day). Rebuilt each 20-min tick of the uptime loop. Census written {esc(census.get('written_utc', ''))}.</p>
+<div class="kpis"><div class="kpi"><b>{up24} %</b>uptime, last 24 h</div><div class="kpi"><b>{up7} %</b>uptime, last 7 days</div>
+<div class="kpi"><b>{census.get('attempts_24h')}</b>pick attempts, 24 h</div></div>
+<p><b>Why it is low:</b> today every arm trip ends the pick session and a new one takes 10–20 min to start. At 99.9 % the whole
+day's budget is about one and a half minutes, so each fault has to be recovered inside the running session in seconds.</p>
+<h2>Downtime by kind, last 24 h</h2>{bars(kinds, 'downtime_s_24h')}
+<h2>Every fault kind and its recovery</h2>
+<table><tr><th>kind</th><th>count 24 h</th><th>downtime 24 h</th><th>recovered today by</th><th>tree recovery</th><th>sim time to recover</th><th>branch</th></tr>{''.join(table)}</table>
+<h2>What the census could not measure</h2><ul>{''.join(f'<li>{esc(gap)}</li>' for gap in census.get('gaps', []))}</ul>
+</body></html>
+"""
+    OUT.write_text(page)
+    print(OUT)
+
+
+if __name__ == "__main__":
+    main()
