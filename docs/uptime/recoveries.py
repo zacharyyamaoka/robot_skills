@@ -4,7 +4,7 @@ about it, the sim test that proves it and what that test measured.
 The numbers come from pick_loop_agent's tests/test_bt_trees_stop.py, which writes them when RECOVERIES_MEASURED names
 a file:
 
-    cd ~/pick_loop_agent && RECOVERIES_MEASURED=/tmp/measured.json uv run pytest -q tests/test_bt_trees_stop.py -k "watchdog_trip or latched or off_ready or boards or must_not_clear or keeps_coming_back"
+    cd ~/pick_loop_agent && RECOVERIES_MEASURED=/tmp/measured.json uv run pytest -q tests/test_bt_trees_stop.py -k "watchdog_trip or latched or off_ready or boards or must_not_clear or keeps_coming_back or collision"
     cd ~/bam_ws/src/core/robot_skills && python3 docs/uptime/recoveries.py --measured /tmp/measured.json --commits robot_skills=<sha> pick_loop_agent=<sha>
 
 `recover_ms` per case is the gap without a command the kind's event logged (`no_command_s`: from the first refused
@@ -89,6 +89,19 @@ ROWS = [
             "10 (the claw is not probed). Its own kind, not bus_timeout: the bus answers, so nothing is waited for. The "
             "cell re-takes the boards at once (STOP + hold where measured, arm-hold's and MoteusClaw.retake's re-take); "
             "the event's detail names the CAN id."},
+    {"kind": "collision", "reason": "collision",
+     "signature": "PlantTrip: collision on J2: residual +4.21 N·m over 3.60 N·m for 12 ms; gravity follow: every arm "
+                  "drive follows gravity (J1 held where measured) until clear_collision (fault_kinds.COLLISION_WORDS, "
+                  "bam_ws 790d6139e collision_follow.py:105)",
+     "sim_test": TESTS + "test_a_collision_follows_gravity_is_released_where_pushed_readied_and_the_loop_picks_on",
+     "cases": ["collision_pushed/", "collision_leaning/"], "status": "sim_proven",
+     "why": "The always-on collision controller (bam_rack_twin collision_follow.py) latches GRAVITY FOLLOW (kp 0 + "
+            "gravity FF + kd; Zach 2026-11-30: never hold pushing, never limp) and refuses every write. The plant's "
+            "clear_collision refuses 'collision: arm still moving' while a drive is over 0.02 rad/s or a residual was over "
+            "its contact line in the last 0.5 s (AskTheCellToClear RUNNING), then holds stiff where MEASURED; the tree "
+            "walks to READY from there (8 / -6 deg pushed in the sim, no step) and, with an object held, places it from "
+            "READY, never from where it was pushed (Zach 2026-12-03). recover_ms is mostly the scripted contact (0.4 s "
+            "'pushed', 0.8 s 'leaning') plus the 0.5 s quiet line."},
 ]
 NOT_AUTO = [
     {"kind": "wrist_tracking_trip with a real board fault", "reason": "wrist_tracking", "case": "wrist_board_fault/",
@@ -109,6 +122,10 @@ NOT_AUTO = [
             "single-missing-reply trip was CAN 13, C1); the reason names the CAN id"},
     {"kind": "the board that missed its reply is silent alone", "reason": "board_missing_reply",
      "case": "missing_reply_board_gone/", "why": "still silent alone past 2 s: the board is gone (power, connector)"},
+    {"kind": "a collision not clear within await_clear's window", "reason": "collision", "case": "collision_stays/",
+     "sim_test": TESTS + "test_a_collision_still_in_contact_past_its_window_ends_the_run_with_its_reason",
+     "why": "clear_collision still refuses after await_clear's CLEAR_WAIT_S (15 s; 2 s in the test): something keeps "
+            "pushing, the refusal stands, the arm is left following and a human looks"},
     {"kind": "the same kind past the cap", "reason": "wrist_tracking",
      "case": None, "sim_test": TESTS + "test_a_wrist_trip_that_keeps_coming_back_ends_the_run_past_the_cap",
      "why": "a fourth recovery of one kind in 600 s (trip_recover.py's --session-trip-recover 3)"},

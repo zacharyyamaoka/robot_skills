@@ -1,9 +1,9 @@
 {
  "schema": "robot_skills/uptime-recoveries/1",
- "written_utc": "2026-12-03T16:01:57Z",
+ "written_utc": "2026-12-03T17:54:30Z",
  "commits": {
-  "robot_skills": "289370d",
-  "pick_loop_agent": "ecdff70"
+  "robot_skills": "1bb8951",
+  "pick_loop_agent": "84b8e25"
  },
  "source": "fault_census.json (f76c599): the arm faults by downtime; kind 1 (watchdog) was done in d6aae11",
  "cell": "pick_loop_agent sim cell (ur5e_robotiq kinematic, 500 hz control), N1 = planning every control period, N25 = 20 hz planning; each case measured once (the sim is deterministic)",
@@ -227,6 +227,46 @@
     "missing_reply_claw/N25/carry": 108.0,
     "missing_reply_claw/N25/planning": 108.0
    }
+  },
+  {
+   "kind": "collision",
+   "reason": "collision",
+   "signature": "PlantTrip: collision on J2: residual +4.21 N\u00b7m over 3.60 N\u00b7m for 12 ms; gravity follow: every arm drive follows gravity (J1 held where measured) until clear_collision (fault_kinds.COLLISION_WORDS, bam_ws 790d6139e collision_follow.py:105)",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_collision_follows_gravity_is_released_where_pushed_readied_and_the_loop_picks_on",
+   "status": "sim_proven",
+   "why": "The always-on collision controller (bam_rack_twin collision_follow.py) latches GRAVITY FOLLOW (kp 0 + gravity FF + kd; Zach 2026-11-30: never hold pushing, never limp) and refuses every write. The plant's clear_collision refuses 'collision: arm still moving' while a drive is over 0.02 rad/s or a residual was over its contact line in the last 0.5 s (AskTheCellToClear RUNNING), then holds stiff where MEASURED; the tree walks to READY from there (8 / -6 deg pushed in the sim, no step) and, with an object held, places it from READY, never from where it was pushed (Zach 2026-12-03). recover_ms is mostly the scripted contact (0.4 s 'pushed', 0.8 s 'leaning') plus the 0.5 s quiet line.",
+   "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
+   "event": "collision_released_readied",
+   "recover_ms": {
+    "collision_leaning/N1/approach": 1302.0,
+    "collision_leaning/N1/carry": 1302.0,
+    "collision_leaning/N25/approach": 1396.0,
+    "collision_leaning/N25/carry": 1382.0,
+    "collision_pushed/N1/approach": 902.0,
+    "collision_pushed/N1/carry": 902.0,
+    "collision_pushed/N25/approach": 996.0,
+    "collision_pushed/N25/carry": 982.0
+   },
+   "back_at_ready_ms": {
+    "collision_leaning/N1/approach": 1732.0,
+    "collision_leaning/N1/carry": 2182.0,
+    "collision_leaning/N25/approach": 1828.0,
+    "collision_leaning/N25/carry": 2264.0,
+    "collision_pushed/N1/approach": 1332.0,
+    "collision_pushed/N1/carry": 1782.0,
+    "collision_pushed/N25/approach": 1428.0,
+    "collision_pushed/N25/carry": 1864.0
+   },
+   "bound_ms": {
+    "collision_leaning/N1/approach": 1312.0,
+    "collision_leaning/N1/carry": 1312.0,
+    "collision_leaning/N25/approach": 1408.0,
+    "collision_leaning/N25/carry": 1408.0,
+    "collision_pushed/N1/approach": 912.0,
+    "collision_pushed/N1/carry": 912.0,
+    "collision_pushed/N25/approach": 1008.0,
+    "collision_pushed/N25/carry": 1008.0
+   }
   }
  ],
  "not_auto_recoverable": [
@@ -363,6 +403,23 @@
     "missing_reply_board_gone/N25/planning": {
      "ended": "board_missing_reply: CAN [13] silent alone for 2.05 s, over the 2 s window: the board is gone (power, connector), not a lost frame",
      "ended_after_ms": 2052.0
+    }
+   }
+  },
+  {
+   "kind": "a collision not clear within await_clear's window",
+   "reason": "collision",
+   "status": "not_auto_recoverable",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_collision_still_in_contact_past_its_window_ends_the_run_with_its_reason",
+   "why": "clear_collision still refuses after await_clear's CLEAR_WAIT_S (15 s; 2 s in the test): something keeps pushing, the refusal stands, the arm is left following and a human looks",
+   "ended": {
+    "collision_stays/N1/approach": {
+     "ended": "collision: arm still moving (a residual over its contact line 0.00 s ago, under 0.5 s); gravity follow kept, after 2.0 s of gravity follow (await_clear's 2 s): the arm is left following, a human looks",
+     "ended_after_ms": 2004.0
+    },
+    "collision_stays/N25/approach": {
+     "ended": "collision: arm still moving (a residual over its contact line 0.00 s ago, under 0.5 s); gravity follow kept, after 2.0 s of gravity follow (await_clear's 2 s): the arm is left following, a human looks",
+     "ended_after_ms": 2048.0
     }
    }
   },

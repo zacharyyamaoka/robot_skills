@@ -95,6 +95,62 @@
   "ended": "bus_lost: no reply for 2.05 s, over the 2 s recovery window: the adapter or the bus needs its own reset",
   "ended_after_ms": 2052.0
  },
+ "collision_leaning/N1/approach": {
+  "back_at_ready_ms": 1732.0,
+  "bound_ms": 1312.0,
+  "no_command_ms": 1302.0,
+  "writes_refused_ms": 1300.0
+ },
+ "collision_leaning/N1/carry": {
+  "back_at_ready_ms": 2182.0,
+  "bound_ms": 1312.0,
+  "no_command_ms": 1302.0,
+  "writes_refused_ms": 1300.0
+ },
+ "collision_leaning/N25/approach": {
+  "back_at_ready_ms": 1828.0,
+  "bound_ms": 1408.0,
+  "no_command_ms": 1396.0,
+  "writes_refused_ms": 1346.0
+ },
+ "collision_leaning/N25/carry": {
+  "back_at_ready_ms": 2264.0,
+  "bound_ms": 1408.0,
+  "no_command_ms": 1382.0,
+  "writes_refused_ms": 1332.0
+ },
+ "collision_pushed/N1/approach": {
+  "back_at_ready_ms": 1332.0,
+  "bound_ms": 912.0,
+  "no_command_ms": 902.0,
+  "writes_refused_ms": 900.0
+ },
+ "collision_pushed/N1/carry": {
+  "back_at_ready_ms": 1782.0,
+  "bound_ms": 912.0,
+  "no_command_ms": 902.0,
+  "writes_refused_ms": 900.0
+ },
+ "collision_pushed/N25/approach": {
+  "back_at_ready_ms": 1428.0,
+  "bound_ms": 1008.0,
+  "no_command_ms": 996.0,
+  "writes_refused_ms": 946.0
+ },
+ "collision_pushed/N25/carry": {
+  "back_at_ready_ms": 1864.0,
+  "bound_ms": 1008.0,
+  "no_command_ms": 982.0,
+  "writes_refused_ms": 932.0
+ },
+ "collision_stays/N1/approach": {
+  "ended": "collision: arm still moving (a residual over its contact line 0.00 s ago, under 0.5 s); gravity follow kept, after 2.0 s of gravity follow (await_clear's 2 s): the arm is left following, a human looks",
+  "ended_after_ms": 2004.0
+ },
+ "collision_stays/N25/approach": {
+  "ended": "collision: arm still moving (a residual over its contact line 0.00 s ago, under 0.5 s); gravity follow kept, after 2.0 s of gravity follow (await_clear's 2 s): the arm is left following, a human looks",
+  "ended_after_ms": 2048.0
+ },
  "missing_reply_board_gone/N1/planning": {
   "ended": "board_missing_reply: CAN [13] silent alone for 2.00 s, over the 2 s window: the board is gone (power, connector), not a lost frame",
   "ended_after_ms": 2004.0
