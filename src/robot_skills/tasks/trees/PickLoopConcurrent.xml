@@ -10,7 +10,10 @@
      else the active clock + the plan lead; from the hold when the arm is at rest) and published whole.
      ExecuteForever takes {next_plan} with the stock SetBlackboard and UnsetBlackboard (ruling R5: no take-and-clear
      leaf) and keeps ExecuteGraspMotion going on it, whose first row submits it to start exactly at that hand-over
-     time; with nothing to execute, nothing to plan from and the arm at rest off ready it sends the arm to ready.
+     time; it counts each verdict into {history} as it comes (CountEachVerdict, every tick while the pick
+     moves), so a pick ranked while a regrasp still runs knows the miss before it, as the hand-rolled loop does (found by
+     stage 4's parity run, 2026-12-03; Zach, 2026-12-02, ruling R18: N = 1 "must reproduce the single-loop behaviour
+     exactly"); with nothing to execute, nothing to plan from and the arm at rest off ready it sends the arm to ready.
      Only ExecuteForever commands the controller. A plan the controller refuses (late, discontinuous) leaves its
      proposals unused by their stamp; the next one is planned from rest once the arm stops.
      All three loops are ticked every control period: a waiting loop costs a few conditions. None of them completes;
@@ -148,12 +151,15 @@
                                 <ForceSuccess name="RunOrGiveUp">
                                   <Sequence name="RunGraspMotion">
                                     <ForceSuccess name="UntilTheAttemptIsOver">
-                                      <ReactiveSequence name="ReactWhileMoving">
-                                        <SubTree ID="ExecuteGraspMotion" _thread="control" plan="{plan}" jtc="{jtc}" grasp_status="{grasp_status}"
-                                                 state="{state}" stopping="false" decision_lead_ticks="{decision_lead_ticks}"
-                                                 executing="{executing}" outcome="{outcome}" attempt="{attempt}"
-                                                 submission="{submission}"/>
-                                        <StillMoving jtc="{jtc}" executing="{executing}"/>
+                                      <ReactiveSequence name="CountWhileMoving">
+                                        <Tally name="CountEachVerdict" outcome="{outcome}" history="{history}" picks_done="{picks_done}"/>
+                                        <ReactiveSequence name="ReactWhileMoving">
+                                          <SubTree ID="ExecuteGraspMotion" _thread="control" plan="{plan}" jtc="{jtc}" grasp_status="{grasp_status}"
+                                                   state="{state}" stopping="false" decision_lead_ticks="{decision_lead_ticks}"
+                                                   executing="{executing}" outcome="{outcome}" attempt="{attempt}"
+                                                   submission="{submission}"/>
+                                          <StillMoving jtc="{jtc}" executing="{executing}"/>
+                                        </ReactiveSequence>
                                       </ReactiveSequence>
                                     </ForceSuccess>
                                     <OutcomeIs outcome="{outcome}" result="success"/>

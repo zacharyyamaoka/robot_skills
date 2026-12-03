@@ -743,18 +743,27 @@ def score_attempt(plan: PlanBundle, point: str, grasp_status: GraspStatus | None
 
 
 def tally(outcome: PickOutcome | None, history: PickHistory | None) -> tuple[PickHistory, int]:
-    """(history with a closed outcome counted in, picks done = successes so far).
+    """(history with an outcome's scored attempts counted in, picks done = successes so far).
 
-    Nothing changes for no outcome, one still pending, or one already counted (by bundle id): calling it every tick
-    is safe. The two reset rules are the hand-rolled loop's: the misses of a perception cycle are forgotten on a
-    success and when the arm goes to ready for a fresh image (loop.py:561, :593, :609); the failed tries per object
-    never are (:1425). A pick that was refused, cancelled or lost adds no attempt of its own."""
+    Each scored attempt is counted once, as soon as it is scored, also while its bundle is still pending (a miss
+    whose regrasp still runs). Nothing changes for no outcome, one with nothing new scored, or one already counted:
+    calling it every tick is safe. WHY as they are scored (exposed by stage 4's PickLoopConcurrent parity run,
+    2026-12-03; Zach, 2026-12-02, ruling R18: N = 1 "must reproduce the single-loop behaviour exactly"): the hand-rolled
+    loop counts a miss the moment it is decided (loop.py `_close_attempt`), and the next pick ranked while the regrasp
+    still runs must see it. The two reset rules are the hand-rolled loop's: the misses of a perception cycle are
+    forgotten on a success and when the arm goes to ready for a fresh image (loop.py:561, :593, :609); the failed
+    tries per object never are (:1425). A pick that was refused, cancelled or lost adds no attempt of its own; a closed
+    bundle is still marked as counted."""
     history = history or PickHistory()
-    if outcome is None or outcome.result == "pending" or outcome.bundle_id == history.tallied:
+    if outcome is None:
+        return history, history.successes
+    counted = history.tallied_attempts if outcome.bundle_id == history.tallied else 0
+    new = outcome.attempts[counted:]
+    if not new and (outcome.result == "pending" or outcome.bundle_id == history.tallied):
         return history, history.successes
     successes, failures, failed = history.successes, history.failures, history.failed
     tries = dict(history.attempts_by_object)
-    for attempt in outcome.attempts:
+    for attempt in new:
         if attempt.result == "success":
             successes += 1
             failed = ()
@@ -764,9 +773,10 @@ def tally(outcome: PickOutcome | None, history: PickHistory | None) -> tuple[Pic
         tries[attempt.object_id] = tries.get(attempt.object_id, 0) + 1
         if attempt.reaction == "ready":
             failed = ()
-    counted = PickHistory(successes=successes, failures=failures, attempts=successes + failures, failed=failed,
-                          attempts_by_object=tries, tallied=outcome.bundle_id)
-    return counted, successes
+    counted_history = PickHistory(successes=successes, failures=failures, attempts=successes + failures, failed=failed,
+                                  attempts_by_object=tries, tallied=outcome.bundle_id,
+                                  tallied_attempts=len(outcome.attempts))
+    return counted_history, successes
 
 
 def stop_reason_of(reason: Any, picks_done: Any, empty_looks: Any, outcome: PickOutcome | None, *,
