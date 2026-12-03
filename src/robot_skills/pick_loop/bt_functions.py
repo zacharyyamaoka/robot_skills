@@ -742,7 +742,8 @@ def score_attempt(plan: PlanBundle, point: str, grasp_status: GraspStatus | None
     return PickOutcome(bundle_id=outcome.bundle_id, result=result, decided=marks, attempts=scored), attempt
 
 
-def tally(outcome: PickOutcome | None, history: PickHistory | None) -> tuple[PickHistory, int]:
+def tally(outcome: PickOutcome | None, history: PickHistory | None, *,
+          unplaced: bool = False) -> tuple[PickHistory, int]:
     """(history with an outcome's scored attempts counted in, picks done = successes so far).
 
     Each scored attempt is counted once, as soon as it is scored, also while its bundle is still pending (a miss
@@ -753,10 +754,20 @@ def tally(outcome: PickOutcome | None, history: PickHistory | None) -> tuple[Pic
     still runs must see it. The two reset rules are the hand-rolled loop's: the misses of a perception cycle are
     forgotten on a success and when the arm goes to ready for a fresh image (loop.py:561, :593, :609); the failed
     tries per object never are (:1425). A pick that was refused, cancelled or lost adds no attempt of its own; a closed
-    bundle is still marked as counted."""
+    bundle is still marked as counted.
+
+    `unplaced=True` (only Recover's NoPlaceForWhatIsHeld asks): a stranded outcome is the attempt the run ends with, the
+    object in the hand and no place. It is counted once as an attempt with no verdict, neither a success nor a failure,
+    as the ledger leaves it. WHY (dispatcher ruling R27, 2026-12-03: "ledger and {history} must agree on every run";
+    independent check 1 of stage 4): only on that path, so no tally ticked before Recover settles the hand counts it."""
     history = history or PickHistory()
     if outcome is None:
         return history, history.successes
+    if unplaced:
+        if outcome.result != "stranded" or history.unplaced_bundle == outcome.bundle_id:
+            return history, history.successes
+        return replace(history, unplaced=history.unplaced + 1, attempts=history.attempts + 1,
+                       unplaced_bundle=outcome.bundle_id), history.successes
     counted = history.tallied_attempts if outcome.bundle_id == history.tallied else 0
     new = outcome.attempts[counted:]
     if not new and (outcome.result == "pending" or outcome.bundle_id == history.tallied):
@@ -773,9 +784,10 @@ def tally(outcome: PickOutcome | None, history: PickHistory | None) -> tuple[Pic
         tries[attempt.object_id] = tries.get(attempt.object_id, 0) + 1
         if attempt.reaction == "ready":
             failed = ()
-    counted_history = PickHistory(successes=successes, failures=failures, attempts=successes + failures, failed=failed,
-                                  attempts_by_object=tries, tallied=outcome.bundle_id,
-                                  tallied_attempts=len(outcome.attempts))
+    counted_history = replace(history, successes=successes, failures=failures,
+                              attempts=successes + failures + history.unplaced, failed=failed,
+                              attempts_by_object=tries, tallied=outcome.bundle_id,
+                              tallied_attempts=len(outcome.attempts))
     return counted_history, successes
 
 

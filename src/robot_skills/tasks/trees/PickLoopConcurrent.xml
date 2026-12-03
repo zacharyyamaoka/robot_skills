@@ -272,6 +272,7 @@
       <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
       <inout_port name="history" type="PickHistory">the counts the trees decide on</inout_port>
       <output_port name="picks_done" type="int">successes so far</output_port>
+      <input_port name="unplaced" type="bool" default="false">true: count the stranded attempt the run ends with, once, with no verdict</input_port>
     </Action>
     <SubTree ID="ExecuteGraspMotion">
       <input_port name="plan" type="PlanBundle">the pick bundle to hand over and react on</input_port>

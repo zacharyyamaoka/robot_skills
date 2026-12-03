@@ -63,7 +63,10 @@
        just deal with it, and then the behavior tree just keeps on ticking"): the trees decide on {history}
        (max_attempts, the rank's memory of misses), and a fault halted the only Tally, so it under-counted after
        every fault. After the hand is settled, so a stranded pick is counted once, as settled; Tally counts a bundle
-       once, so an attempt already tallied is not counted again;
+       once, so an attempt already tallied is not counted again. A held object with no place is counted inside
+       NoPlaceForWhatIsHeld (TallyTheUnplacedAttempt, `unplaced`): an attempt with no verdict, as the ledger leaves the
+       run that ends object_in_hand (R27: "ledger and {history} must agree on every run"; independent check 1 of
+       stage 4, 2026-12-03);
      - the proposals the faulted pick was planned from are marked spent (MarkSpent on {ranked}): the next pick looks
        again. WHY (Zach, 2026-12-02, ruling R20, and found by stage 2's R20 scenarios, 2026-12-02): after a fault the scene that photo
        shows is gone (the object settled, placed or knocked), and once no held segment carries its image stamp its
@@ -187,7 +190,11 @@
               <StillMoving name="WaitPlaced" jtc="{jtc}" executing="{executing}"/>
             </Sequence>
             <ForceFailure name="NoPlaceForWhatIsHeld">
-              <SetBlackboard value="{object_in_hand}" output_key="recover_refused"/>
+              <Sequence name="CountWhatIsHeldThenRefuse">
+                <Tally name="TallyTheUnplacedAttempt" outcome="{outcome}" history="{history}" picks_done="{picks_done}"
+                       unplaced="{always_true}"/>
+                <SetBlackboard value="{object_in_hand}" output_key="recover_refused"/>
+              </Sequence>
             </ForceFailure>
           </Fallback>
           <Tally name="TallyTheFaultedAttempt" outcome="{outcome}" history="{history}" picks_done="{picks_done}"/>
@@ -267,6 +274,7 @@
       <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
       <inout_port name="history" type="PickHistory">the counts the trees decide on</inout_port>
       <output_port name="picks_done" type="int">successes so far</output_port>
+      <input_port name="unplaced" type="bool" default="false">true: count the stranded attempt the run ends with, once, with no verdict</input_port>
     </Action>
     <SubTree ID="Recover">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>

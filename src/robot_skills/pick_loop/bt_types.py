@@ -497,11 +497,13 @@ class PickHistory:
 
     successes: int = 0
     failures: int = 0
-    attempts: int = 0  # scored attempts: successes + failures
+    attempts: int = 0  # successes + failures + unplaced
     failed: tuple[FailedAttempt, ...] = ()  # misses of this perception cycle: emptied on a success and on a ready reaction
     attempts_by_object: Mapping[str, int] = field(default_factory=dict)  # failed tries per object: never reset
     tallied: str = ""  # the last bundle id counted
     tallied_attempts: int = 0  # how many of that bundle's scored attempts are counted (a pending bundle's too)
+    unplaced: int = 0  # attempts the run ended with the object in the hand and no place: no verdict (R27)
+    unplaced_bundle: str = ""  # the last bundle counted unplaced
 
 
 __all__ = [
