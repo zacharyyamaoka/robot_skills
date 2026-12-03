@@ -12,6 +12,10 @@ asks the cell to clear it FIRST and only then waits for the arm held and writes 
 boards_silent_at_start came last (the coordinator, 2026-12-03, lowest priority): a start refused with nothing commanded.
 board_missing_reply after it (run 145431, 385 s: the claw's reply stale at the held start, the arm braked; the
 coordinator's OWNERSHIP_1203.md: every other single-missing-reply trip was CAN 13, C1, suspected its connector).
+collision after them (Zach, 2026-12-03: "make sure our collision detection controller is always running now as part of
+our standard control loop. IF it detects collision it should go into gravity compensation mode. and then eventually the
+arm auto recovery behaviour tree should then make it return back to the ready position"): not a census kind but a
+latched stop all the same; the controller is the "Collision detection in control loop" session's (bam_rack_twin).
 
 Every reason has its own event name, so the run's events say which fault cost how long (`no_command_s`: Zach,
 2026-12-03, Daily Note "Add auto recovery": "Its important to just log it as an even in this case basically").
@@ -41,6 +45,22 @@ BOARDS_SILENT = "boards_silent_at_start"
 #: brakes otherwise; writes refused until the cell re-takes the boards (STOP + hold where measured). Not a bus timeout:
 #: the bus answers, so nothing is waited for. The same board again and again is its connector, not a lost frame
 BOARD_MISSING_REPLY = "board_missing_reply"
+#: the collision controller (always on in the control loop) saw a joint's torque residual over its threshold for its
+#: dwell: the plant LATCHES gravity follow (kp 0 + gravity feed-forward + kd; Zach's standing ruling 2026-11-30: never
+#: hold while pushing, never limp) and refuses every write until the cell clears it. The plant's `clear_collision`
+#: refuses "collision: arm still moving" while any drive is over 0.02 rad/s or a residual was over its contact line in
+#: the last 0.5 s; then it holds stiff at the MEASURED pose and resets the watch. `await_clear` waits 15 s at most, then
+#: its refusal stands and the run ends (arm_plant.py:1223, collision_follow.py:81-85, 285)
+COLLISION = "collision"
+
+#: the plant's words for a collision (`str.format` with joint, residual, line, dwell_ms), the one place they are written
+#: here: bam_ws origin/main 790d6139e, bam_rack_twin hardware/collision_follow.py:105 `collision_message` (the controller,
+#: the "Collision detection in control loop" session). The joint is one of COLLISION_JOINTS (J1 is never judged). The held
+#: PlantTrip appends COLLISION_HELD (arm_plant.py:1157). With follow off the same words end "logged only (collision follow
+#: off)": a log line, not a fault, so SIGNATURES must not read it
+COLLISION_WORDS = "collision on {joint}: residual {residual:+.2f} N·m over {line:.2f} N·m for {dwell_ms:.0f} ms; gravity follow"
+COLLISION_HELD = ": every arm drive follows gravity (J1 held where measured) until clear_collision"
+COLLISION_JOINTS = ("J2", "C1", "W1", "W2", "W3")
 
 #: reason -> the event Recover's RecordRecovery writes on the loop lane once it is recovered (Recover.xml names the same;
 #: tests/test_fault_kinds.py checks the two agree)
@@ -52,12 +72,16 @@ EVENTS = {
     OVER_TEMPERATURE: "over_temperature_cooled",
     BOARDS_SILENT: "boards_silent_reset",
     BOARD_MISSING_REPLY: "missing_reply_retaken",
+    COLLISION: "collision_released_readied",
 }
 
 #: reason -> the plant's words, as the live loop writes them (fault_census.json `signature`; the live runtime's
 #: hardware/ files at armhold-c4f6d30ef, file:line in each comment). Checked in this order: a bus failure's words name
 #: the boards' modes after the probe ("mode 11"), so bus is matched before the watchdog.
 SIGNATURES = (
+    # COLLISION_WORDS (collision_follow.py:105): starts with a judged joint's residual AND says it follows gravity; the
+    # log-only form ("; logged only (collision follow off)") is not a stop
+    (COLLISION, re.compile(r"^collision on (J2|C1|W1|W2|W3): residual .*; gravity follow")),
     # fivebar_plant.py:2267 (`what`), raised by _lost_exchange (2918-2972); the held start's own (fivebar_plant.py:1353)
     (BUS_TIMEOUT, re.compile(r"bus exchange failed \(TimeoutError|held start: the hold exchange failed \(TimeoutError")),
     # fivebar_plant.py:2643-2646 (_judge: a board missing after _tolerate, 2716) -> _lost_exchange (2918); wrist_plant.py:436-438.
@@ -95,5 +119,5 @@ def reason_of(words: str) -> str | None:
     return None
 
 
-__all__ = ["BOARDS_SILENT", "BOARD_MISSING_REPLY", "BUS_TIMEOUT", "EVENTS", "OFF_READY", "OVER_TEMPERATURE", "SIGNATURES",
+__all__ = ["BOARDS_SILENT", "BOARD_MISSING_REPLY", "BUS_TIMEOUT", "COLLISION", "COLLISION_HELD", "COLLISION_JOINTS", "COLLISION_WORDS", "EVENTS", "OFF_READY", "OVER_TEMPERATURE", "SIGNATURES",
            "WATCHDOG", "WRIST_TRACKING", "missing_boards", "reason_of"]

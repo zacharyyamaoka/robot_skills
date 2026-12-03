@@ -13,6 +13,7 @@ from robot_skills.pick_loop.fault_kinds import (
     BOARD_MISSING_REPLY,
     BOARDS_SILENT,
     BUS_TIMEOUT,
+    COLLISION,
     OFF_READY,
     OVER_TEMPERATURE,
     WATCHDOG,
@@ -51,12 +52,38 @@ WORDS = [
     # a missing reply whose probe finds a board in its timeout mode is still the missing reply first (the plant's cause)
     ("CAN [13] did not reply; J2 and C1 braked, J1 left as it was; each board alone after the hold: CAN 12 mode 11 "
      "fault 0, CAN 13 silent, CAN 11 mode 10", BOARD_MISSING_REPLY),
+    # the collision controller's words (bam_ws 790d6139e, collision_follow.py:105 collision_message), plain and as the held
+    # PlantTrip (arm_plant.py:1157), on every judged joint
+    *[(fault_kinds.COLLISION_WORDS.format(joint=joint, residual=residual, line=line, dwell_ms=12), COLLISION)
+      for joint, residual, line in (("J2", 4.21, 3.6), ("C1", -5.0, 4.2), ("W1", 0.93, 0.7), ("W2", -0.61, 0.55),
+                                    ("W3", 0.7, 0.6))],
+    ("collision on C1: residual -5.03 N·m over 4.20 N·m for 40 ms; gravity follow: every arm drive follows gravity (J1 "
+     "held where measured) until clear_collision", COLLISION),
 ]
 
 
 @pytest.mark.parametrize(("words", "reason"), WORDS)
 def test_the_plants_words_name_the_reason(words, reason):
     assert reason_of(words) == reason
+
+
+def test_the_expected_collision_words_are_one_constant():
+    """The plant's words for a collision live in ONE constant (fault_kinds.COLLISION_WORDS), the controller's own
+    (collision_follow.py:105); the signature reads them and the event is collision_released_readied."""
+    words = fault_kinds.COLLISION_WORDS.format(joint="C1", residual=4.567, line=4.2, dwell_ms=10)
+    assert words == "collision on C1: residual +4.57 N·m over 4.20 N·m for 10 ms; gravity follow"
+    assert reason_of(words) == COLLISION and reason_of(words + fault_kinds.COLLISION_HELD) == COLLISION
+    assert fault_kinds.EVENTS[COLLISION] == "collision_released_readied"
+
+
+def test_a_collision_only_logged_or_on_an_unjudged_joint_is_no_fault():
+    """With collision follow off the controller logs the same words ending "logged only (collision follow off)": the arm
+    was never put in follow, so it is no stop. J1 is never judged; a mention of the detector is no collision."""
+    logged = "collision on J2: residual +4.21 N·m over 3.60 N·m for 12 ms; logged only (collision follow off)"
+    assert reason_of(logged) is None
+    assert reason_of("collision on J1: residual +9.00 N·m over 3.60 N·m for 12 ms; gravity follow") is None
+    assert reason_of("collision detector armed on J2, C1, W1, W2, W3") is None
+    assert reason_of("the arm: collision on J2: residual +4.21 N·m over 3.60 N·m for 12 ms; gravity follow") is None
 
 
 def test_words_of_no_kind_name_none():
@@ -78,7 +105,9 @@ def _kinds_logged() -> dict:
     log = next(node for node in root.iter("Fallback") if node.get("name") == "LogItsKind")
     logged = {}
     for branch in log:
-        fault_is, record = list(branch)
+        # a kind may mark more after its event (collision sets {collided}); the first two are the match and the event
+        fault_is, record, *after = list(branch)
+        assert all(node.tag == "SetBlackboard" for node in after), ET.tostring(branch)
         assert fault_is.tag == "FaultIs" and record.tag == "RecordRecovery", ET.tostring(branch)
         assert fault_is.get("fault") == record.get("fault") == "{cleared_fault}"
         logged[fault_is.get("reason")] = record.get("event")
@@ -99,3 +128,15 @@ def test_recover_clears_every_latched_kind_first_and_never_waits_on_one():
     kinds = set(fault_kinds.EVENTS)
     assert set(first.get("reason").split(",")) == kinds
     assert set(guard.get("reason").split(",")) == kinds
+
+
+def test_after_a_collision_recover_goes_to_ready_before_it_places():
+    """Zach, 2026-12-03: after a collision "the arm auto recovery behaviour tree should then make it return back to the
+    ready position"; a held object's place path may run into the same obstacle, so READY comes first and the place is
+    from READY. Every other kind keeps its order (SettleTheHand, then ReadyFromHere)."""
+    root = ET.parse(RECOVER).getroot()
+    steps = [node.get("name") for node in next(node for node in root.iter("Sequence") if node.get("name") == "RecoverSteps")]
+    assert steps.index("ReadyFirstAfterACollision") < steps.index("SettleTheHand") < steps.index("ReadyUnlessThere")
+    log = next(node for node in root.iter("Sequence") if node.get("name") == "LogCollision")
+    marks = [node for node in log if node.tag == "SetBlackboard"]
+    assert [(node.get("output_key"), node.get("value")) for node in marks] == [("collided", "{always_true}")]

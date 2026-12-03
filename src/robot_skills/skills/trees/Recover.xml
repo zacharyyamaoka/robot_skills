@@ -20,9 +20,12 @@
        ladder brings them back: RobotDx recover; boards_silent_reset), board_missing_reply (one board's reply missing
        past the plant's lost-reply tolerance, run 145431: held on a lost frame, else braked, until the cell re-takes the
        boards; the bus answers, so nothing is waited for, unlike bus_timeout; missing_reply_retaken, its detail naming
-       the CAN id). The cell may take its time to answer (a bus not
-       answering yet, a board still cooling, a reset ladder running): AskTheCellToClear stays RUNNING, the plant holds,
-       a stop still halts it. WHY clear before waiting (Zach, 2026-12-03, Daily Note "Add auto recovery": "If
+       the CAN id), collision (the always-on collision controller latched gravity follow: kp 0 + gravity feed-forward +
+       kd, never a hold that pushes, never limp, Zach's ruling 2026-11-30; the cell clears it once the arm is still and
+       quiet (no drive over 0.02 rad/s, no residual over its contact line in the last 0.5 s), holding stiff where it is
+       MEASURED; collision_released_readied). The cell may take its time to answer (a
+       bus not answering yet, a board still cooling, a reset ladder running, an arm still moving or in contact under
+       gravity follow): AskTheCellToClear stays RUNNING, the plant holds (or follows), a stop still halts it. WHY clear before waiting (Zach, 2026-12-03, Daily Note "Add auto recovery": "If
        error on joint is watch dog, then 'reset' joint to clear that away in a smart way and then return the status of
        the joints to like good, so the rest of the behaviour tree can continue ... it can happen basically like very
        fast. Its important to just log it as an even"; the uptime brief the same day: "each recovery must take seconds
@@ -31,12 +34,21 @@
        picks_on and test_a_latched_rig_fault_is_cleared_first_logged_and_the_loop_picks_on, red on the old order).
        What the cell refuses to clear (a real board fault code, a bus silent past its window, a board that will not
        cool, an arm a whole rotor turn off READY, boards still silent after the cell's reset tries, one board missing
-       its reply again and again (its connector), the same kind past the cell's cap) ends the run with its reason;
+       its reply again and again (its connector), an arm still pushed past the plant's 15 s wait, the same kind past the
+       cell's cap) ends the run with its reason;
      - every other fault: WaitHeld: the control loop closed the open attempt (CloseOnFault), the arm is held (done, or
        the abort hold), and the plant takes writes again. RetryUntilSuccessful re-ticks it on the next tick, never
        twice in one; then ClearFault asks the cell to clear the fault (sim always clears; the rig's in-session trip
        recovery decides). A refusal on either branch writes {recover_refused} with its reason and fails here: the
        loop's guard then ends the run;
+     - after a collision ({collided}, set where its kind is logged), READY FIRST (ReadyFirstAfterACollision), then the
+       place from READY, and no second ready move (ReadyUnlessThere: the place ends at READY, as ReadyFirst did). WHY
+       (Zach, 2026-12-03: "IF it detects collision it should go into gravity compensation mode. and then eventually the
+       arm auto recovery behaviour tree should then make it return back to the ready position"): the place path from
+       where the arm was pushed may run into the same obstacle, so the arm goes back to READY, the one pose known clear,
+       and places from there. ReadyFromHere plans from the controller's hold, which the control tree's HoldAtMeasured
+       re-seeds at the measured joints every refused period and the cell holds there on release, so the move starts
+       where the push left the arm (sim proof: pick_loop_agent test_a_collision_follows_gravity_..., red on the old tree);
      - SettleTheHand: a stranded object is placed from the hold (PlanPlace, then SettleHand on thread control, which
        scores the attempt settled). No place can be planned: {recover_refused} = the cell's {object_in_hand} (its
        words for it, "object_in_hand"; copied, never a literal, as ruling C2 has every pick tree), R20's one recovery
@@ -61,12 +73,13 @@
   <BehaviorTree ID="Recover">
     <Sequence name="Recover">
       <SetBlackboard name="Recovering" value="{always_true}" output_key="recovering"/>
+      <SetBlackboard name="NoCollisionYet" value="{always_false}" output_key="collided"/>
       <Fallback name="RecoverOrLower">
         <Sequence name="RecoverSteps">
           <Fallback name="ClearFirstOrWaitThenClear">
             <Sequence name="ClearThenHold">
               <FaultIs name="IsALatchedStop" fault="{recover_fault}"
-                       reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply"
+                       reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply,collision"
                 />
               <ClearFault name="AskTheCellToClear" fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}"
                           refused="{recover_refused}"/>
@@ -110,12 +123,17 @@
                   <FaultIs fault="{cleared_fault}" reason="board_missing_reply"/>
                   <RecordRecovery event="missing_reply_retaken" fault="{cleared_fault}"/>
                 </Sequence>
+                <Sequence name="LogCollision">
+                  <FaultIs fault="{cleared_fault}" reason="collision"/>
+                  <RecordRecovery event="collision_released_readied" fault="{cleared_fault}"/>
+                  <SetBlackboard name="Collided" value="{always_true}" output_key="collided"/>
+                </Sequence>
               </Fallback>
             </Sequence>
             <Sequence name="WaitThenClear">
               <Inverter name="NotALatchedStop">
                 <FaultIs fault="{recover_fault}"
-                         reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply"
+                         reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply,collision"
                 />
               </Inverter>
               <RetryUntilSuccessful name="UntilHeld" num_attempts="-1">
@@ -133,6 +151,20 @@
             </Sequence>
           </Fallback>
           <MarkSpent name="SpendThePhotoBeforeTheFault" ranked="{ranked}" spent_stamp="{spent_stamp}"/>
+          <Fallback name="ReadyFirstAfterACollision">
+            <Inverter name="NoCollision">
+              <IsTrue value="{collided}"/>
+            </Inverter>
+            <Sequence name="ReadyFromWherePushed">
+              <UnsetBlackboard name="ForgetLastStart" key="start"/>
+              <UnsetBlackboard name="ForgetLastReady" key="ready"/>
+              <StartFromRest jtc="{jtc}" executing="{executing}" after_abort="true" start="{start}"/>
+              <PlanReady start="{start}" executing="{executing}" ready="{ready}" plan_result="{plan_result}"/>
+              <SubTree ID="SubmitMotion" _thread="control" motion="{ready}" from_rest="true" after_abort="true"
+                       jtc="{jtc}" state="{state}" executing="{executing}" submission="{submission}"/>
+              <StillMoving name="WaitAtReadyFirst" jtc="{jtc}" executing="{executing}"/>
+            </Sequence>
+          </Fallback>
           <Fallback name="SettleTheHand">
             <Inverter name="NothingStranded">
               <OutcomeIs outcome="{outcome}" result="stranded"/>
@@ -151,15 +183,18 @@
               <SetBlackboard value="{object_in_hand}" output_key="recover_refused"/>
             </ForceFailure>
           </Fallback>
-          <Sequence name="ReadyFromHere">
-            <UnsetBlackboard name="ForgetLastStart" key="start"/>
-            <UnsetBlackboard name="ForgetLastReady" key="ready"/>
-            <StartFromRest jtc="{jtc}" executing="{executing}" after_abort="true" start="{start}"/>
-            <PlanReady start="{start}" executing="{executing}" ready="{ready}" plan_result="{plan_result}"/>
-            <SubTree ID="SubmitMotion" _thread="control" motion="{ready}" from_rest="true" after_abort="true"
-                     jtc="{jtc}" state="{state}" executing="{executing}" submission="{submission}"/>
-            <StillMoving name="WaitAtReady" jtc="{jtc}" executing="{executing}"/>
-          </Sequence>
+          <Fallback name="ReadyUnlessThere">
+            <IsTrue name="AtReadyAfterACollision" value="{collided}"/>
+            <Sequence name="ReadyFromHere">
+              <UnsetBlackboard name="ForgetLastStart" key="start"/>
+              <UnsetBlackboard name="ForgetLastReady" key="ready"/>
+              <StartFromRest jtc="{jtc}" executing="{executing}" after_abort="true" start="{start}"/>
+              <PlanReady start="{start}" executing="{executing}" ready="{ready}" plan_result="{plan_result}"/>
+              <SubTree ID="SubmitMotion" _thread="control" motion="{ready}" from_rest="true" after_abort="true"
+                       jtc="{jtc}" state="{state}" executing="{executing}" submission="{submission}"/>
+              <StillMoving name="WaitAtReady" jtc="{jtc}" executing="{executing}"/>
+            </Sequence>
+          </Fallback>
           <SetBlackboard name="Recovered" value="{always_false}" output_key="recovering"/>
         </Sequence>
         <ForceFailure name="LowerWhenRecoverFails">
