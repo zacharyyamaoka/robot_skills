@@ -1,24 +1,24 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-03T19:00:52Z",
+ "written_utc": "2026-12-03T19:11:51Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-02T19:00:52Z",
-   "2026-12-03T19:00:52Z"
+   "2026-12-02T19:11:51Z",
+   "2026-12-03T19:11:51Z"
   ],
   "last_7d": [
-   "2026-11-26T19:00:52Z",
-   "2026-12-03T19:00:52Z"
+   "2026-11-26T19:11:51Z",
+   "2026-12-03T19:11:51Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-03T19:00:52Z"
+   "2026-12-03T19:11:51Z"
   ]
  },
  "uptime_pct_24h": 14.54,
  "uptime_pct_7d": 3.03,
- "uptime_pct_since_first_session": 11.2,
+ "uptime_pct_since_first_session": 11.15,
  "picking_s_24h": 12562,
  "downtime_s_24h": 73838,
  "picking_s_7d": 18338,
@@ -34,7 +34,7 @@
  "top5_by_downtime_24h": [
   {
    "id": "planned_hold",
-   "downtime_s": 21099,
+   "downtime_s": 21758,
    "count": null
   },
   {
@@ -49,7 +49,7 @@
   },
   {
    "id": "wrist_tracking_trip",
-   "downtime_s": 9761,
+   "downtime_s": 9355,
    "count": 23
   },
   {
@@ -61,12 +61,12 @@
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 441224,
+   "downtime_s": 440565,
    "count": 1
   },
   {
    "id": "planned_hold",
-   "downtime_s": 58847,
+   "downtime_s": 59506,
    "count": 41
   },
   {
@@ -88,7 +88,7 @@
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 441224,
+   "downtime_s": 440565,
    "downtime_s_24h": 0,
    "count_7d": 1
   },
@@ -101,7 +101,7 @@
   {
    "id": "wrist_tracking_trip",
    "downtime_s": 12567,
-   "downtime_s_24h": 9761,
+   "downtime_s_24h": 9355,
    "count_7d": 28
   },
   {
@@ -166,7 +166,7 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 441224,
+   "downtime_s_7d": 440565,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
@@ -221,7 +221,7 @@
    "count_7d": 28,
    "in_session_recovered_24h": 11,
    "in_session_recovered_7d": 11,
-   "downtime_s_24h": 9761,
+   "downtime_s_24h": 9355,
    "downtime_s_7d": 12567,
    "recovered_by": "Held stop. In-session: trip_recover.py (--session-trip-recover 3, on since 12-03 ~02:xxZ) walks to the park and continues - 8 recovered in-session in 7 d. Past N or a re-trip: session ends -> launcher stock return-home (auto).",
    "recovery_observed_7d": {
@@ -491,11 +491,11 @@
    "detected_at": [
     "/home/bam/bam_rig_plans_live/pick_fast/lift_drop_loop.sh:106-107"
    ],
-   "count_24h": 11,
+   "count_24h": 9,
    "count_7d": 12,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 1804,
+   "downtime_s_24h": 1551,
    "downtime_s_7d": 2190,
    "recovered_by": "Automatic: retries every 60 s.",
    "recovery_observed_7d": {
@@ -582,7 +582,7 @@
    "detected_at": [
     "/home/bam/bam_rig_plans_live/pick_fast/lift_drop_session.sh:42,51"
    ],
-   "count_24h": 16,
+   "count_24h": 14,
    "count_7d": 17,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
@@ -741,14 +741,14 @@
    ],
    "count_24h": null,
    "count_7d": 41,
-   "downtime_s_24h": 21099,
-   "downtime_s_7d": 58847,
+   "downtime_s_24h": 21758,
+   "downtime_s_7d": 59506,
    "breakdown_s_24h": {
     "calibration / experiments on the arm": 3792,
     "rack slot yield (shared 24 V supply; retired 12-03)": 5290,
     "coordinator ends a session to switch chooser": 16,
     "pin switch / launcher reload / film review": 774,
-    "Zach's hardware work (arm moved on the rack; re-commission)": 11227
+    "Zach's hardware work (arm moved on the rack; re-commission)": 11886
    },
    "breakdown_s_7d": {
     "pin switch / launcher reload / film review": 12222,
@@ -758,7 +758,7 @@
     "coordinator diagnosis hold (item-starved / systematic miss)": 13995,
     "coordinator ends a session to switch chooser": 226,
     "rack slot yield (shared 24 V supply; retired 12-03)": 5290,
-    "Zach's hardware work (arm moved on the rack; re-commission)": 11227
+    "Zach's hardware work (arm moved on the rack; re-commission)": 11886
    },
    "recovered_by": "Manual (coordinator removes PAUSE). PAUSEs caused by a fault (braked inspection, return-home deadlock, 3 refused return-homes, the route_clearance hold) are NOT here: they stay on the fault that caused them.",
    "is_arm_fault": false,
@@ -1082,7 +1082,7 @@
   },
   {
    "from": "2026-12-03T15:53:46Z",
-   "to": "2026-12-03T19:00:52Z",
+   "to": "2026-12-03T19:11:51Z",
    "class": "Zach's hardware work (arm moved on the rack; re-commission)",
    "reason": "ARM WORK STOPPED: Zach is physically lowering the arm on the rack (15:53Z, relayed by session 'Robot arm height adjustment'). PAUSE + STOP set by that session; "
   }
