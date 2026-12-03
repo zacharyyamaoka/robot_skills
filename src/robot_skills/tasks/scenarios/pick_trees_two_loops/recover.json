@@ -70,5 +70,14 @@
     "cell": {"latency_s": {"detect": 0.35}, "clear_refuses": "estop_latched"},
     "events": [{"do": "abort", "after": "pick", "nth": 1, "plus_ticks": 40}],
     "expect": {"root": "FAILURE", "placed": [], "scored": [["a", "fail", "aborted"]], "stop_reason": "estop_latched", "recover_refused": "estop_latched", "submits_after_fault": 0, "loops": [["stop", "estop_latched"]]}
+  },
+  "sequential__the_cell_refusing_to_clear_with_an_object_in_the_hand_ends_the_run_with_its_reason": {
+    "why": "R27 on a run Recover cannot save (stage 4 on today's main, 2026-12-03): an abort after the bottom verdict with a in the hand (stranded) and a cell that will not clear: the run ends FAILURE with the cell's reason, a still in the jaw, nothing submitted after the fault; the ledger leaves that attempt with no verdict, so {history} counts it the same way, once. Dispatcher ruling R27, 2026-12-03: \"ledger and {history} must agree on every run\". Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
+    "tree": "PickLoopSequential",
+    "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}, "clear_refuses": "estop_latched"},
+    "events": [{"do": "abort", "after": "place", "nth": 1, "plus_ticks": 20}],
+    "expect": {"root": "FAILURE", "in_jaw": "a", "placed": [], "stop_reason": "estop_latched", "recover_refused": "estop_latched", "submits_after_fault": 0, "loops": [["stop", "estop_latched"]]}
   }
 }
