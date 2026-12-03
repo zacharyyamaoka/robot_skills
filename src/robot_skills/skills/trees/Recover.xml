@@ -7,10 +7,20 @@
      In order:
      - {recovering} is raised (copied from the cell's {always_true}: a bool is never a literal, dispatcher ruling C2,
        2026-12-02), so the hand-down tells the control loop to stop where it reacts;
-     - WaitHeld: the control loop closed the open attempt (CloseOnFault), the arm is held (done, or the abort hold),
-       and the plant takes writes again. RetryUntilSuccessful re-ticks it on the next tick, never twice in one;
-     - ClearFault asks the cell to clear the fault (sim always clears; the rig's in-session trip recovery decides). A
-       refusal writes {recover_refused} with its reason and fails here: the loop's guard then ends the run;
+     - a board watchdog trip (FaultIs watchdog: a board got no command within its watchdog, latched, and refuses
+       every write until one stop resets it) is reset FIRST: ResetTrippedJoints asks the cell to clear it (the cell
+       sends the board's stop on the latched joints), then WaitHeld, then LogWatchdogReset writes one watchdog_reset
+       event with how long no command was taken. WHY reset before waiting (Zach, 2026-12-03, Daily Note "Add auto
+       recovery": "If error on joint is watch dog, then 'reset' joint to clear that away in a smart way and then
+       return the status of the joints to like good, so the rest of the behaviour tree can continue ... it can happen
+       basically like very fast. Its important to just log it as an even"): writes are never taken again until the
+       reset, so the wait-then-clear order below would wait forever (sim proof: pick_loop_agent
+       test_a_watchdog_trip_is_reset_logged_and_the_loop_picks_on, red on the old order);
+     - every other fault: WaitHeld: the control loop closed the open attempt (CloseOnFault), the arm is held (done, or
+       the abort hold), and the plant takes writes again. RetryUntilSuccessful re-ticks it on the next tick, never
+       twice in one; then ClearFault asks the cell to clear the fault (sim always clears; the rig's in-session trip
+       recovery decides). A refusal on either branch writes {recover_refused} with its reason and fails here: the
+       loop's guard then ends the run;
      - SettleTheHand: a stranded object is placed from the hold (PlanPlace, then SettleHand on thread control, which
        scores the attempt settled). No place can be planned: {recover_refused} = the cell's {object_in_hand} (its
        words for it, "object_in_hand"; copied, never a literal, as ruling C2 has every pick tree), R20's one recovery
@@ -37,18 +47,42 @@
       <SetBlackboard name="Recovering" value="{always_true}" output_key="recovering"/>
       <Fallback name="RecoverOrLower">
         <Sequence name="RecoverSteps">
-          <RetryUntilSuccessful name="UntilHeld" num_attempts="-1">
-            <ReactiveSequence name="WaitHeld">
-              <Inverter name="AttemptClosed">
-                <OutcomeIs outcome="{outcome}" result="pending"/>
+          <Fallback name="ResetWatchdogOrWaitThenClear">
+            <Sequence name="ResetWatchdog">
+              <FaultIs name="IsWatchdogTrip" fault="{recover_fault}" reason="watchdog"/>
+              <ClearFault name="ResetTrippedJoints" fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}"
+                          refused="{recover_refused}"/>
+              <RetryUntilSuccessful name="UntilHeld" num_attempts="-1">
+                <ReactiveSequence name="WaitHeld">
+                  <Inverter name="AttemptClosed">
+                    <OutcomeIs outcome="{outcome}" result="pending"/>
+                  </Inverter>
+                  <JtcIs name="ArmHeld" jtc="{jtc}" status="done,aborted"/>
+                  <Inverter name="WritesTaken">
+                    <IsTrue value="{writes_refused}"/>
+                  </Inverter>
+                </ReactiveSequence>
+              </RetryUntilSuccessful>
+              <RecordRecovery name="LogWatchdogReset" event="watchdog_reset" fault="{cleared_fault}"/>
+            </Sequence>
+            <Sequence name="WaitThenClear">
+              <Inverter name="NotAWatchdogTrip">
+                <FaultIs fault="{recover_fault}" reason="watchdog"/>
               </Inverter>
-              <JtcIs name="ArmHeld" jtc="{jtc}" status="done,aborted"/>
-              <Inverter name="WritesTaken">
-                <IsTrue value="{writes_refused}"/>
-              </Inverter>
-            </ReactiveSequence>
-          </RetryUntilSuccessful>
-          <ClearFault fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}" refused="{recover_refused}"/>
+              <RetryUntilSuccessful name="UntilHeld" num_attempts="-1">
+                <ReactiveSequence name="WaitHeld">
+                  <Inverter name="AttemptClosed">
+                    <OutcomeIs outcome="{outcome}" result="pending"/>
+                  </Inverter>
+                  <JtcIs name="ArmHeld" jtc="{jtc}" status="done,aborted"/>
+                  <Inverter name="WritesTaken">
+                    <IsTrue value="{writes_refused}"/>
+                  </Inverter>
+                </ReactiveSequence>
+              </RetryUntilSuccessful>
+              <ClearFault fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}" refused="{recover_refused}"/>
+            </Sequence>
+          </Fallback>
           <MarkSpent name="SpendThePhotoBeforeTheFault" ranked="{ranked}" spent_stamp="{spent_stamp}"/>
           <Fallback name="SettleTheHand">
             <Inverter name="NothingStranded">
@@ -92,6 +126,10 @@
       <output_port name="cleared" type="LoopFault">the fault the cell cleared</output_port>
       <output_port name="refused" type="string">why the cell would not clear it</output_port>
     </Action>
+    <Condition ID="FaultIs" _mock_duration_ms="0">
+      <input_port name="fault" type="LoopFault">the oldest fault not cleared yet; unset when there is none</input_port>
+      <input_port name="reason" type="string">one reason or kind, or a comma list: watchdog, trip, write_refused, ...</input_port>
+    </Condition>
     <Condition ID="IsTrue" _mock_duration_ms="0">
       <input_port name="value" type="">the flag: true, 1 or True pass; anything else, or no value, fails</input_port>
     </Condition>
@@ -118,6 +156,10 @@
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
       <output_port name="ready" type="ReadyMotion">the trajectory to ready and its start</output_port>
       <output_port name="plan_result" type="PlanResult">ok, or why the planner refused</output_port>
+    </Action>
+    <Action ID="RecordRecovery" _mock_duration_ms="0">
+      <input_port name="event" type="string">the event's name on the loop lane, e.g. watchdog_reset</input_port>
+      <input_port name="fault" type="LoopFault">the fault recovered from (Recover's {cleared_fault})</input_port>
     </Action>
     <Action ID="StartFromRest" _mock_duration_ms="0">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
