@@ -57,6 +57,13 @@
        still in the jaw before the guard ends the run;
      - ReadyFromHere: from the controller's hold, also the abort hold (after_abort), to ready; never GoToReady, whose
        HeadingToReady shortcut would take a move that was cut short for one that reached ready (critique 13);
+     - TallyTheFaultedAttempt: the attempt the fault interrupted is counted into {history}, its outcome as the
+       ledger scores it (aborted, tripped, settled at stage fault, or a success the fault caught before PickAndTally's
+       Tally ran). WHY (dispatcher ruling R27, 2026-12-03, from stage 3's report; Zach, 2026-12-02, ruling R20: "you
+       just deal with it, and then the behavior tree just keeps on ticking"): the trees decide on {history}
+       (max_attempts, the rank's memory of misses), and a fault halted the only Tally, so it under-counted after
+       every fault. After the hand is settled, so a stranded pick is counted once, as settled; Tally counts a bundle
+       once, so an attempt already tallied is not counted again;
      - the proposals the faulted pick was planned from are marked spent (MarkSpent on {ranked}): the next pick looks
        again. WHY (Zach, 2026-12-02, ruling R20, and found by stage 2's R20 scenarios, 2026-12-02): after a fault the scene that photo
        shows is gone (the object settled, placed or knocked), and once no held segment carries its image stamp its
@@ -183,6 +190,7 @@
               <SetBlackboard value="{object_in_hand}" output_key="recover_refused"/>
             </ForceFailure>
           </Fallback>
+          <Tally name="TallyTheFaultedAttempt" outcome="{outcome}" history="{history}" picks_done="{picks_done}"/>
           <Fallback name="ReadyUnlessThere">
             <IsTrue name="AtReadyAfterACollision" value="{collided}"/>
             <Sequence name="ReadyFromHere">
@@ -255,6 +263,11 @@
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
     </Action>
+    <Action ID="Tally" _mock_duration_ms="0">
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+      <inout_port name="history" type="PickHistory">the counts the trees decide on</inout_port>
+      <output_port name="picks_done" type="int">successes so far</output_port>
+    </Action>
     <SubTree ID="Recover">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="state" type="JointState">measured joints of this period</input_port>
@@ -271,6 +284,8 @@
       <output_port name="recover_refused" type="string">why the run cannot recover: the cell's reason, or object_in_hand</output_port>
       <input_port name="ranked" type="RankedGrasps">the ranked list the faulted pick was chosen from</input_port>
       <inout_port name="spent_stamp" type="double">image stamp up to which proposals were tried and found unusable</inout_port>
+      <inout_port name="history" type="PickHistory">the counts the trees decide on; Recover tallies the attempt a fault closed into it</inout_port>
+      <output_port name="picks_done" type="int">successes so far</output_port>
       <output_port name="recovering" type="bool">true from the first tick of Recover until the arm is at ready</output_port>
       <output_port name="plan_result" type="PlanResult">ok, or why the planner refused</output_port>
       <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>

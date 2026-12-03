@@ -176,7 +176,7 @@
                            executing="{executing}"
                            outcome="{outcome}" attempt="{attempt}" cleared_fault="{cleared_fault}"
                            recover_refused="{recover_refused}" recovering="{recovering}" plan_result="{plan_result}"
-                           ranked="{ranked}" spent_stamp="{spent_stamp}"
+                           ranked="{ranked}" spent_stamp="{spent_stamp}" history="{history}" picks_done="{picks_done}"
                            submission="{submission}"/>
                 </Fallback>
               </ForceSuccess>
@@ -318,6 +318,8 @@
       <output_port name="recover_refused" type="string">why the run cannot recover: the cell's reason, or object_in_hand</output_port>
       <input_port name="ranked" type="RankedGrasps">the ranked list the faulted pick was chosen from</input_port>
       <inout_port name="spent_stamp" type="double">image stamp up to which proposals were tried and found unusable</inout_port>
+      <inout_port name="history" type="PickHistory">the counts the trees decide on; Recover tallies the attempt a fault closed into it</inout_port>
+      <output_port name="picks_done" type="int">successes so far</output_port>
       <output_port name="recovering" type="bool">true from the first tick of Recover until the arm is at ready</output_port>
       <output_port name="plan_result" type="PlanResult">ok, or why the planner refused</output_port>
       <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
