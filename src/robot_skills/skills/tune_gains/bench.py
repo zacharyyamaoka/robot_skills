@@ -197,6 +197,19 @@ def as_found_won(tuning: Any, joint: str) -> bool:
     return not any(not event.gates.get("rejected") and event.gates.get("beats_as_found") for event in finals)
 
 
+KEPT_TUNER_LABEL = "tuner, about its PD candidate (rejected; the board was kept as found, integral included, nothing written)"
+
+
+def tuner_notes(notes: Any, *, kept: bool) -> list[str]:
+    """pidtuna's own tune notes, labelled as the tuner's view of the PD it would output.
+
+    WHY (CAN 11 dress rehearsal, 2026-12-02): on a keep the board stays as found, integral included, yet pidtuna's fallback note said
+    the as-found kp and kd "come back with the integrator off (ilimit 0)" - true of its rejected PD candidate, false of the board
+    (read back ilimit 1.0). A report never describes a rejected candidate as the controller left on the board."""
+    label = KEPT_TUNER_LABEL if kept else "tuner"
+    return [f"{label}: {note}" for note in notes]
+
+
 def tune_bench(robot: Any, targets: Mapping[str, Any], *, objective: Any, compare_feedforward: bool = True, ff_only: Any = None,
                joints: Any = None, log_root: str | Path, scales: Mapping[str, Any] | None = None,
                allow_board_write: bool = False) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
@@ -268,8 +281,8 @@ def tune_bench(robot: Any, targets: Mapping[str, Any], *, objective: Any, compar
                          "before": score_dict(before), "after": score_dict(after),
                          "held_out_tapes": held_out_names(servo), "log_dir": str(log_dir), "comparison": comparison,
                          "model_stale": stale, "drift": {"terms": changes, "outside_95": stale_terms}, "proposal": None, "canary": None,
-                         "commands": plant.commands, "aborts": plant.aborts, "tune_notes": list(ff_fb.notes)}
-        notes += [f"{joint}: {note}" for note in ff_fb.notes]
+                         "commands": plant.commands, "aborts": plant.aborts, "tune_notes": tuner_notes(ff_fb.notes, kept=kept)}
+        notes += [f"{joint}: {note}" for note in tuner_notes(ff_fb.notes, kept=kept)]
     return tuned, report, notes
 
 
