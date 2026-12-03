@@ -10,6 +10,8 @@ arm trip ending the session at 10-20 min a restart): the arm faults ranked by do
 (or brakes) and LATCHES: it refuses every write until the cell acts (resets, re-takes, cools, re-readies), so Recover
 asks the cell to clear it FIRST and only then waits for the arm held and writes taken (the watchdog's order, Recover.xml).
 boards_silent_at_start came last (the coordinator, 2026-12-03, lowest priority): a start refused with nothing commanded.
+board_missing_reply after it (run 145431, 385 s: the claw's reply stale at the held start, the arm braked; the
+coordinator's OWNERSHIP_1203.md: every other single-missing-reply trip was CAN 13, C1, suspected its connector).
 
 Every reason has its own event name, so the run's events say which fault cost how long (`no_command_s`: Zach,
 2026-12-03, Daily Note "Add auto recovery": "Its important to just log it as an even in this case basically").
@@ -34,6 +36,11 @@ OVER_TEMPERATURE = "over_temperature"
 #: at open, the wrist's boards did not answer on the one bus (nothing commanded): the session takes no write until
 #: RobotDx's reset ladder (io-diagnostics `recover --owner-pid`) has brought them back
 BOARDS_SILENT = "boards_silent_at_start"
+#: one board's reply missing from an exchange the others answered (the plant's lost-reply rule did not tolerate it: two in
+#: a row, or its freshest reply over 100 ms old). The plant holds when every board then answers alone (a lost frame) and
+#: brakes otherwise; writes refused until the cell re-takes the boards (STOP + hold where measured). Not a bus timeout:
+#: the bus answers, so nothing is waited for. The same board again and again is its connector, not a lost frame
+BOARD_MISSING_REPLY = "board_missing_reply"
 
 #: reason -> the event Recover's RecordRecovery writes on the loop lane once it is recovered (Recover.xml names the same;
 #: tests/test_fault_kinds.py checks the two agree)
@@ -44,6 +51,7 @@ EVENTS = {
     OFF_READY: "off_ready_reready",
     OVER_TEMPERATURE: "over_temperature_cooled",
     BOARDS_SILENT: "boards_silent_reset",
+    BOARD_MISSING_REPLY: "missing_reply_retaken",
 }
 
 #: reason -> the plant's words, as the live loop writes them (fault_census.json `signature`; the live runtime's
@@ -52,6 +60,10 @@ EVENTS = {
 SIGNATURES = (
     # fivebar_plant.py:2267 (`what`), raised by _lost_exchange (2918-2972); the held start's own (fivebar_plant.py:1353)
     (BUS_TIMEOUT, re.compile(r"bus exchange failed \(TimeoutError|held start: the hold exchange failed \(TimeoutError")),
+    # fivebar_plant.py:2643-2646 (_judge: a board missing after _tolerate, 2716) -> _lost_exchange (2918); wrist_plant.py:436-438.
+    # Before the watchdog: the words go on with the probe's modes ("CAN 12 mode 11 fault 0"), the missing reply is the cause.
+    # Never the held start's own refusal at open ("did not answer the first query", 1237) nor "did not reply to the hold"
+    (BOARD_MISSING_REPLY, re.compile(r"CAN \[[\d, ]+\] did not reply(?! to)")),
     # fivebar_plant.py:2648-2653 (_judge: mode in MODE_FAULT / MODE_TIMEOUT -> PlantTrip)
     (WATCHDOG, re.compile(r"CAN \d+ mode 11 fault \d+")),
     # full_arm.py:967 (the error rule) and 979 (the step rule)
@@ -66,6 +78,15 @@ SIGNATURES = (
 )
 
 
+_MISSING = re.compile(r"CAN \[([\d, ]+)\] did not reply(?! to)")
+
+
+def missing_boards(words: str) -> tuple[int, ...]:
+    """The CAN ids a missing-reply trip's `words` name ("CAN [13, 17] did not reply; ..." -> (13, 17)); () for others."""
+    match = _MISSING.search(str(words))
+    return tuple(int(can_id) for can_id in match.group(1).split(",")) if match else ()
+
+
 def reason_of(words: str) -> str | None:
     """The fault reason the plant's `words` mean, or None when they are none of these (the cell names its own)."""
     for reason, pattern in SIGNATURES:
@@ -74,5 +95,5 @@ def reason_of(words: str) -> str | None:
     return None
 
 
-__all__ = ["BOARDS_SILENT", "BUS_TIMEOUT", "EVENTS", "OFF_READY", "OVER_TEMPERATURE", "SIGNATURES", "WATCHDOG", "WRIST_TRACKING",
-           "reason_of"]
+__all__ = ["BOARDS_SILENT", "BOARD_MISSING_REPLY", "BUS_TIMEOUT", "EVENTS", "OFF_READY", "OVER_TEMPERATURE", "SIGNATURES",
+           "WATCHDOG", "WRIST_TRACKING", "missing_boards", "reason_of"]

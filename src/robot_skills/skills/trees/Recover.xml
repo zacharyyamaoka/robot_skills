@@ -17,7 +17,10 @@
        off_ready_reready; ReadyFromHere below walks it back), over_temperature (a board at 60 degC: a controlled stop
        that holds until the board has cooled under the cell's resume line; over_temperature_cooled),
        boards_silent_at_start (at open the wrist's boards did not answer, nothing commanded, until the cell's reset
-       ladder brings them back: RobotDx recover; boards_silent_reset). The cell may take its time to answer (a bus not
+       ladder brings them back: RobotDx recover; boards_silent_reset), board_missing_reply (one board's reply missing
+       past the plant's lost-reply tolerance, run 145431: held on a lost frame, else braked, until the cell re-takes the
+       boards; the bus answers, so nothing is waited for, unlike bus_timeout; missing_reply_retaken, its detail naming
+       the CAN id). The cell may take its time to answer (a bus not
        answering yet, a board still cooling, a reset ladder running): AskTheCellToClear stays RUNNING, the plant holds,
        a stop still halts it. WHY clear before waiting (Zach, 2026-12-03, Daily Note "Add auto recovery": "If
        error on joint is watch dog, then 'reset' joint to clear that away in a smart way and then return the status of
@@ -27,8 +30,8 @@
        order below would wait forever (sim proof: pick_loop_agent test_a_watchdog_trip_is_reset_logged_and_the_loop_
        picks_on and test_a_latched_rig_fault_is_cleared_first_logged_and_the_loop_picks_on, red on the old order).
        What the cell refuses to clear (a real board fault code, a bus silent past its window, a board that will not
-       cool, an arm a whole rotor turn off READY, boards still silent after the cell's reset tries, the same kind past
-       the cell's cap) ends the run with its reason;
+       cool, an arm a whole rotor turn off READY, boards still silent after the cell's reset tries, one board missing
+       its reply again and again (its connector), the same kind past the cell's cap) ends the run with its reason;
      - every other fault: WaitHeld: the control loop closed the open attempt (CloseOnFault), the arm is held (done, or
        the abort hold), and the plant takes writes again. RetryUntilSuccessful re-ticks it on the next tick, never
        twice in one; then ClearFault asks the cell to clear the fault (sim always clears; the rig's in-session trip
@@ -63,7 +66,7 @@
           <Fallback name="ClearFirstOrWaitThenClear">
             <Sequence name="ClearThenHold">
               <FaultIs name="IsALatchedStop" fault="{recover_fault}"
-                       reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start"
+                       reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply"
                 />
               <ClearFault name="AskTheCellToClear" fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}"
                           refused="{recover_refused}"/>
@@ -103,12 +106,16 @@
                   <FaultIs fault="{cleared_fault}" reason="boards_silent_at_start"/>
                   <RecordRecovery event="boards_silent_reset" fault="{cleared_fault}"/>
                 </Sequence>
+                <Sequence name="LogMissingReply">
+                  <FaultIs fault="{cleared_fault}" reason="board_missing_reply"/>
+                  <RecordRecovery event="missing_reply_retaken" fault="{cleared_fault}"/>
+                </Sequence>
               </Fallback>
             </Sequence>
             <Sequence name="WaitThenClear">
               <Inverter name="NotALatchedStop">
                 <FaultIs fault="{recover_fault}"
-                         reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start"
+                         reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply"
                 />
               </Inverter>
               <RetryUntilSuccessful name="UntilHeld" num_attempts="-1">

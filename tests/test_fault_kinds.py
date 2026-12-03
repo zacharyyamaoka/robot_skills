@@ -10,6 +10,7 @@ import pytest
 
 from robot_skills.pick_loop import fault_kinds
 from robot_skills.pick_loop.fault_kinds import (
+    BOARD_MISSING_REPLY,
     BOARDS_SILENT,
     BUS_TIMEOUT,
     OFF_READY,
@@ -39,6 +40,17 @@ WORDS = [
     ("J1 board temperature 61.0 degC at or above 60.0", OVER_TEMPERATURE),
     ("REFUSED: the one-bus layout puts CAN [14, 15, 16] on fdcanusb 0607623A with the five-bar, but CAN [14, 15, 16] did "
      "not answer there (CAN 14 silent, CAN 15 silent, CAN 16 silent); nothing was commanded.", BOARDS_SILENT),
+    # run 145431 (2026-12-03 14:54Z, 385 s): the claw's reply 245 ms stale at the held start; braked though every arm
+    # board answered alone (CODEX_145431_held_start.json `outcome`)
+    ("CAN [17] did not reply; J2 and C1 braked, J1 left as it was, CAN [14, 15, 16] braked with them; each board alone "
+     "after the hold: CAN 12 mode 10, CAN 13 mode 10, CAN 11 mode 10, CAN 14 mode 10 fault 104, CAN 15 mode 10, CAN 16 "
+     "mode 10", BOARD_MISSING_REPLY),
+    # C1's reply lost (the coordinator: every single-missing-reply trip was CAN 13), every board alive alone: held
+    ("CAN [13] did not reply; a controlled stop: J2 and C1 held where they were, J1 left as it was (no brake); each "
+     "board alone after the hold: CAN 12 mode 10, CAN 13 mode 10, CAN 11 mode 10 (a lost frame)", BOARD_MISSING_REPLY),
+    # a missing reply whose probe finds a board in its timeout mode is still the missing reply first (the plant's cause)
+    ("CAN [13] did not reply; J2 and C1 braked, J1 left as it was; each board alone after the hold: CAN 12 mode 11 "
+     "fault 0, CAN 13 silent, CAN 11 mode 10", BOARD_MISSING_REPLY),
 ]
 
 
@@ -50,6 +62,14 @@ def test_the_plants_words_name_the_reason(words, reason):
 def test_words_of_no_kind_name_none():
     assert reason_of("scripted trip in period 12") is None
     assert reason_of("") is None
+    # the held start's own refusal at open (fivebar_plant.py:1237) is not a trip of a running loop
+    assert reason_of("REFUSED: held start: CAN [13] did not answer the first query; nothing was commanded") is None
+
+
+def test_missing_reply_words_name_the_boards():
+    assert fault_kinds.missing_boards("CAN [17] did not reply; J2 and C1 braked") == (17,)
+    assert fault_kinds.missing_boards("CAN [13, 17] did not reply; J2 and C1 braked") == (13, 17)
+    assert fault_kinds.missing_boards("bus exchange failed (TimeoutError: ) after 0.151 s") == ()
 
 
 def _kinds_logged() -> dict:
