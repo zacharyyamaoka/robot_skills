@@ -16,7 +16,8 @@ is fitted in every body's mass and first moment. WHY: gravity is linear in each 
 still a least-squares fit, where the mass-only columns at the CAD centres of mass cannot represent it (on bam_fb_v2's measured 15c
 masses the best three-mass fit misses by > 2 % with l1 3.56 kg and c2 negative). Not every one of those parameters is visible to a few
 poses' gravity, so the fit is a ridge toward the CAD prior (the prior art: bam_ws bam_pid_tunning docs/mass_refit, which made the 15c
-file the same way), and each mass says whether the runs identified it or the prior holds it (`evidence["mass_source"]`).
+file the same way, "30 % mass, 20 mm COM"), and each mass says whether the runs identified it or the prior holds it
+(`evidence["mass_source"]`).
 
 `predict_gravity(rd, estimate, positions)` turns either fit back into holding torque.
 """
@@ -34,10 +35,10 @@ _APPROACH_SECONDS = 1.2
 _MIN_SWEEP_VELOCITY = 0.005
 _SWEEP_LABEL = "mass sweep"
 
-# The ridge prior around the CAD (mass_refit's, which made the 15c file): a body's mass within 30 % of its CAD mass, each first-moment
-# component within 20 mm x its CAD mass (at least 0.05 kg, so a light body's COM may still move 20 mm x 0.05 kg).
+# The ridge prior around the CAD (mass_refit's numbers, which made the 15c file): a body's mass within 30 % of its CAD mass, its centre
+# of mass within 20 mm of the CAD's on each axis (a body lighter than 0.05 kg may move its first moment as much as a 0.05 kg one).
 _MASS_PRIOR_FRACTION = 0.3
-_MOMENT_PRIOR_M = 0.02
+_COM_PRIOR_M = 0.02
 _MOMENT_PRIOR_MIN_KG = 0.05
 # Row weights: a first pass at 1 % of each joint's torque cap (the planner sizes its gains on the same scale), then each joint's own
 # scatter about that fit, never below 0.1 % of its cap (the board's torque is no truer than that).
@@ -265,8 +266,14 @@ def _fit_masses_only(rd, matrix, targets, scale):
 def _fit_first_moments(rd, joints, parameters, matrix, targets, rows_joint, scale):
     """Ridge least squares in every body's (m, hx, hy, hz) around the CAD prior.
 
-    The prior (mass_refit's): a normal about the CAD values, sd 30 % of the body's CAD mass for its mass and 20 mm x that mass (at least
-    0.05 kg) for each first-moment component. The rows (one per joint per paired sweep) are weighted by 1 / sigma of their joint: first
+    The prior: a normal about the CAD values saying "mass within 30 %, centre of mass within 20 mm" (mass_refit's numbers), carried to
+    (m, h) through h = m c linearised at the CAD: per body, covariance J diag(sd_m^2, sd_c^2 I) J^T with J = d(m, h) / d(m, c) =
+    [[1, 0], [c, m I]], sd_m = 0.3 m and sd_c = 20 mm (x 0.05 kg / m below 0.05 kg). WHY correlated, not mass_refit's independent sd on m
+    and on each h (2026-12-02, measured on the measured plant and test_mass_id's two scaled-mass plants): a body's mass error at its CAD
+    COM moves h by c dm, which for l2 (COM 18 cm out) is 2-3 independent-prior sds, so the independent prior labelled l2's mass "data"
+    at 0.48 / 0.44 kg against true 0.36 / 0.61 (2.4 / 3.3 posterior sds off); with the correlated prior every parameter labelled "data"
+    on all three plants sits within 1.2 posterior sds of the truth, and gravity stays within 0.6 %. The rows (one per joint per paired
+    sweep) are weighted by 1 / sigma of their joint: first
     1 % of the joint's torque cap, then each joint's own RMS scatter about that first fit (dof-corrected, never below 0.1 % of its cap),
     and the fit is solved again. The posterior covariance is the inverse of the weighted normal matrix plus the prior's precision.
 
@@ -288,13 +295,18 @@ def _fit_first_moments(rd, joints, parameters, matrix, targets, rows_joint, scal
     joint_of_row = np.concatenate(rows_joint)
     if design.shape[1] != len(prior):
         raise ValueError(f"the gravity regressor gives {design.shape[1]} columns for {len(bodies)} bodies' (m, hx, hy, hz)")
-    masses_prior = prior[0::4]
-    prior_sd = np.ravel(np.column_stack([
-        _MASS_PRIOR_FRACTION * masses_prior,
-        *(_MOMENT_PRIOR_M * np.maximum(masses_prior, _MOMENT_PRIOR_MIN_KG),) * 3,
-    ]))
-    if not np.all(np.isfinite(prior_sd) & (prior_sd > 0)):
-        raise ValueError("the first-moment fit needs positive CAD masses for every body")
+    prior_covariance = np.zeros((len(prior), len(prior)))
+    for index in range(len(bodies)):
+        mass, moment = prior[4 * index], prior[4 * index + 1: 4 * index + 4]
+        if not (math.isfinite(mass) and mass > 0):
+            raise ValueError("the first-moment fit needs positive CAD masses for every body")
+        jacobian = np.zeros((4, 4))
+        jacobian[0, 0], jacobian[1:, 0], jacobian[1:, 1:] = 1.0, moment / mass, mass * np.eye(3)
+        com_sd = _COM_PRIOR_M * max(mass, _MOMENT_PRIOR_MIN_KG) / mass
+        block = slice(4 * index, 4 * index + 4)
+        prior_covariance[block, block] = jacobian @ np.diag([(_MASS_PRIOR_FRACTION * mass) ** 2, *(com_sd ** 2,) * 3]) @ jacobian.T
+    prior_precision = np.linalg.inv(prior_covariance)
+    prior_sd = np.sqrt(np.diag(prior_covariance))
     caps = _caps(rd, joints)
     sigma_joint = _ROW_SIGMA_CAP_FRACTION * caps
     floor_joint = _ROW_SIGMA_FLOOR_CAP_FRACTION * caps
@@ -302,7 +314,7 @@ def _fit_first_moments(rd, joints, parameters, matrix, targets, rows_joint, scal
     def solve(sigma_joint):
         weights = 1.0 / sigma_joint[joint_of_row]
         weighted = design * weights[:, None]
-        normal = weighted.T @ weighted + np.diag(prior_sd ** -2.0)
+        normal = weighted.T @ weighted + prior_precision
         covariance = np.linalg.inv(normal)
         theta = prior + covariance @ (weighted.T @ ((target - design @ prior) * weights))
         hat = np.trace(weighted @ covariance @ weighted.T)  # the fit's effective number of parameters
@@ -339,8 +351,8 @@ def _fit_first_moments(rd, joints, parameters, matrix, targets, rows_joint, scal
         "mass_source": mass_source,
         "first_moment_source": moment_source,
         "posterior_over_prior": ratios,
-        "data_rule": f"data when posterior sd <= {_DATA_RATIO:g} x prior sd (ridge around the CAD: mass sd "
-                     f"{_MASS_PRIOR_FRACTION:g} x m, first moment sd {_MOMENT_PRIOR_M:g} m x max(m, {_MOMENT_PRIOR_MIN_KG:g} kg))",
+        "data_rule": f"data when posterior sd <= {_DATA_RATIO:g} x prior sd (ridge around the CAD: mass sd {_MASS_PRIOR_FRACTION:g} x m, "
+                     f"COM sd {_COM_PRIOR_M:g} m per axis, through h = m c)",
         "row_sigma_nm": {joint: float(value) for joint, value in zip(joints, sigma_joint)},
         "paired_sweeps": len(matrix), "rows": rows, "effective_parameters": float(hat),
         "rms_effort_error": float(np.sqrt(np.mean(residual ** 2))),
@@ -348,8 +360,8 @@ def _fit_first_moments(rd, joints, parameters, matrix, targets, rows_joint, scal
                                       for j, joint in enumerate(joints) if np.any(joint_of_row == j)},
         "torque_scale": {joint: float(value) for joint, value in zip(joints, scale)},
     }
-    detail = (f"masses and first moments fitted ({sum(value == 'data' for value in mass_source.values())} of {len(bodies)} masses "
-              "from the runs, the rest held by the CAD prior)")
+    detail = (f"masses and first moments fitted: {sum(value == 'data' for value in mass_source.values())} of {len(bodies)} masses "
+              "identified by the runs, the others anchored by the CAD prior (evidence mass_source)")
     return MassParameters(ok=bool(masses) and not missing, masses_kg=masses, missing=missing,
                           detail="some masses came out non-positive: " + ", ".join(missing) if missing else detail, evidence=evidence)
 
