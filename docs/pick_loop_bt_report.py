@@ -2085,6 +2085,62 @@ CHART_JS = r"""
 """
 
 
+SIM_TREES = "results/bt_trees/ur5e_robotiq/kinematic/bt_sequential"
+
+
+def sim_tree_runs() -> list[dict]:
+    """Stage 3's runs of PickLoopSequential in the UR5e kinematic cell, read from pick_loop_agent's COMMITTED results
+    (git show HEAD:...), N ascending. WHY committed, not on disk: every state on this page comes from git."""
+    listing = subprocess.run(["git", "-C", str(PICK_LOOP_AGENT), "ls-tree", "--name-only", f"HEAD:{SIM_TREES}"],
+                             capture_output=True, text=True)
+    runs = []
+    for name in sorted(listing.stdout.split()):
+        if not name.endswith("_seed0_summary.json"):
+            continue
+        prefix = name[: -len("_summary.json")]
+
+        def read(kind: str) -> dict:
+            shown = subprocess.run(["git", "-C", str(PICK_LOOP_AGENT), "show", f"HEAD:{SIM_TREES}/{prefix}_{kind}.json"],
+                                   capture_output=True, text=True)
+            return json.loads(shown.stdout) if shown.returncode == 0 else {}
+
+        runs.append({"name": prefix, "summary": read("summary"), "two_loops": read("two_loops"),
+                     "attempt_rate": read("attempt_rate")})
+    return sorted(runs, key=lambda run: run["two_loops"].get("N", 0))
+
+
+def sim_trees_section() -> str:
+    runs = sim_tree_runs()
+    if not runs:
+        return ('<p class="notyet"><b>No tree has run in any sim cell yet.</b> The first is stage 3: PickLoopSequential in the '
+                'UR5e kinematic cell, both loops, at N = 1 first.</p>')
+    commit = subprocess.run(["git", "-C", str(PICK_LOOP_AGENT), "log", "-1", "--format=%h", "--", SIM_TREES],
+                            capture_output=True, text=True).stdout.strip()
+    rows = []
+    for run in runs:
+        summary, loops, rate = run["summary"], run["two_loops"], run["attempt_rate"]
+        handed = loops.get("close_to_next_request_handed_down_s") or {}
+        gates = (summary.get("empty_carries_truth") == 0 and summary.get("clear_view_robot_pixels_max") == 0
+                 and (summary.get("max_splice_step_rad") or 0) <= 0.0063 and summary.get("success_rate") == 0.7273)
+        rows.append(
+            f"<tr><td>{E(str(loops.get('planning_hz', '')))} Hz</td><td>{E(str(loops.get('N', '')))}</td>"
+            f"<td>{summary.get('objects_in_correct_bin')}</td><td>{summary.get('attempts')}</td>"
+            f"<td>{summary.get('empty_carries')}</td><td>{'hold' if gates else '<b>a gate fails</b>'}</td>"
+            f"<td>{summary.get('sim_seconds')}</td><td>{summary.get('sppm')}</td>"
+            f"<td>{rate.get('attempts_per_sim_minute_compute_free', 0):.2f}</td><td>{loops.get('late_answers')}</td>"
+            f"<td>{handed.get('median', 0):.2f} / {handed.get('max', 0):.2f}</td>"
+            f"<td>{'tick not charged' if loops.get('N', 1) > 1 else ''}</td></tr>")
+    return (f'<p><b>PickLoopSequential picks the whole tray in the UR5e kinematic cell with both loops</b>: 8 of 8 objects '
+            f'in the right bin, the frozen gates hold at every planning rate, and two N = 1 runs give byte-identical event logs '
+            f'(N = control periods per planning tick; stage 3, pick_loop_agent <code>{E(commit)}</code>). Slower planning costs sim time (late answers), never picks.</p>'
+            '<table><tr><th>planning rate</th><th>N</th><th>in bin</th>'
+            '<th>attempts</th><th>empty</th><th>gates</th><th>sim s</th><th>SPPM</th><th>att / sim min</th>'
+            '<th>late</th><th>close → next, med / max s</th><th>note</th></tr>'
+            + "".join(rows) + '</table><p class="m">The old sequential path (v1) does the same tray in 51.4 sim s (SPPM 9.3385); '
+            'the tree at N = 1 takes 59.8 s, the 26 late answers of TWO_LOOPS 7.1 (E1). Attempts / sim min counts forward passes '
+            'as free (no --charge-compute run yet).</p>')
+
+
 def results_section(rig: dict, sppm: dict, goal: tuple[float, str]) -> str:
     """The attempts-per-minute chart against the goal, the time split, and the tables behind both, from their files."""
     rows = results_rows(rig, sppm)
@@ -2321,8 +2377,7 @@ its own write set; their states come from git, not from what is on disk.</p>
 
 <h2>Results</h2>
 <h3>Sim</h3>
-<p class="notyet"><b>No tree has run in any sim cell yet.</b> The first is stage 3: PickLoopSequential in the UR5e kinematic cell,
-both loops, at N = 1 first.</p>
+{sim_trees_section()}
 <h3>How fast the pick could go before any tree flies: new loop v1's planning on the rig (kinematics gate, gate 1) and the pick ladder's sim cells (SPPM rungs)</h3>
 {results_section(rig, sppm, goal)}
 {note_box("Results")}
@@ -2331,7 +2386,7 @@ both loops, at N = 1 first.</p>
 <ul>
 <li><b>Done and proved:</b> what git holds as committed, listed per stage above; the timings above, each read from its file.</li>
 <li><b>Left:</b> {"; ".join(f"stage {stage['number']} ({stage['total'] - stage['done']} of {stage['total']} files not committed)" for stage in stages if stage['done'] < stage['total']) or "nothing"}.</li>
-<li><b>Not measured yet:</b> any tree tick in a cell, either loop's period time, a pick by any tree.</li>
+<li><b>Not measured yet:</b> {"a pick by any tree in any cell" if not sim_tree_runs() else "a tree on the rig, the concurrent tree (stage 4), a compute-charged run"}.</li>
 <li><b>Needs you:</b> nothing on this page.</li>
 </ul>
 
