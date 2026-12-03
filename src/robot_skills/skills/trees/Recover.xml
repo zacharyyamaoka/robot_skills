@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Recover from a fault and pick on: what the pick loops' loop body ticks when the controller aborted, the plant
+     refused writes (a trip), a tree raised, or an object is stranded in the hand.
+     Zach, 2026-12-02 (ruling R20): "if things trip, it shouldn't just, like, stop ... whenever there is a failure or
+     something, that's fine. You just deal with it, and then the behavior tree just keeps on ticking". Thread planning
+     ticks it (contract TWO_LOOPS.md 4.4); its two commands, SettleHand and SubmitMotion, are thread control's.
+     In order:
+     - {recovering} is raised (copied from the cell's {always_true}: a bool is never a literal, dispatcher ruling C2,
+       2026-12-02), so the hand-down tells the control loop to stop where it reacts;
+     - WaitHeld: the control loop closed the open attempt (CloseOnFault), the arm is held (done, or the abort hold),
+       and the plant takes writes again. RetryUntilSuccessful re-ticks it on the next tick, never twice in one;
+     - ClearFault asks the cell to clear the fault (sim always clears; the rig's in-session trip recovery decides). A
+       refusal writes {recover_refused} with its reason and fails here: the loop's guard then ends the run;
+     - SettleTheHand: a stranded object is placed from the hold (PlanPlace, then SettleHand on thread control, which
+       scores the attempt settled). No place can be planned: {recover_refused} = the cell's {object_in_hand} (its
+       words for it, "object_in_hand"; copied, never a literal, as ruling C2 has every pick tree), R20's one recovery
+       that cannot be done. WHY ForceFailure around it (Zach, 2026-12-02, the hand-rolled loop: "a cancelled loop must
+       never drop or keep what it holds"): Recover stops there, so no move to ready is handed down with the object
+       still in the jaw before the guard ends the run;
+     - ReadyFromHere: from the controller's hold, also the abort hold (after_abort), to ready; never GoToReady, whose
+       HeadingToReady shortcut would take a move that was cut short for one that reached ready (critique 13);
+     - the proposals the faulted pick was planned from are marked spent (MarkSpent on {ranked}): the next pick looks
+       again. WHY (ruling R20, and found by stage 2's R20 scenarios, 2026-12-02): after a fault the scene that photo
+       shows is gone (the object settled, placed or knocked), and once no held segment carries its image stamp its
+       proposals read unused again (ProposalsUnused), so the run would re-pick what Recover had just placed;
+     - {recovering} is lowered (copied from the cell's {always_false}, ruling C2; an erase through a remap would only
+       reach this tree's own entry, critique 14).
+     The fault reaches here through {recover_fault}, which only the planning period writes; ClearFault puts what it
+     cleared on {cleared_fault} and the period stops offering that id. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="Recover">
+    <Sequence name="Recover">
+      <SetBlackboard name="Recovering" value="{always_true}" output_key="recovering"/>
+      <RetryUntilSuccessful name="UntilHeld" num_attempts="-1">
+        <ReactiveSequence name="WaitHeld">
+          <Inverter name="AttemptClosed">
+            <OutcomeIs outcome="{outcome}" result="pending"/>
+          </Inverter>
+          <JtcIs name="ArmHeld" jtc="{jtc}" status="done,aborted"/>
+          <Inverter name="WritesTaken">
+            <IsTrue value="{writes_refused}"/>
+          </Inverter>
+        </ReactiveSequence>
+      </RetryUntilSuccessful>
+      <ClearFault fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}" refused="{recover_refused}"/>
+      <Fallback name="SettleTheHand">
+        <Inverter name="NothingStranded">
+          <OutcomeIs outcome="{outcome}" result="stranded"/>
+        </Inverter>
+        <Sequence name="PlaceWhatIsHeld">
+          <UnsetBlackboard name="ForgetLastStart" key="start"/>
+          <UnsetBlackboard name="ForgetLastPlace" key="place"/>
+          <StartFromRest jtc="{jtc}" executing="{executing}" after_abort="true" start="{start}"/>
+          <PlanPlace start="{start}" plan="{attempt}" place="{place}" plan_result="{plan_result}"/>
+          <SubTree ID="SettleHand" _thread="control" motion="{place}" jtc="{jtc}" state="{state}"
+                   grasp_status="{grasp_status}" executing="{executing}" outcome="{outcome}" attempt="{attempt}"
+                   submission="{submission}"/>
+          <StillMoving name="WaitPlaced" jtc="{jtc}" executing="{executing}"/>
+        </Sequence>
+        <ForceFailure name="NoPlaceForWhatIsHeld">
+          <SetBlackboard value="{object_in_hand}" output_key="recover_refused"/>
+        </ForceFailure>
+      </Fallback>
+      <Sequence name="ReadyFromHere">
+        <UnsetBlackboard name="ForgetLastStart" key="start"/>
+        <UnsetBlackboard name="ForgetLastReady" key="ready"/>
+        <StartFromRest jtc="{jtc}" executing="{executing}" after_abort="true" start="{start}"/>
+        <PlanReady start="{start}" executing="{executing}" ready="{ready}" plan_result="{plan_result}"/>
+        <SubTree ID="SubmitMotion" _thread="control" motion="{ready}" from_rest="true" after_abort="true"
+                 jtc="{jtc}" state="{state}" executing="{executing}" submission="{submission}"/>
+        <StillMoving name="WaitAtReady" jtc="{jtc}" executing="{executing}"/>
+      </Sequence>
+      <MarkSpent name="SpendThePhotoBeforeTheFault" ranked="{ranked}" spent_stamp="{spent_stamp}"/>
+      <SetBlackboard name="Recovered" value="{always_false}" output_key="recovering"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="ClearFault" _mock_duration_ms="0">
+      <input_port name="fault" type="LoopFault">the fault to clear; unset after a controller abort alone</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <output_port name="cleared" type="LoopFault">the fault the cell cleared</output_port>
+      <output_port name="refused" type="string">why the cell would not clear it</output_port>
+    </Action>
+    <Condition ID="IsTrue" _mock_duration_ms="0">
+      <input_port name="value" type="">the flag: true, 1 or True pass; anything else, or no value, fails</input_port>
+    </Condition>
+    <Condition ID="JtcIs" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="status" type="string">one status or a comma list: running, done, aborted</input_port>
+    </Condition>
+    <Action ID="MarkSpent" _mock_duration_ms="0">
+      <input_port name="ranked" type="RankedGrasps">the ranked list no plan could be made from</input_port>
+      <inout_port name="spent_stamp" type="double">image stamp up to which proposals were tried and found unusable</inout_port>
+    </Action>
+    <Condition ID="OutcomeIs" _mock_duration_ms="0">
+      <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
+      <input_port name="result" type="string">one result or a comma list: pending, success, fail, cancelled, refused, stranded</input_port>
+    </Condition>
+    <Action ID="PlanPlace" _mock_duration_ms="0">
+      <input_port name="start" type="StartState">where the arm is held: the controller's hold, from the next tick</input_port>
+      <input_port name="plan" type="PlanBundle">the attempt whose object is in the hand</input_port>
+      <output_port name="place" type="ReadyMotion">the trajectory that places it</output_port>
+      <output_port name="plan_result" type="PlanResult">ok, or why the planner refused</output_port>
+    </Action>
+    <Action ID="PlanReady" _mock_duration_ms="0">
+      <input_port name="start" type="StartState">where and when the trajectory starts</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <output_port name="ready" type="ReadyMotion">the trajectory to ready and its start</output_port>
+      <output_port name="plan_result" type="PlanResult">ok, or why the planner refused</output_port>
+    </Action>
+    <Action ID="StartFromRest" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: the hold after a controller abort counts as a rest (Recover's moves)</input_port>
+      <output_port name="start" type="StartState">the controller's hold, from the next tick</output_port>
+    </Action>
+    <Action ID="StillMoving" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+    </Action>
+    <SubTree ID="Recover">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="writes_refused" type="bool">the plant refused the last write: a trip</input_port>
+      <input_port name="recover_fault" type="LoopFault">the oldest open fault the period offers, or unset</input_port>
+      <input_port name="always_true" type="bool">the cell's True, copied into {recovering}</input_port>
+      <input_port name="always_false" type="bool">the cell's False, copied into {recovering} at the end</input_port>
+      <input_port name="object_in_hand" type="string">the cell's reason for a held object no place can be planned for</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="cleared_fault" type="LoopFault">the fault the cell cleared</output_port>
+      <output_port name="recover_refused" type="string">why the run cannot recover: the cell's reason, or object_in_hand</output_port>
+      <input_port name="ranked" type="RankedGrasps">the ranked list the faulted pick was chosen from</input_port>
+      <inout_port name="spent_stamp" type="double">image stamp up to which proposals were tried and found unusable</inout_port>
+      <output_port name="recovering" type="bool">true from the first tick of Recover until the arm is at ready</output_port>
+      <output_port name="plan_result" type="PlanResult">ok, or why the planner refused</output_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+    <SubTree ID="SettleHand">
+      <input_port name="motion" type="">the trajectory that places what the hand holds (PlanPlace)</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+    <SubTree ID="SubmitMotion">
+      <input_port name="motion" type="">a ready motion (or any motion with a segment and a start)</input_port>
+      <input_port name="from_rest" type="bool" default="false">true: start from the controller's hold on the next tick</input_port>
+      <input_port name="after_abort" type="bool" default="false">true: a start from rest may also go to a controller holding after an abort</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

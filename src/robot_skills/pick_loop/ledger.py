@@ -196,7 +196,11 @@ class PickLedger:
                 self._event(now_s, "loop", "stranded", {"object_id": self._row["object_id"] if self._row else ""})
                 if self._row is not None:
                     self._row["stranded"] = True
-                self._close_row(now_s, "cancelled", None, drops)
+                # WHY open on two loops (Zach, 2026-12-02, ruling R20: "You just deal with it, and then the behavior
+                # tree just keeps on ticking"): Recover places the object and `settled` closes the row a failure at
+                # stage "fault"; on one tree the run ends `object_in_hand` and the row closes as it always did
+                if self.abort_ends_run:
+                    self._close_row(now_s, "cancelled", None, drops)
         elif point in ("bottom", "top"):
             self._event(now_s, "gripper", "empty", {"decision": point})
             self._close_row(now_s, "fail", FAILED_STAGE[point], drops,

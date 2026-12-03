@@ -8,9 +8,9 @@
       "call_sites": [
         "skills/trees/WindDown.xml:51",
         "skills/trees/WindDown.xml:64",
-        "tasks/trees/PickLoopConcurrent.xml:136",
-        "tasks/trees/PickLoopContingent.xml:67",
-        "tasks/trees/PickLoopSequential.xml:64"
+        "tasks/trees/PickLoopConcurrent.xml:152",
+        "tasks/trees/PickLoopContingent.xml:82",
+        "tasks/trees/PickLoopSequential.xml:79"
       ],
       "control_tree_row": "tasks/two_loops/ControlTree.xml:74",
       "ports": {
@@ -54,7 +54,8 @@
     "SubmitMotion": {
       "thread": "control",
       "call_sites": [
-        "skills/trees/GoToReady.xml:30"
+        "skills/trees/GoToReady.xml:30",
+        "skills/trees/Recover.xml:69"
       ],
       "control_tree_row": "tasks/two_loops/ControlTree.xml:110",
       "ports": {
@@ -162,7 +163,9 @@
     },
     "SettleHand": {
       "thread": "control",
-      "call_sites": [],
+      "call_sites": [
+        "skills/trees/Recover.xml:55"
+      ],
       "control_tree_row": "tasks/two_loops/ControlTree.xml:98",
       "ports": {
         "input": [
