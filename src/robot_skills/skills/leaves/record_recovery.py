@@ -14,13 +14,13 @@ run's events, with the gap it left.
 
 ID = "RecordRecovery"
 KIND = "action"
+REACTIVE = True  # answers in the tick it is ticked: one event, then SUCCESS
 USES = ("events",)
 PORTS = {
     "event": {"type": "string", "description": "the event's name on the loop lane, e.g. watchdog_reset"},
     "fault": {"type": "LoopFault", "description": "the fault recovered from (Recover's {cleared_fault})"},
 }
 MOCK_DURATION_S = 0.0
-LANE = "loop"
 
 
 def tick(blackboard, params):
@@ -34,5 +34,5 @@ def tick(blackboard, params):
         stamp_s = float(fault.stamp_s)
         fields.update(fault_id=str(fault.id), kind=str(fault.kind), reason=str(fault.reason), detail=str(fault.detail),
                       tripped_at_s=stamp_s, no_command_s=round(now_s - stamp_s, 6))
-    events.emit(LoopEvent(t_s=now_s, lane=LANE, state=str(params.get("event") or "recovered"), fields=fields))
+    events.emit(LoopEvent(t_s=now_s, lane="loop", state=str(params.get("event") or "recovered"), fields=fields))
     return "SUCCESS"

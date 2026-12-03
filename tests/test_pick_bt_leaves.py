@@ -72,10 +72,10 @@ REPO = Repo.load(PACKAGE)
 PICK_LEAVES = {leaf.id: leaf for leaf in REPO.leaves.values() if hasattr(leaf.module, "USES")}
 CONDITIONS = ("CountReached", "Decided", "DecisionDue", "HeadingToReady", "IsFresh", "IsStopRequested", "JtcIs",
               "OutcomeIs", "PlanActive", "PlanFailedWith", "ProposalsUnused", "StartsBefore", "ViewIsClear",
-              "IsTrue", "NoFault")
+              "IsTrue", "NoFault", "FaultIs")
 SAME_TICK = ("CancelPending", "MakeBundle", "MarkSpent", "NextRanked", "NoteLatency", "ReactionFor", "RecordDecision",
              "RecordLoop", "ScoreAttempt", "StartFromRest", "StartOnTheMove", "SubmitTrajectory", "Tally",
-             "TriggerCamera", "HoldAtMeasured", "ViewClearsAt")
+             "TriggerCamera", "HoldAtMeasured", "ViewClearsAt", "RecordRecovery")
 FORWARD_PASSES = {"DetectGrasps": "detect", "ChooseGrasp": "rank", "BuildWaypoints": "build_waypoints",
                   "GenerateJointTrajectory": "generate_trajectory", "ViewClearTime": "view_clear_time",
                   "PlanContingencies": "plan_contingencies", "PlanReady": "plan_ready"}
@@ -193,7 +193,7 @@ def planned_bundle(**options):
 
 def test_the_pick_leaves_are_the_ones_the_trees_need_and_each_is_of_one_kind():
     assert set(PICK_LEAVES) == {*CONDITIONS, *SAME_TICK, *FORWARD_PASSES, *FAULT_PASSES, *WAITS}
-    assert len(PICK_LEAVES) == 47
+    assert len(PICK_LEAVES) == 49
     for leaf_id, leaf in PICK_LEAVES.items():
         assert leaf.file.startswith("skills/leaves/"), leaf.file
         assert leaf.kind == ("condition" if leaf_id in CONDITIONS else "action"), leaf_id
@@ -222,7 +222,7 @@ def test_a_leaf_names_the_parts_it_uses_and_never_one_the_loop_keeps():
 
 def _pick_leaf_files() -> list[Path]:
     files = [PACKAGE / leaf.file for leaf in PICK_LEAVES.values()]
-    assert len(files) == 47
+    assert len(files) == 49
     return files
 
 
