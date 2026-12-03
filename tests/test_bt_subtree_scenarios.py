@@ -1121,3 +1121,21 @@ def test_r27_history_counts_every_attempt_the_ledger_closes_including_fault_clos
         f"{name} N={every_n}: history {history.attempts}/{history.successes}/{history.failures}, "
         f"ledger {closed}/{stats['successes']}/{stats['failures']}")
     assert history.successes == run.board["picks_done"]
+
+
+@pytest.mark.parametrize("every_n", [1, 25], ids=["N1", "N25"])
+@pytest.mark.parametrize("name", R20_ENDS_BY_ITSELF)
+def test_r27_a_pick_only_queued_when_the_fault_comes_is_lost_not_an_attempt(tree_folder, name, every_n):
+    """Exposed by R27's tally (2026-12-03): an abort while the next pick is queued behind the place (the hand-over)
+    drops it from the controller before its primary ever ran. The ledger opens no row for it (an attempt starts when
+    its primary is active), so ControlTree's CloseOnFault must not score it at the fault ("aborted" / "tripped", a
+    failed attempt): it is `lost`, as the reaction table closes a pending start the controller dropped. Every
+    fault-point decision names a bundle whose primary the controller ran."""
+    from test_two_loops_parity import SPLIT_SCENARIOS, run_split
+
+    run = run_split(tree_folder, SPLIT_SCENARIOS[name], every_n=every_n)
+    ran = {segment.split("-")[1] for _, segment in run.controller.activations
+           if segment.split("-")[0] in ("pick", "regrasp")}
+    at_a_fault = [bundle_id for bundle_id, point, _, _ in run.world.ledger.decisions if point in ("aborted", "tripped")]
+    never_ran = [bundle_id for bundle_id in at_a_fault if bundle_id.split("-")[0] not in ran]
+    assert never_ran == [], f"{name} N={every_n}: scored at the fault, never ran: {never_ran}"
