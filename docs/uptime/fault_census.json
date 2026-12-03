@@ -1,24 +1,24 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-03T16:02:44Z",
+ "written_utc": "2026-12-03T16:09:18Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-02T16:02:44Z",
-   "2026-12-03T16:02:44Z"
+   "2026-12-02T16:09:18Z",
+   "2026-12-03T16:09:18Z"
   ],
   "last_7d": [
-   "2026-11-26T16:02:44Z",
-   "2026-12-03T16:02:44Z"
+   "2026-11-26T16:09:18Z",
+   "2026-12-03T16:09:18Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-03T16:02:44Z"
+   "2026-12-03T16:09:18Z"
   ]
  },
  "uptime_pct_24h": 16.03,
  "uptime_pct_7d": 3.03,
- "uptime_pct_since_first_session": 11.98,
+ "uptime_pct_since_first_session": 11.95,
  "picking_s_24h": 13851,
  "downtime_s_24h": 72549,
  "picking_s_7d": 18338,
@@ -61,12 +61,12 @@
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 451912,
+   "downtime_s": 451519,
    "count": 1
   },
   {
    "id": "planned_hold",
-   "downtime_s": 48158,
+   "downtime_s": 48552,
    "count": 41
   },
   {
@@ -88,7 +88,7 @@
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 451912,
+   "downtime_s": 451519,
    "downtime_s_24h": 0,
    "count_7d": 1
   },
@@ -166,7 +166,7 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 451912,
+   "downtime_s_7d": 451519,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
@@ -712,8 +712,8 @@
    ]
   },
   {
-   "id": "other:Refused: REFUSED: the newest power-on check (arm_hold_alarms",
-   "name": "other:Refused: REFUSED: the newest power-on check (arm_hold_alarms",
+   "id": "power_on_check_refused",
+   "name": "power_on_check_refused",
    "signature": "?",
    "detected_at": [],
    "count_24h": 1,
@@ -742,14 +742,14 @@
    "count_24h": null,
    "count_7d": 41,
    "downtime_s_24h": 14955,
-   "downtime_s_7d": 48158,
+   "downtime_s_7d": 48552,
    "breakdown_s_24h": {
-    "coordinator diagnosis hold (item-starved / systematic miss)": 4335,
+    "coordinator diagnosis hold (item-starved / systematic miss)": 3941,
     "coordinator ends a session to switch chooser": 226,
     "calibration / experiments on the arm": 3792,
     "rack slot yield (shared 24 V supply; retired 12-03)": 5290,
     "pin switch / launcher reload / film review": 774,
-    "Zach's hardware work (arm moved on the rack; re-commission)": 538
+    "Zach's hardware work (arm moved on the rack; re-commission)": 932
    },
    "breakdown_s_7d": {
     "pin switch / launcher reload / film review": 12222,
@@ -759,7 +759,7 @@
     "coordinator diagnosis hold (item-starved / systematic miss)": 13995,
     "coordinator ends a session to switch chooser": 226,
     "rack slot yield (shared 24 V supply; retired 12-03)": 5290,
-    "Zach's hardware work (arm moved on the rack; re-commission)": 538
+    "Zach's hardware work (arm moved on the rack; re-commission)": 932
    },
    "recovered_by": "Manual (coordinator removes PAUSE). PAUSEs caused by a fault (braked inspection, return-home deadlock, 3 refused return-homes, the route_clearance hold) are NOT here: they stay on the fault that caused them.",
    "is_arm_fault": false,
@@ -1083,7 +1083,7 @@
   },
   {
    "from": "2026-12-03T15:53:46Z",
-   "to": "2026-12-03T16:02:44Z",
+   "to": "2026-12-03T16:09:18Z",
    "class": "Zach's hardware work (arm moved on the rack; re-commission)",
    "reason": "ARM WORK STOPPED: Zach is physically lowering the arm on the rack (15:53Z, relayed by session 'Robot arm height adjustment'). PAUSE + STOP set by that session; "
   }
