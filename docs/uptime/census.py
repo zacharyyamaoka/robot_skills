@@ -10,6 +10,7 @@ runs=json.load(open(SP+"/runs.json"))
 def kind_of(text, stopped_by=None):
     t=text or ""
     if "bus exchange failed" in t or "hold exchange failed" in t: return "bus_exchange_timeout"
+    if re.search(r"CAN \[\d+(, \d+)*\] did not reply", t): return "board_missing_reply"
     if re.search(r"CAN \d+ mode 11 fault", t): return "board_watchdog_mode11"
     if "error stepped" in t or "off its commanded position" in t: return "wrist_tracking_trip"
     if "hand-off from arm-hold: off READY" in t: return "handoff_off_ready"
