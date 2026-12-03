@@ -178,6 +178,20 @@ The v1 ruler's pendulum has no integrator, a gentle envelope and no per-command 
   reports and the ledger hold EFFECTIVE gains (what the joint runs); the board stores effective / scale; `IsBoardAtGains` compares
   stored x scale; the backup holds the raw stored values. The tune's own per-command stiffness / damping are effective already.
 
+Clarifications (2026-12-02, from writing A9-A12; the tests already hold these):
+- **Integral setting names:** `<joint>.ki_nm_rad_s` and `<joint>.ilimit_nm` (SI, as the CAN 11 twin's board states them).
+- **"Kept" (R3)** means the board AS FOUND won the held-out comparison, not pidtuna's own `kept_as_found` flag (pidtuna also sets it
+  when its integral-off fallback beat the as-found). If the winner is a PD fallback, that is a write, not a keep.
+- **Configures during a keep (A11):** R2 switches the integral off for PD tapes and back for the reference, so configures do happen.
+  The gate is: no configure ever changes kp or kd, the integral moves only between its found value and 0, and the board ends with
+  every setting exactly as found.
+- **Memory's ki / ilimit (§1, §4 vs R3):** memory records the controller the board RUNS: ki 0 / ilimit 0 for a written PD, the
+  as-found ki / ilimit for a keep. "ki 0 in everything it writes" (§1) still holds: a keep writes nothing.
+- **A10's reference:** the written board is scored against the tune's own reported as-found score (same tapes, same repeats), since on
+  a robot the as-found integral carries over between tapes (two plays of one tape differ by up to 24 %; a fresh-integral simulator
+  does not). Measured floor of the comparison: 0.7 %; gate 5 %. Not gated: the carried-over integral makes the as-found reference
+  ~5-9 % worse than a fresh start, a slight bias toward PD in the keep-or-write decision.
+
 ## 12. Open: Zach's call (the default holds until he says otherwise)
 
 PD only (§1) on a board whose deployment runs an integral. Default: the tuner scores PD candidates against the integrating as-found
