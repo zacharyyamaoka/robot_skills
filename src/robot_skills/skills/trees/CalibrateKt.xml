@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Calibrate each drive's torque constant with a weighed mass in the claw (2026-12-02; Zach, Daily Note: "I want a subtree for like
+     Calibrate KT", "Plan, Execute data collection, fit"). Fresh? -> Plan -> Execute (bare dithers, ask for the weight, loaded dithers,
+     ask to remove it) -> Fit -> Check -> Promote (a PROPOSED result only). A person who does not answer in 5 min stops it: the report says
+     "skipped: no answer in 5 min" and the routine fails, so CalibrateAll records the step and moves on. "Remove the weight" unanswered
+     keeps the fit and sets payload_unknown. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="CalibrateKt">
+    <Fallback name="FreshOrCalibrateKt">
+      <IsCalibrationFresh name="KtFresh" result="{kt_result}" outcome="{kt_outcome}"/>
+      <Fallback name="CalibrateKtOrReport">
+        <Sequence name="PlanExecuteFitCheckPromoteKt">
+          <PlanKt poses="{kt_poses}" check_poses="{kt_check_poses}" friction_prior="{friction_prior}" calibration_dir="{calibration_dir}" plan="{kt_plan}" run_dir="{kt_run_dir}" why="{why}"/>
+          <CollectKtDithers name="BareDithers" plan="{kt_plan}" grams="0" run_dir="{kt_run_dir}" runs="{kt_baseline_runs}" why="{why}"/>
+          <AskOperator name="ClampTheWeight" prompt="Clamp the weighed mass in the claw, then type its mass in grams" kind="grams" answer="{kt_grams}" why="{why}"/>
+          <CollectKtDithers name="LoadedDithers" plan="{kt_plan}" grams="{kt_grams}" run_dir="{kt_run_dir}" runs="{kt_loaded_runs}" why="{why}"/>
+          <Fallback name="RemoveTheWeightOrSayUnknown">
+            <AskOperator name="RemoveTheWeight" prompt="Remove the weight from the claw, then press Enter" kind="done" answer="{kt_removed}" why="{why}"/>
+            <MarkPayloadUnknown why="{why}" payload_unknown="{payload_unknown}" note="{kt_note}"/>
+          </Fallback>
+          <FitKt plan="{kt_plan}" baseline="{kt_baseline_runs}" loaded="{kt_loaded_runs}" grams="{kt_grams}" run_dir="{kt_run_dir}" fit="{kt_fit}" why="{why}"/>
+          <CheckKt plan="{kt_plan}" fit="{kt_fit}" baseline="{kt_baseline_runs}" loaded="{kt_loaded_runs}" run_dir="{kt_run_dir}" check="{kt_check}" why="{why}"/>
+          <PromoteCalibration name="PromoteKt" routine="kt" run_dir="{kt_run_dir}" plan="{kt_plan}" fit="{kt_fit}" check="{kt_check}" note="{kt_note}" result_key="kt_result" outcome="{kt_outcome}"/>
+        </Sequence>
+        <ForceFailure name="ReportKtAndFail">
+          <ReportCalibration name="ReportKt" routine="kt" calibration_dir="{calibration_dir}" run_dir="{kt_run_dir}" why="{why}" plan="{kt_plan}" fit="{kt_fit}" check="{kt_check}" outcome="{kt_outcome}" report_dir="{kt_run_dir}"/>
+        </ForceFailure>
+      </Fallback>
+    </Fallback>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="AskOperator" _mock_duration_ms="0">
+      <input_port name="prompt" type="string">what the person is asked to do, in one sentence</input_port>
+      <input_port name="kind" type="string" default="done">done: any reply; grams: a positive mass in grams</input_port>
+      <input_port name="timeout_s" type="double" default="300">fail with 'no answer in 5 min' after this long</input_port>
+      <output_port name="answer" type="string">the person's reply</output_port>
+      <output_port name="why" type="string">why it failed: no answer in time, a reply that is not grams</output_port>
+    </Action>
+    <Action ID="CheckKt" _mock_duration_ms="0">
+      <input_port name="plan" type="KtPlan">PlanKt's plan</input_port>
+      <input_port name="fit" type="KtFit">FitKt's fit</input_port>
+      <input_port name="baseline" type="SequenceRuns">the bare dithers</input_port>
+      <input_port name="loaded" type="SequenceRuns">the dithers with the weight clamped</input_port>
+      <input_port name="run_dir" type="string">this run's folder</input_port>
+      <output_port name="check" type="Check">passed, per drive held-out errors, failures</output_port>
+      <output_port name="why" type="string">the failures, when red</output_port>
+    </Action>
+    <Action ID="CollectKtDithers" _mock_duration_ms="0">
+      <input_port name="plan" type="KtPlan">PlanKt's plan</input_port>
+      <input_port name="grams" type="string" default="0">the weighed mass in the claw (grams); 0 for the bare run</input_port>
+      <input_port name="run_dir" type="string">this run's folder</input_port>
+      <output_port name="runs" type="SequenceRuns">the recorded run (robot_msgs SequenceRun), one</output_port>
+      <output_port name="why" type="string">why there is no recording</output_port>
+    </Action>
+    <Action ID="FitKt" _mock_duration_ms="0">
+      <input_port name="plan" type="KtPlan">PlanKt's plan</input_port>
+      <input_port name="baseline" type="SequenceRuns">the bare dithers</input_port>
+      <input_port name="loaded" type="SequenceRuns">the dithers with the weight clamped</input_port>
+      <input_port name="grams" type="string">the weighed mass (grams), as the operator typed it</input_port>
+      <input_port name="run_dir" type="string">this run's folder</input_port>
+      <output_port name="fit" type="KtFit">per drive kt_scale, ci95, rows, why</output_port>
+      <output_port name="why" type="string">why nothing was identified</output_port>
+    </Action>
+    <Condition ID="IsCalibrationFresh" _mock_duration_ms="0">
+      <input_port name="result" type="">the routine's current result, or empty for none</input_port>
+      <input_port name="max_age_h" type="double" default="24">a result older than this is stale</input_port>
+      <output_port name="outcome" type="string">fresh: when it was made, and where (on SUCCESS)</output_port>
+    </Condition>
+    <Action ID="MarkPayloadUnknown" _mock_duration_ms="0">
+      <input_port name="why" type="string">why the removal was not confirmed (the operator prompt's reason)</input_port>
+      <output_port name="payload_unknown" type="bool">true: the claw may still carry the weight</output_port>
+      <output_port name="note" type="string">what the step's outcome adds</output_port>
+    </Action>
+    <Action ID="PlanKt" _mock_duration_ms="0">
+      <input_port name="poses" type="Poses">the training poses, one angle per joint (rad)</input_port>
+      <input_port name="check_poses" type="Poses">held-out poses the check scores the fitted scale on</input_port>
+      <input_port name="friction_prior" type="FrictionPrior">{joint: {coulomb_nm, ...}}: the friction the weight's torque must beat</input_port>
+      <input_port name="calibration_dir" type="string">the folder every calibration run is written under</input_port>
+      <input_port name="planned_grams" type="double" default="500">the weight the plan is sized for (grams)</input_port>
+      <output_port name="plan" type="KtPlan">the plan (plain data, also plan.json)</output_port>
+      <output_port name="run_dir" type="string">this run's folder</output_port>
+      <output_port name="why" type="string">why it could not plan</output_port>
+    </Action>
+    <Action ID="PromoteCalibration" _mock_duration_ms="0">
+      <input_port name="routine" type="string">kt or friction: names the proposed file</input_port>
+      <input_port name="run_dir" type="string">this run's folder</input_port>
+      <input_port name="plan" type="">the routine's plan</input_port>
+      <input_port name="fit" type="">the routine's fit (its drives are what is proposed)</input_port>
+      <input_port name="check" type="Check">the check that passed</input_port>
+      <input_port name="note" type="string">what the outcome adds, if anything</input_port>
+      <input_port name="result_key" type="string">the blackboard entry that holds the routine's current result</input_port>
+      <output_port name="outcome" type="string">passed (and the note)</output_port>
+    </Action>
+    <Action ID="ReportCalibration" _mock_duration_ms="0">
+      <input_port name="routine" type="string">kt or friction</input_port>
+      <input_port name="calibration_dir" type="string">the folder every calibration run is written under</input_port>
+      <input_port name="run_dir" type="string">this run's folder, if it got that far</input_port>
+      <input_port name="why" type="string">why it stopped</input_port>
+      <input_port name="plan" type="">the routine's plan, if any</input_port>
+      <input_port name="fit" type="">the routine's fit, if any</input_port>
+      <input_port name="check" type="Check">the routine's check, if any</input_port>
+      <output_port name="outcome" type="string">skipped: why / failed: why</output_port>
+      <output_port name="report_dir" type="string">the folder the report is in</output_port>
+    </Action>
+  </TreeNodesModel>
+</root>

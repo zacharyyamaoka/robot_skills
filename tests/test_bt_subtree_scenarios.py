@@ -613,6 +613,9 @@ DEFAULT_BLACKBOARD = {
     "max_picks": 0, "empty_looks_to_stop": 2, "max_attempts": 2, "decision_lead_ticks": 1,
     "proposals_max_age_s": math.inf, "plan_deadline_s": 10.0, "picks_done": 0, "empty_looks": 0,
     "spent_stamp": -math.inf, "stop_requested": False, "stop_reason": "",
+    # the cell's True, which WindDown copies into {winding_down} (dispatcher ruling C2, 2026-12-02: a bool flag is
+    # set by copying an entry the cell seeds, never by a literal, which the two engines type differently)
+    "always_true": True,
 }
 
 

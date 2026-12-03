@@ -1,0 +1,2589 @@
+{
+ "schema": "robot_skills/tune-gains-can11-rehearsal-key/1",
+ "written_utc": "2026-12-02T23:56:46Z",
+ "script": "/home/bam/bam_ws/src/core/robot_skills/examples/tune_gains_can11.py",
+ "full_results": "/home/bam/bam_ws/src/core/robot_skills/reports/media/tune-gains-can11-2026-12-02/results.json",
+ "deployment_check": {
+  "read": true,
+  "found": {
+   "kp": 800.0,
+   "kd": 12.0,
+   "ki": 16000.0,
+   "ilimit": 1.0,
+   "bottom_board_rad": 0.263,
+   "window_board_rad": [
+    -3.0563,
+    3.3082
+   ],
+   "torque_cap_nm": 12.6,
+   "velocity_rad_s": 11.92059879112127,
+   "twin": "can11-r18a",
+   "runner_tree": "/archive/datasets/bam_rig/rack_2026-11-30/runner_tree_bcfa5afe0"
+  },
+  "differ": {}
+ },
+ "parity": {
+  "run": "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s01_can11_samples.npz",
+  "twin_label": "twin of record (followup C), drive at 36 V (525 W), its bottom +1 rotor turn(s) into today's frame, re-identified can11-r18a, its k = 5 ripple from the run's offset reading (post_stop)",
+  "rows": 1068,
+  "sim_s": 10.673129929986317,
+  "max_abs_dq_rad": 0.0,
+  "max_abs_dqd_rad_s": 0.0,
+  "max_abs_dtau_nm": 0.0,
+  "integral_schedule_equals_logged": true,
+  "integral_values": [
+   0.0,
+   1.0
+  ],
+  "wall_s_per_sim_s": 0.8383932549062111,
+  "seconds_ours": 8.94828014203813,
+  "seconds_pt_replay": 7.434791901963763,
+  "runner_ff_check": {
+   "what": "the targets' feed-forward (gravity + inertia terms) against the run's logged ff_model_nm; the inertia term uses a numerical qdd here, the runner its plan's analytic one",
+   "rms_nm": 0.03530847475838434,
+   "max_nm": 0.2706434526381356
+  }
+ },
+ "given_model": {
+  "model_digest": "3fccd7ed3c60908e",
+  "reference_run": "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s01_can11_samples.npz",
+  "twin_label": "twin of record (followup C), drive at 36 V (525 W), its bottom +1 rotor turn(s) into today's frame, re-identified can11-r18a, its k = 5 ripple from the run's offset reading (post_stop)",
+  "twin_version": "cal-lugre-d-M1-e37b0e7d+drive36V+P525W+frame+1+can11-r18a",
+  "bus_v": 36.0,
+  "board_pid": {
+   "kp": 800.0,
+   "ki": 16000.0,
+   "kd": 12.0,
+   "iratelimit": -1.0,
+   "ilimit": 1.0,
+   "velocity_threshold_rev_s": 0.0,
+   "velocity_zero_capture_threshold_rev_s": 0.05
+  },
+  "axis_inertia_kg_m2": 0.120110001,
+  "torque_scale": 1.04,
+  "runner_ff_args": {
+   "ff_coulomb_nm": 0.612227,
+   "ff_band_rad_s": 0.05,
+   "ff_gravity_nm": 4.113478,
+   "ff_gravity_bottom_rad": 0.252969,
+   "ff_drive_torque_nm": 14.2003,
+   "ff_inertia_kg_m2": 0.10572,
+   "ff_viscous_nm_per_rad_s": 0.081449,
+   "ff_approach_hold_nm": 0.0
+  },
+  "servo": {
+   "name": "can11_hinge",
+   "gains": {
+    "kp": 254.64790894703253,
+    "kd": 3.819718634205488,
+    "ki": 2546.4790894703256,
+    "ilimit": 1.0
+   },
+   "envelope": {
+    "travel_rad": 3.0452,
+    "max_speed_rad_s": 11.92059879112127,
+    "max_torque_nm": null,
+    "origin_rad": 0.263,
+    "gain_scale_range": null,
+    "kd_scale_range": null
+   },
+   "torque_limit_nm": 12.6,
+   "command_rate_hz": 100.0,
+   "can_id": 11,
+   "part": "moteus r4.11 + JMC 60ASM200 + StepperOnline AD60-G10-D14 10:1 (twin can11-r18a)",
+   "gear_ratio": 1.0,
+   "priors": {
+    "inertia_kg_m2": 0.11549038557692307,
+    "viscous_nm_s_rad": 0.08399961538461538,
+    "coulomb_nm": 1.076923076923077,
+    "gravity_sin_nm": 4.112000484250677,
+    "gravity_cos_nm": -1.084296520296691,
+    "band_rad_s": 0.01,
+    "residual_nm": {
+     "float": "nan"
+    },
+    "condition": {
+     "float": "nan"
+    },
+    "rows": 0,
+    "source": "twin can11-r18a (cal-lugre-d-M1-e37b0e7d+drive36V+P525W+frame+1+can11-r18a), board torque units (each term / torque_scale 1.04): J = the MuJoCo axis inertia, b = its joint damping, Fc = its LuGre sliding level, gravity 4.2526 N.m about its bottom 0.257822 rad. GIVEN = TWIN: no hidden mismatch (the acceptance ruler covered mismatch)",
+    "ci95": {},
+    "linear": false,
+    "stiffness_nm_rad": 4.252500683318548,
+    "backlash_rad": 0.0,
+    "gravity_reach_nm": null
+   },
+   "feedforward": {
+    "coulomb_nm": 0.612227,
+    "band_rad_s": 0.05,
+    "viscous_nm_s_rad": 0.081449,
+    "inertia_kg_m2": 0.10572,
+    "gravity_sin_nm": 3.9825608448140186,
+    "gravity_cos_nm": -1.0295194868666888,
+    "linear": false,
+    "ripple_harmonic": 0,
+    "ripple_rotor_per_output": 10.0,
+    "ripple_cos_nm": 0.0,
+    "ripple_sin_nm": 0.0,
+    "ripple_keyed_to": "reply",
+    "hold_coulomb_nm": 0.0,
+    "hold_band_rad": 0.0005
+   },
+   "notes": [
+    "GIVEN MODEL = TWIN can11-r18a (rehearsal 2026-12-02): the priors and the loop are the twin's own terms; there is no hidden mismatch here (the acceptance ruler, tests/acceptance/test_tune_gains_skill.py, covered mismatch).",
+    "Twin terms a PlantModel cannot carry (in the twin only): LuGre bristles (static 0.65 N.m, Stribeck 3.43318 rad/s, bristle damping 2.04586), the k = 5 rotor ripple (per run), the torque curve (TorqueCurve(c=-0.06, tref_nm=6.37)), the drive's current / voltage / power ceilings; torque_scale 1.04 is divided out (the model is in board torque).",
+    "Board loop as the twin runs it: moteus PID at 30 kHz, no command delay, a 200 Hz current loop, no encoder PLL and no sensor noise (the real board runs a 200 Hz PLL and reads ~counts of noise: NOT in this model); velocity filter stated at 15 kHz = none below the loop's Nyquist; counts = the board's 16384 x 10 per output rev (a bound only: the twin does not quantize).",
+    "Feed-forward = the deployment's as the runner sends it (every 2026-12-02 held-out command's ff_* args), NOT the twin's model.",
+    "Envelope: origin 0.263 rad, travel 3.045 rad, 11.92 rad/s, cap 12.6 N.m."
+   ],
+   "axis": "rotary",
+   "rotor_per_output": null,
+   "rotor_inertia_kg_m2": null,
+   "structural_hz": null,
+   "loop": {
+    "delay_s": 0.0,
+    "torque_bandwidth_hz": 200.0,
+    "velocity_filter_hz": 15000.0,
+    "loop_hz": 30000.0,
+    "velocity_noise_rad_s": 0.0,
+    "position_quantum_rad": 3.834951969714103e-05,
+    "torque_cap_nm": 12.6,
+    "chatter_fraction": 0.02,
+    "quantum_fraction": 0.01,
+    "min_damping": 0.5,
+    "structural_hz": 0.0,
+    "travel": 3.0452,
+    "linear_range": 0.01,
+    "gravity_load_nm": 0.022019645333166027,
+    "origin_rad": 0.263,
+    "backlash_rad": 0.0
+   }
+  }
+ },
+ "benches": {
+  "deployment": {
+   "result": "FAILURE",
+   "report_result": "FAILURE: TuneOnTrajectories: RuntimeError: can11_hinge: ident-chirp never started: aborted: can11_hinge left its reference by more than 0.15 (pidtuna's travel margin) (can11_hinge)",
+   "seconds": 22.97422039002413,
+   "commands": 2273,
+   "hold_commands": 467,
+   "configures": 0,
+   "board_after": {
+    "can11_hinge.kp_nm_rad": 254.64790894703253,
+    "can11_hinge.kd_nm_s_rad": 3.819718634205488,
+    "can11_hinge.ki_nm_rad_s": 2546.4790894703256,
+    "can11_hinge.ilimit_nm": 1.0
+   },
+   "model_untouched": {
+    "digest_before": "3fccd7ed3c60908e",
+    "digest_after": "3fccd7ed3c60908e",
+    "bytes_equal": true
+   },
+   "envelope": {
+    "travel_rad": 3.0452,
+    "max_speed_rad_s": 11.92059879112127,
+    "max_torque_nm": null,
+    "origin_rad": 0.263,
+    "gain_scale_range": null,
+    "kd_scale_range": null
+   },
+   "targets_digest": "3fccd7ed3c60908e",
+   "memory_pid_gains": null
+  },
+  "contract": {
+   "result": "SUCCESS",
+   "report_result": "recorded (bench, ledger record ad7b6f2411a279f6)",
+   "seconds": 1594.4790627380135,
+   "commands": 228724,
+   "hold_commands": 141685,
+   "configures": 1,
+   "board_after": {
+    "can11_hinge.kp_nm_rad": 238.89277398169781,
+    "can11_hinge.kd_nm_s_rad": 6.669775984390302,
+    "can11_hinge.ki_nm_rad_s": 2546.4790894703256,
+    "can11_hinge.ilimit_nm": 0.0
+   },
+   "model_untouched": {
+    "digest_before": "427cf4b7b1b098da",
+    "digest_after": "427cf4b7b1b098da",
+    "bytes_equal": true
+   },
+   "envelope": {
+    "travel_rad": 0.5,
+    "max_speed_rad_s": 3.0,
+    "max_torque_nm": null,
+    "origin_rad": 0.763,
+    "gain_scale_range": null,
+    "kd_scale_range": null
+   },
+   "targets_digest": "427cf4b7b1b098da",
+   "memory_pid_gains": {
+    "kp": 238.89277398169781,
+    "kd": 6.669775984390302,
+    "ki": 0.0,
+    "ilimit": 0.0,
+    "tier": "bench",
+    "model_digest": "427cf4b7b1b098da",
+    "data_source": "bench: 228724 commands over 390 tapes on Can11TwinBoard (simulated)",
+    "stamp": "2026-12-02T23:34:53+00:00",
+    "record": "ad7b6f2411a279f6"
+   },
+   "as_found": {
+    "kp": 254.64790894703253,
+    "kd": 3.819718634205488
+   },
+   "seed": {
+    "kp": 614.7601359617178,
+    "kd": 13.438477493920967
+   },
+   "deployed": {
+    "kp": 238.89277398169781,
+    "kd": 6.669775984390302
+   },
+   "model_stale": true,
+   "drift": {
+    "terms": {
+     "inertia": -0.33849791473633073,
+     "viscous": 1.5896416010013739,
+     "coulomb": -0.5337171278148036,
+     "gravity": -0.020314186513128996
+    },
+    "outside_95": [
+     "inertia_kg_m2",
+     "gravity_sin_nm",
+     "gravity_cos_nm"
+    ]
+   },
+   "tune_notes": [
+    "No ringing up to wn 93.9 rad/s, the last rung the sweep played: reached the analytic ceiling without ringing; the linear range binds first (kp + kd wn <= 1728); the linear range bound on the identified loop binds first (at zeta 0.8; each damping has its own).",
+    "The best candidate (zeta 0.95) was not 10 % better than the best at the stated zeta 0.8: took that one (wn 56.3 zeta 0.80).",
+    "Refused on held-out tapes: analytic start: stop p90 0.135 mrad > 0.0723 mrad; above the sweep's deploy ceiling (wn 90 > 87.6 rad/s at zeta 0.99); damping 0.99 outside the objective's band 0.65-1 less its 5% spare (0.683-0.952); breaks the linear range bound on the identified loop."
+   ],
+   "before": {
+    "tracking_rms_deg": 0.34921818485538897,
+    "stop_p90_deg": 0.004139872044502999,
+    "max_error_deg": 1.5481823218302446,
+    "ringing_deg": 0.0023029334051092947,
+    "chatter_nm": 0.0006874807900519726,
+    "saturation": 0.0,
+    "stops": 32,
+    "complete": true
+   },
+   "after": {
+    "tracking_rms_deg": 0.33490679494979525,
+    "stop_p90_deg": 0.002410721127741681,
+    "max_error_deg": 1.5081582910979663,
+    "ringing_deg": 0.0013767820766391412,
+    "chatter_nm": 0.0008028050363075165,
+    "saturation": 0.0,
+    "stops": 32,
+    "complete": true
+   },
+   "held_out_tapes": [
+    "pickplace-s1",
+    "cycle-s1",
+    "jog-s1",
+    "sweep-s1"
+   ],
+   "comparison": {
+    "tapes": [
+     "pickplace-s2",
+     "cycle-s2",
+     "jog-s2",
+     "sweep-s2"
+    ],
+    "reference": "as found, no feed-forward",
+    "reference_score": {
+     "tracking_rms_deg": 0.5467514706966252,
+     "stop_p90_deg": 0.5833237351337603,
+     "max_error_deg": 2.191240975032175,
+     "ringing_deg": 0.0018357206566380986,
+     "chatter_nm": 5.208280061782251e-05,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "ff_only": {
+     "tracking_rms_deg": 1.2207423567801314,
+     "stop_p90_deg": 1.4605625256707504,
+     "max_error_deg": 3.971546149110479,
+     "ringing_deg": 1.288174274207683,
+     "chatter_nm": 0.13894980571335303,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "fb_only": {
+     "tracking_rms_deg": 0.40419255327951414,
+     "stop_p90_deg": 0.2552695300816546,
+     "max_error_deg": 1.8100936707152384,
+     "ringing_deg": 0.0008382036781282143,
+     "chatter_nm": 1.5409461842496065e-05,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "ff_fb": {
+     "tracking_rms_deg": 0.37644898600189797,
+     "stop_p90_deg": 0.0001536280897826589,
+     "max_error_deg": 1.631740221780718,
+     "ringing_deg": 0.0012267978757120356,
+     "chatter_nm": 0.00011019527800073482,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "cost_vs_reference": {
+     "ff_fb": 0.3443913755664783,
+     "fb_only": 0.588437024927033,
+     "ff_only": 2.3682907989466218
+    },
+    "fb_only_gains": {
+     "kp": 570.4602986198736,
+     "kd": 11.266323481813311
+    },
+    "ff_fb_gains": {
+     "kp": 238.89277398169781,
+     "kd": 6.669775984390302
+    }
+   }
+  },
+  "travel": {
+   "result": "SUCCESS",
+   "report_result": "recorded (bench, ledger record ea7ac6fdcf16e5f1)",
+   "seconds": 802.1676583929802,
+   "commands": 166998,
+   "hold_commands": 58512,
+   "configures": 1,
+   "board_after": {
+    "can11_hinge.kp_nm_rad": 254.64790894703253,
+    "can11_hinge.kd_nm_s_rad": 3.819718634205488,
+    "can11_hinge.ki_nm_rad_s": 2546.4790894703256,
+    "can11_hinge.ilimit_nm": 0.0
+   },
+   "model_untouched": {
+    "digest_before": "0dafdfb1dc0e26f5",
+    "digest_after": "0dafdfb1dc0e26f5",
+    "bytes_equal": true
+   },
+   "envelope": {
+    "travel_rad": 3.0452,
+    "max_speed_rad_s": 5.0,
+    "max_torque_nm": null,
+    "origin_rad": 0.263,
+    "gain_scale_range": null,
+    "kd_scale_range": null
+   },
+   "targets_digest": "0dafdfb1dc0e26f5",
+   "memory_pid_gains": {
+    "kp": 254.64790894703253,
+    "kd": 3.819718634205488,
+    "ki": 0.0,
+    "ilimit": 0.0,
+    "tier": "bench",
+    "model_digest": "0dafdfb1dc0e26f5",
+    "data_source": "bench: 166998 commands over 202 tapes on Can11TwinBoard (simulated)",
+    "stamp": "2026-12-02T23:55:48+00:00",
+    "record": "ea7ac6fdcf16e5f1"
+   },
+   "as_found": {
+    "kp": 254.64790894703253,
+    "kd": 3.819718634205488
+   },
+   "seed": {
+    "kp": 90.1349373301405,
+    "kd": 5.1986279998338105
+   },
+   "deployed": {
+    "kp": 254.64790894703253,
+    "kd": 3.819718634205488
+   },
+   "model_stale": true,
+   "drift": {
+    "terms": {
+     "inertia": -0.2914371547823176,
+     "viscous": 1.1412576281163016,
+     "coulomb": -0.5148360806007902,
+     "gravity": -0.029278261176116094
+    },
+    "outside_95": [
+     "inertia_kg_m2",
+     "viscous_nm_s_rad",
+     "coulomb_nm",
+     "gravity_sin_nm"
+    ]
+   },
+   "tune_notes": [
+    "No gains reach the objective's damping band 0.65-1 (less its 5% spare): the candidates' kd gives at most zeta 0.62 (as found zeta 0.43), so every candidate is refused and the tune kept the as-found gains.",
+    "Refused on held-out tapes: analytic start: rings 0.43 mrad > 0.05 mrad; stop p90 1.03 mrad > 0.277 mrad; above the sweep's deploy ceiling (wn 33.9 > 4.65 rad/s at zeta 0.97); damping 0.97 outside the objective's band 0.65-1 less its 5% spare (0.683-0.952); breaks the linear range bound on the identified loop.",
+    "The as-found gains integrate; a tune outputs PD only, so the as-found kp and kd come back with the integrator off (ilimit 0) and 'after' is that controller's own held-out run."
+   ],
+   "before": {
+    "tracking_rms_deg": 0.8753344597527694,
+    "stop_p90_deg": 0.015882858398870797,
+    "max_error_deg": 2.5441703249231646,
+    "ringing_deg": 0.0002616535896948475,
+    "chatter_nm": 0.0025777777258314634,
+    "saturation": 0.0,
+    "stops": 32,
+    "complete": true
+   },
+   "after": {
+    "tracking_rms_deg": 0.8753348725691968,
+    "stop_p90_deg": 0.015882858398870797,
+    "max_error_deg": 2.5441703249231518,
+    "ringing_deg": 0.0002616535896948475,
+    "chatter_nm": 0.0025777775952401764,
+    "saturation": 0.0,
+    "stops": 32,
+    "complete": true
+   },
+   "held_out_tapes": [
+    "pickplace-s1",
+    "cycle-s1",
+    "jog-s1",
+    "sweep-s1"
+   ],
+   "comparison": {
+    "tapes": [
+     "pickplace-s2",
+     "cycle-s2",
+     "jog-s2",
+     "sweep-s2"
+    ],
+    "reference": "as found, no feed-forward",
+    "reference_score": {
+     "tracking_rms_deg": 0.9888576849706694,
+     "stop_p90_deg": 0.8086496643984165,
+     "max_error_deg": 2.9584703583022067,
+     "ringing_deg": 0.0019817778380552074,
+     "chatter_nm": 7.843597195354569e-05,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "ff_only": {
+     "tracking_rms_deg": 1.8787784383501052,
+     "stop_p90_deg": 1.4818585599232508,
+     "max_error_deg": 8.579387862360399,
+     "ringing_deg": 1.1213744109214006,
+     "chatter_nm": 0.0,
+     "saturation": 0.0,
+     "stops": 12,
+     "complete": false
+    },
+    "fb_only": {
+     "tracking_rms_deg": 0.9888582415700482,
+     "stop_p90_deg": 0.8086496643984165,
+     "max_error_deg": 2.9584703583022067,
+     "ringing_deg": 0.0019817778380552074,
+     "chatter_nm": 7.843597195270096e-05,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "ff_fb": {
+     "tracking_rms_deg": 0.9352052182283692,
+     "stop_p90_deg": 0.014495081737748815,
+     "max_error_deg": 2.7814927379702277,
+     "ringing_deg": 0.0017067414617238067,
+     "chatter_nm": 0.001925968170375185,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "cost_vs_reference": {
+     "ff_fb": 0.4818340148198094,
+     "fb_only": 1.0000002814355327,
+     "ff_only": 1.8662291075833828
+    },
+    "fb_only_gains": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488
+    },
+    "ff_fb_gains": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488
+    }
+   }
+  }
+ },
+ "primary_bench": "contract",
+ "score": {
+  "controllers": {
+   "i": {
+    "gains": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488,
+     "ilimit": 1.0
+    },
+    "words": "as found 800 / 12 (x2.0 per command) + the runner's hold integral (ilimit 1.0 at holds, ki 16000)"
+   },
+   "ii_contract": {
+    "gains": {
+     "kp": 238.89277398169781,
+     "kd": 6.669775984390302,
+     "ilimit": 0.0
+    },
+    "words": "TuneGains as the skill writes it: tuned kp / kd, PD (ilimit 0) [bench contract]"
+   },
+   "iii_contract": {
+    "gains": {
+     "kp": 238.89277398169781,
+     "kd": 6.669775984390302,
+     "ilimit": 1.0
+    },
+    "words": "TuneGains' kp / kd with the as-found hold integral left on (ilimit 1.0 at holds) [bench contract]"
+   }
+  },
+  "benches": [
+   "contract"
+  ],
+  "pidtuna_seed7": {
+   "contract": {
+    "tapes": [
+     "pickplace-s7",
+     "cycle-s7",
+     "jog-s7",
+     "sweep-s7"
+    ],
+    "envelope": {
+     "travel_rad": 0.5,
+     "max_speed_rad_s": 3.0,
+     "max_torque_nm": null,
+     "origin_rad": 0.763,
+     "gain_scale_range": null,
+     "kd_scale_range": null
+    },
+    "controllers": {
+     "i": {
+      "gains": {
+       "kp": 254.64790894703253,
+       "kd": 3.819718634205488,
+       "ilimit": 1.0
+      },
+      "words": "as found 800 / 12 (x2.0 per command) + the runner's hold integral (ilimit 1.0 at holds, ki 16000)",
+      "score": {
+       "tracking_rms_deg": 0.36351466789303755,
+       "stop_p90_deg": 0.01092555328845854,
+       "stop_max_deg": 0.011066286102573767,
+       "max_error_deg": 1.4212574914393128,
+       "stops": 16,
+       "ringing_deg": 0.002104271819492318,
+       "chatter_nm": 0.0013765104510790088,
+       "saturation": 0.0,
+       "complete": true
+      },
+      "commands": 2150,
+      "hold_commands": 1432,
+      "seconds": 9.908102544024587,
+      "cost_vs_i": 1.0
+     },
+     "ii_contract": {
+      "gains": {
+       "kp": 238.89277398169781,
+       "kd": 6.669775984390302,
+       "ilimit": 0.0
+      },
+      "words": "TuneGains as the skill writes it: tuned kp / kd, PD (ilimit 0) [bench contract]",
+      "score": {
+       "tracking_rms_deg": 0.361535875135644,
+       "stop_p90_deg": 0.13753325546719875,
+       "stop_max_deg": 0.1460866862131262,
+       "max_error_deg": 1.3181239422145565,
+       "stops": 16,
+       "ringing_deg": 5.196611801628133e-07,
+       "chatter_nm": 5.268776211834524e-07,
+       "saturation": 0.0,
+       "complete": true
+      },
+      "commands": 2150,
+      "hold_commands": 1432,
+      "seconds": 9.80909866897855,
+      "cost_vs_i": 6.791387656457566
+     },
+     "iii_contract": {
+      "gains": {
+       "kp": 238.89277398169781,
+       "kd": 6.669775984390302,
+       "ilimit": 1.0
+      },
+      "words": "TuneGains' kp / kd with the as-found hold integral left on (ilimit 1.0 at holds) [bench contract]",
+      "score": {
+       "tracking_rms_deg": 0.3518792768186581,
+       "stop_p90_deg": 0.0009933854937751038,
+       "stop_max_deg": 0.002707183238331387,
+       "max_error_deg": 1.3180181889408453,
+       "stops": 16,
+       "ringing_deg": 0.0016267570668614334,
+       "chatter_nm": 0.0006132917320841796,
+       "saturation": 0.0,
+       "complete": true
+      },
+      "commands": 2150,
+      "hold_commands": 1432,
+      "seconds": 13.038244067050982,
+      "cost_vs_i": 0.5294575459401534
+     }
+    }
+   }
+  },
+  "deployment_suite": {
+   "runs": [
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s01_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s03_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s05_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s07_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s09_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s11_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s13_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s01_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s03_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s05_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s07_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s09_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s11_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s13_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s01_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s03_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s05_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s07_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s09_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s11_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s13_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s01_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s03_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s05_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s07_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s09_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s11_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s13_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s01_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s03_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s05_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s07_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s09_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s11_can11_samples.npz",
+    "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s13_can11_samples.npz"
+   ],
+   "tape_s": 269.3959488349501,
+   "seconds": 275.385721194034,
+   "workers": 2,
+   "controllers": {
+    "i": {
+     "rms_deg": 0.1495853404387016,
+     "stop_p90_deg": 0.013762126799840253,
+     "stop_max_deg": 0.03050664227774916,
+     "max_error_deg": 3.2068882404119274,
+     "stops": 63,
+     "ringing_mrad": 0.0464470779862218,
+     "chatter_nm": 0.0014127140572608248,
+     "saturation": 0.00011132138483802739,
+     "crossings": 0,
+     "complete": true,
+     "cost_vs_first": 1.0,
+     "gains": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ilimit": 1.0
+     },
+     "words": "as found 800 / 12 (x2.0 per command) + the runner's hold integral (ilimit 1.0 at holds, ki 16000)"
+    },
+    "ii_contract": {
+     "rms_deg": 0.20924930844471545,
+     "stop_p90_deg": 0.122428156836705,
+     "stop_max_deg": 0.16308703463768548,
+     "max_error_deg": 3.3534013124765862,
+     "stops": 63,
+     "ringing_mrad": 0.000440680322878107,
+     "chatter_nm": 1.581043886490286e-08,
+     "saturation": 0.00011132138483802739,
+     "crossings": 0,
+     "complete": true,
+     "cost_vs_first": 5.147441257885727,
+     "gains": {
+      "kp": 238.89277398169781,
+      "kd": 6.669775984390302,
+      "ilimit": 0.0
+     },
+     "words": "TuneGains as the skill writes it: tuned kp / kd, PD (ilimit 0) [bench contract]"
+    },
+    "iii_contract": {
+     "rms_deg": 0.2046828519860441,
+     "stop_p90_deg": 0.014551947847638436,
+     "stop_max_deg": 0.026801431228074418,
+     "max_error_deg": 3.3534013124765862,
+     "stops": 63,
+     "ringing_mrad": 0.0636022813763116,
+     "chatter_nm": 5.269650035373924e-05,
+     "saturation": 0.00011132138483802739,
+     "crossings": 0,
+     "complete": true,
+     "cost_vs_first": 1.212862941320486,
+     "gains": {
+      "kp": 238.89277398169781,
+      "kd": 6.669775984390302,
+      "ilimit": 1.0
+     },
+     "words": "TuneGains' kp / kd with the as-found hold integral left on (ilimit 1.0 at holds) [bench contract]"
+    },
+    "real": {
+     "rms_deg": 0.12679682205070056,
+     "stop_p90_deg": 0.016457760417238797,
+     "stop_max_deg": 0.029639404960176557,
+     "max_error_deg": 3.3601418967718053,
+     "stops": 63,
+     "ringing_mrad": 0.06509101911243159,
+     "chatter_nm": 0.05228824658985682,
+     "saturation": 0.00011132138483802739,
+     "crossings": 8,
+     "complete": true,
+     "cost_vs_first": 1.0217643670416958,
+     "gains": {},
+     "words": "the real logs at 800 / 12"
+    }
+   }
+  }
+ },
+ "findings": [
+  "bench 'deployment' (origin 0.263 rad, travel 3.045 rad, 11.92 rad/s): FAILURE: TuneOnTrajectories: RuntimeError: can11_hinge: ident-chirp never started: aborted: can11_hinge left its reference by more than 0.15 (pidtuna's travel margin) (can11_hinge) after 2273 commands; minimal repro on the ruler's own robot: docs/tune_gains/repro_tracking_abort.py",
+  "bench 'contract' (origin 0.763 rad, travel 0.5 rad, 3 rad/s): SUCCESS, 228724 commands in 27 min; as found kp 254.6 kd 3.82 -> written kp 238.9 kd 6.67 ilimit 0. 141685 of those commands ran with the board's as-found hold integral on (ilimit 1 at holds): the tune scored and verified its candidates with the integral, then wrote a controller without it. Its notes: No ringing up to wn 93.9 rad/s, the last rung the sweep played: reached the analytic ceiling without ringing; the linear range binds first (kp + kd wn <= 1728); the linear range bound on the identified loop binds first (at zeta 0.8; each da | The best candidate (zeta 0.95) was not 10 % better than the best at the stated zeta 0.8: took that one (wn 56.3 zeta 0.80). | Refused on held-out tapes: analytic start: stop p90 0.135 mrad > 0.0723 mrad; above the sweep's deploy ceiling (wn 90 > 87.6 rad/s at zeta 0.99); damping 0.99 outside the objective's band 0.65-1 less its 5% spare (0.683-0.952); breaks the l",
+  "bench 'travel' (origin 0.263 rad, travel 3.045 rad, 5 rad/s): SUCCESS, 166998 commands in 13 min; as found kp 254.6 kd 3.82 -> written kp 254.6 kd 3.82 ilimit 0. 58512 of those commands ran with the board's as-found hold integral on (ilimit 1 at holds): the tune scored and verified its candidates with the integral, then wrote a controller without it. Its notes: No gains reach the objective's damping band 0.65-1 (less its 5% spare): the candidates' kd gives at most zeta 0.62 (as found zeta 0.43), so every candidate is refused and the tune kept the as-found gains. | Refused on held-out tapes: analytic start: rings 0.43 mrad > 0.05 mrad; stop p90 1.03 mrad > 0.277 mrad; above the sweep's deploy ceiling (wn 33.9 > 4.65 rad/s at zeta 0.97); damping 0.97 outside the objective's band 0.65-1 less its 5% spar | The as-found gains integrate; a tune outputs PD only, so the as-found kp and kd come back with the integrator off (ilimit 0) and 'after' is that controller's own held-out run.",
+  "(ii_contract) TuneGains as the skill writes it: tuned kp / kd, PD (ilimit 0) [bench contract]: deployment suite RMS 0.2092 deg / stop p90 0.1224 deg, cost x5.147 of (i); pidtuna seed-7 RMS 0.3615 / stop p90 0.1375 deg, cost x6.791 of (i). (i) on the suite: RMS 0.1496 / stop p90 0.0138 deg (real logs 0.1268 / 0.0165)",
+  "(iii_contract) TuneGains' kp / kd with the as-found hold integral left on (ilimit 1.0 at holds) [bench contract]: deployment suite RMS 0.2047 deg / stop p90 0.0146 deg, cost x1.213 of (i); pidtuna seed-7 RMS 0.3519 / stop p90 0.0010 deg, cost x0.529 of (i). (i) on the suite: RMS 0.1496 / stop p90 0.0138 deg (real logs 0.1268 / 0.0165)",
+  "deployed: the logs propose no change: the gains stay (0 commands); both stay. The skill (pidtuna fine_tune as written: its 3 x 3 (wn, zeta) trust region around the deployed gains, twin = a ServoSim of the GIVEN model) found no candidate under the 0.90 cost bar on the 35 logged tapes; its cheapest is wn x1.15 zeta 0.32 at x2.404 (refused: stop p90 2.56 mrad > 0.672 mrad). real_logs_check (the MuJoCo twin can11-r18a per run, the hold-integral schedule as sent, the trust region plus the damping band's zetas): stay: min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15, zeta 0.36 (kp 1062 / kd 13.8), costs x0.952 of the deployed gains on the twin, needs <= x0.90; none ",
+  "why the skill's deployed stage stays: in fine_tune's twin the deployed controller keeps its integral (ki 2546, ilimit 1, on at every row: ServoSim has no hold-only schedule) while every candidate is PD in the board's spelling (ilimit 0); the candidate with the deployed kp / kd themselves costs x2.911 (stop p90 0.1745 deg vs the twin's deployed 0.0385). On a board that integrates, the stage can propose only a PD that beats an integrating controller",
+  "model_stale True with the given model = the twin by construction: pidtuna's re-identification is a false alarm here (drift {\"inertia\": -0.246, \"viscous\": 0.372, \"coulomb\": -0.463, \"gravity\": -0.074})"
+ ],
+ "deployed": {
+  "result": "SUCCESS",
+  "report_result": "the logs propose no change: the gains stay",
+  "seconds": 50.04230248200474,
+  "commands": 0,
+  "configures": 0,
+  "board_after": {
+   "can11_hinge.kp_nm_rad": 254.64790894703253,
+   "can11_hinge.kd_nm_s_rad": 3.819718634205488,
+   "can11_hinge.ki_nm_rad_s": 2546.4790894703256,
+   "can11_hinge.ilimit_nm": 1.0
+  },
+  "logs": 35,
+  "logs_outside_envelope": [],
+  "proposal": {
+   "proposed": {
+    "kp": 254.64790894703253,
+    "kd": 3.819718634205488
+   },
+   "deployed": {
+    "kp": 254.64790894703253,
+    "kd": 3.819718634205488
+   },
+   "predicted_ratio": 1.0,
+   "fidelity": 0.20661364205345745,
+   "changes": false,
+   "notes": [
+    "No candidate in the trust region beats the deployed gains by 10 % on the logged motion: keep them."
+   ]
+  },
+  "model_stale": true,
+  "drift": {
+   "terms": {
+    "inertia": -0.24647617549115786,
+    "viscous": 0.3715061593219364,
+    "coulomb": -0.4625020515299729,
+    "gravity": -0.07393224077160654
+   },
+   "outside_95": [
+    "inertia_kg_m2",
+    "viscous_nm_s_rad",
+    "coulomb_nm",
+    "gravity_sin_nm",
+    "gravity_cos_nm"
+   ]
+  },
+  "canary": null,
+  "model_untouched": {
+   "digest_before": "3fccd7ed3c60908e",
+   "digest_after": "3fccd7ed3c60908e"
+  },
+  "real_logs_check": {
+   "verdict": "stay: min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15, zeta 0.36 (kp 1062 / kd 13.8), costs x0.952 of the deployed gains on the twin, needs <= x0.90; none admissible",
+   "twin_fidelity": 0.1797246809457802,
+   "deployed_si": {
+    "kp": 254.64790894703253,
+    "kd": 3.819718634205488,
+    "wn_rad_s": 47.34711278274086,
+    "zeta": 0.35695143897299814,
+    "in_damping_band": false,
+    "trust_region_zetas": [
+     0.3,
+     0.35695143897299814,
+     0.45695143897299817
+    ],
+    "damping_band": [
+     0.65,
+     1.0
+    ],
+    "gain_margin": 24.921830998128325,
+    "gain_margin_exact_pll": 11.255173945417946
+   },
+   "twin_deployed": {
+    "rms_deg": 0.1495853404387016,
+    "stop_p90_deg": 0.013762126799840253,
+    "max_error_deg": 3.2068882404119274,
+    "ringing_mrad": 0.0464470779862218,
+    "chatter_nm": 0.0014127140572608248,
+    "saturation": 0.00011132138483802739,
+    "stops": 63
+   },
+   "real_deployed": {
+    "rms_deg": 0.12679682205070056,
+    "stop_p90_deg": 0.016457760417238797,
+    "max_error_deg": 3.3601418967718053,
+    "ringing_mrad": 0.06509101911243159,
+    "chatter_nm": 0.05228824658985682,
+    "saturation": 0.00011132138483802739,
+    "stops": 63
+   }
+  },
+  "agrees_with_real_logs_check_stay": true,
+  "explanation": "both stay. The skill (pidtuna fine_tune as written: its 3 x 3 (wn, zeta) trust region around the deployed gains, twin = a ServoSim of the GIVEN model) found no candidate under the 0.90 cost bar on the 35 logged tapes; its cheapest is wn x1.15 zeta 0.32 at x2.404 (refused: stop p90 2.56 mrad > 0.672 mrad). real_logs_check (the MuJoCo twin can11-r18a per run, the hold-integral schedule as sent, the trust region plus the damping band's zetas): stay: min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15, zeta 0.36 (kp 1062 / kd 13.8), costs x0.952 of the deployed gains on the twin, needs <= x0.90; none ",
+  "fine_tune_candidates": {
+   "bar_ratio": 0.9,
+   "fidelity": 0.20661364205345745,
+   "deployed_gains": {
+    "kp": 254.64790894703253,
+    "kd": 3.819718634205488,
+    "ki": 2546.4790894703256,
+    "ilimit": 1.0
+   },
+   "deployed_zeta_given_model": 0.35695147827274204,
+   "logged": {
+    "tracking_rms_deg": 0.12679682205070056,
+    "stop_p90_deg": 0.016457760417238794,
+    "stop_max_deg": 0.029639404960176557,
+    "max_error_deg": 3.360141896771805,
+    "stops": 63,
+    "ringing_deg": 0.0037294406793477075,
+    "chatter_nm": 0.05228824658985682,
+    "saturation": 0.00011132138483802739,
+    "complete": true
+   },
+   "twin_deployed": {
+    "tracking_rms_deg": 0.15299477525539992,
+    "stop_p90_deg": 0.03848667948895117,
+    "stop_max_deg": 0.06916967021858623,
+    "max_error_deg": 1.4711955418969045,
+    "stops": 62,
+    "ringing_deg": 0.013270341833031265,
+    "chatter_nm": 0.003225505619967528,
+    "saturation": 0.004712430426716141,
+    "complete": true
+   },
+   "rows": [
+    {
+     "label": "wn x0.85 zeta 0.32",
+     "kp": 183.98311421423097,
+     "kd": 2.429202843260943,
+     "ki": 2546.4790894703256,
+     "ilimit": 0.0,
+     "cost_ratio": 3.8260823394457635,
+     "zeta_given_model": 0.26950924416946365,
+     "rejected": [
+      "tracks 1.53x worse",
+      "stop p90 4.11 mrad > 0.672 mrad"
+     ],
+     "tracking_rms_deg": 0.23358170226683464,
+     "stop_p90_deg": 0.23574764397376188
+    },
+    {
+     "label": "wn x0.85 zeta 0.42",
+     "kp": 183.98311421423097,
+     "kd": 3.229479940592564,
+     "ki": 2546.4790894703256,
+     "ilimit": 0.0,
+     "cost_ratio": 3.7118495613233513,
+     "zeta_given_model": 0.35532886243619694,
+     "rejected": [
+      "tracks 1.61x worse",
+      "stop p90 3.91 mrad > 0.672 mrad"
+     ],
+     "tracking_rms_deg": 0.24605354424108758,
+     "stop_p90_deg": 0.22381740270487796
+    },
+    {
+     "label": "wn x0.85 zeta 0.52",
+     "kp": 183.98311421423097,
+     "kd": 4.029757037924185,
+     "ki": 2546.4790894703256,
+     "ilimit": 0.0,
+     "cost_ratio": 3.892801556315078,
+     "zeta_given_model": 0.44114848070293033,
+     "rejected": [
+      "tracks 1.72x worse",
+      "stop p90 4.07 mrad > 0.672 mrad"
+     ],
+     "tracking_rms_deg": 0.26306087761528085,
+     "stop_p90_deg": 0.2334675970666137
+    },
+    {
+     "label": "wn x1 zeta 0.32",
+     "kp": 254.64790894703253,
+     "kd": 2.8782161667565225,
+     "ki": 2546.4790894703256,
+     "ilimit": 0.0,
+     "cost_ratio": 3.321427058034497,
+     "zeta_given_model": 0.2708615824180321,
+     "rejected": [
+      "tracks 1.21x worse",
+      "stop p90 3.65 mrad > 0.672 mrad"
+     ],
+     "tracking_rms_deg": 0.18464242081353846,
+     "stop_p90_deg": 0.2092135779896375
+    },
+    {
+     "label": "wn x1 zeta 0.42",
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488,
+     "ki": 2546.4790894703256,
+     "ilimit": 0.0,
+     "cost_ratio": 2.910522121596407,
+     "zeta_given_model": 0.35695147827274204,
+     "rejected": [
+      "tracks 1.29x worse",
+      "stop p90 3.05 mrad > 0.672 mrad"
+     ],
+     "tracking_rms_deg": 0.1968707607127712,
+     "stop_p90_deg": 0.1745087384698686
+    },
+    {
+     "label": "wn x1 zeta 0.52",
+     "kp": 254.64790894703253,
+     "kd": 4.761221101654454,
+     "ki": 2546.4790894703256,
+     "ilimit": 0.0,
+     "cost_ratio": 2.9898950034498646,
+     "zeta_given_model": 0.443041374127452,
+     "rejected": [
+      "tracks 1.39x worse",
+      "stop p90 3.08 mrad > 0.672 mrad"
+     ],
+     "tracking_rms_deg": 0.21268093738838315,
+     "stop_p90_deg": 0.17664119866125963
+    },
+    {
+     "label": "wn x1.15 zeta 0.32",
+     "kp": 336.7718595824505,
+     "kd": 3.3272294902521016,
+     "ki": 2546.4790894703256,
+     "ilimit": 0.0,
+     "cost_ratio": 2.4041924047441077,
+     "zeta_given_model": 0.2717786116720625,
+     "rejected": [
+      "stop p90 2.56 mrad > 0.672 mrad"
+     ],
+     "tracking_rms_deg": 0.1535965082763511,
+     "stop_p90_deg": 0.14642071627335684
+    },
+    {
+     "label": "wn x1.15 zeta 0.42",
+     "kp": 336.7718595824505,
+     "kd": 4.409957327818413,
+     "ki": 2546.4790894703256,
+     "ilimit": 0.0,
+     "cost_ratio": 2.4107565651256406,
+     "zeta_given_model": 0.35804143935086824,
+     "rejected": [
+      "stop p90 2.51 mrad > 0.672 mrad"
+     ],
+     "tracking_rms_deg": 0.16561787420609114,
+     "stop_p90_deg": 0.14390194084876268
+    },
+    {
+     "label": "wn x1.15 zeta 0.52",
+     "kp": 336.7718595824505,
+     "kd": 5.492685165384723,
+     "ki": 2546.4790894703256,
+     "ilimit": 0.0,
+     "cost_ratio": 2.4646327046451995,
+     "zeta_given_model": 0.4443042670296738,
+     "rejected": [
+      "tracks 1.18x worse",
+      "stop p90 2.52 mrad > 0.672 mrad"
+     ],
+     "tracking_rms_deg": 0.1800469075899378,
+     "stop_p90_deg": 0.14441926535183386
+    }
+   ],
+   "identified_model": {
+    "inertia_kg_m2": 0.08702475703392389,
+    "viscous_nm_s_rad": 0.11520598988067368,
+    "coulomb_nm": 0.5788439445061832,
+    "gravity_sin_nm": 3.8104502266485922,
+    "gravity_cos_nm": -0.9947594003188087,
+    "band_rad_s": 0.01,
+    "residual_nm": 0.35955122637465026,
+    "condition": 2.7633829633782003,
+    "rows": 15057,
+    "source": "identified",
+    "linear": false,
+    "stiffness_nm_rad": 0.0,
+    "backlash_rad": 0.0,
+    "gravity_reach_nm": null
+   }
+  }
+ },
+ "top_level_is": "the pre-fix run: robot_skills 1f4c2c4 (TuneGains contract v1), 2026-12-02; the fixed skill's run is under post_fix_33ac846",
+ "post_fix_33ac846": {
+  "schema": "robot_skills/tune-gains-can11-rehearsal-key/2",
+  "written_utc": "2026-12-03T01:40:19Z",
+  "script": "/home/bam/bam_ws/src/core/robot_skills/examples/tune_gains_can11.py",
+  "skill": {
+   "head": "7a49a62",
+   "skill_commit": "33ac846",
+   "skill_changed_since": [
+    "src/robot_skills/skills/tune_gains/bench.py"
+   ],
+   "same_skill": false,
+   "skill_last_commit": "754b16d TuneGains: report the as-found's own stability gates (damping band, gain margin) on every bench run, and say so when a keep fails them",
+   "skill_uncommitted": [
+    "?? src/robot_skills/skills/leaves/capture_charuco_sweep.py",
+    "?? src/robot_skills/skills/leaves/feel_conveyor.py",
+    "?? src/robot_skills/skills/leaves/fit_conveyor.py",
+    "?? src/robot_skills/skills/leaves/is_capture_valid.py",
+    "?? src/robot_skills/skills/leaves/is_off.py",
+    "?? src/robot_skills/skills/leaves/newest_background.py",
+    "?? src/robot_skills/skills/trees/CalibrateConveyor.xml"
+   ]
+  },
+  "full_results": "/home/bam/bam_ws/src/core/robot_skills/reports/media/tune-gains-can11-2026-12-02/post_fix_33ac846/results.json",
+  "deployment_check": {
+   "read": true,
+   "found": {
+    "kp": 800.0,
+    "kd": 12.0,
+    "ki": 16000.0,
+    "ilimit": 1.0,
+    "bottom_board_rad": 0.263,
+    "window_board_rad": [
+     -3.0563,
+     3.3082
+    ],
+    "torque_cap_nm": 12.6,
+    "velocity_rad_s": 11.92059879112127,
+    "twin": "can11-r18a",
+    "runner_tree": "/archive/datasets/bam_rig/rack_2026-11-30/runner_tree_bcfa5afe0"
+   },
+   "differ": {}
+  },
+  "parity": {
+   "run": "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s01_can11_samples.npz",
+   "twin_label": "twin of record (followup C), drive at 36 V (525 W), its bottom +1 rotor turn(s) into today's frame, re-identified can11-r18a, its k = 5 ripple from the run's offset reading (post_stop)",
+   "rows": 1068,
+   "sim_s": 10.673129929986317,
+   "max_abs_dq_rad": 0.0,
+   "max_abs_dqd_rad_s": 0.0,
+   "max_abs_dtau_nm": 0.0,
+   "integral_schedule_equals_logged": true,
+   "integral_values": [
+    0.0,
+    1.0
+   ],
+   "wall_s_per_sim_s": 0.27667101659746596,
+   "seconds_ours": 2.9529457080061547,
+   "seconds_pt_replay": 2.7173802640172653,
+   "runner_ff_check": {
+    "what": "the targets' feed-forward (gravity + inertia terms) against the run's logged ff_model_nm; the inertia term uses a numerical qdd here, the runner its plan's analytic one",
+    "rms_nm": 0.03530847475838434,
+    "max_nm": 0.2706434526381356
+   }
+  },
+  "given_model": {
+   "model_digest": "028dd3ec9c71a04a",
+   "reference_run": "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s01_can11_samples.npz",
+   "twin_label": "twin of record (followup C), drive at 36 V (525 W), its bottom +1 rotor turn(s) into today's frame, re-identified can11-r18a, its k = 5 ripple from the run's offset reading (post_stop)",
+   "twin_version": "cal-lugre-d-M1-e37b0e7d+drive36V+P525W+frame+1+can11-r18a",
+   "bus_v": 36.0,
+   "board_pid": {
+    "kp": 800.0,
+    "ki": 16000.0,
+    "kd": 12.0,
+    "iratelimit": -1.0,
+    "ilimit": 1.0,
+    "velocity_threshold_rev_s": 0.0,
+    "velocity_zero_capture_threshold_rev_s": 0.05
+   },
+   "axis_inertia_kg_m2": 0.120110001,
+   "torque_scale": 1.04,
+   "runner_ff_args": {
+    "ff_coulomb_nm": 0.612227,
+    "ff_band_rad_s": 0.05,
+    "ff_gravity_nm": 4.113478,
+    "ff_gravity_bottom_rad": 0.252969,
+    "ff_drive_torque_nm": 14.2003,
+    "ff_inertia_kg_m2": 0.10572,
+    "ff_viscous_nm_per_rad_s": 0.081449,
+    "ff_approach_hold_nm": 0.0
+   },
+   "command_gain_scale": {
+    "kp": 2.0,
+    "kd": 2.0
+   },
+   "servo": {
+    "name": "can11_hinge",
+    "gains": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488,
+     "ki": 2546.4790894703256,
+     "ilimit": 1.0
+    },
+    "envelope": {
+     "travel_rad": 3.0452,
+     "max_speed_rad_s": 11.92059879112127,
+     "max_torque_nm": null,
+     "origin_rad": 0.263,
+     "gain_scale_range": null,
+     "kd_scale_range": null
+    },
+    "torque_limit_nm": 12.6,
+    "command_rate_hz": 100.0,
+    "can_id": 11,
+    "part": "moteus r4.11 + JMC 60ASM200 + StepperOnline AD60-G10-D14 10:1 (twin can11-r18a)",
+    "gear_ratio": 1.0,
+    "priors": {
+     "inertia_kg_m2": 0.11549038557692307,
+     "viscous_nm_s_rad": 0.08399961538461538,
+     "coulomb_nm": 1.076923076923077,
+     "gravity_sin_nm": 4.112000484250677,
+     "gravity_cos_nm": -1.084296520296691,
+     "band_rad_s": 0.01,
+     "residual_nm": {
+      "float": "nan"
+     },
+     "condition": {
+      "float": "nan"
+     },
+     "rows": 0,
+     "source": "twin can11-r18a (cal-lugre-d-M1-e37b0e7d+drive36V+P525W+frame+1+can11-r18a), board torque units (each term / torque_scale 1.04): J = the MuJoCo axis inertia, b = its joint damping, Fc = its LuGre sliding level, gravity 4.2526 N.m about its bottom 0.257822 rad. GIVEN = TWIN: no hidden mismatch (the acceptance ruler covered mismatch)",
+     "ci95": {},
+     "linear": false,
+     "stiffness_nm_rad": 4.252500683318548,
+     "backlash_rad": 0.0,
+     "gravity_reach_nm": null
+    },
+    "feedforward": {
+     "coulomb_nm": 0.612227,
+     "band_rad_s": 0.05,
+     "viscous_nm_s_rad": 0.081449,
+     "inertia_kg_m2": 0.10572,
+     "gravity_sin_nm": 3.9825608448140186,
+     "gravity_cos_nm": -1.0295194868666888,
+     "linear": false,
+     "ripple_harmonic": 0,
+     "ripple_rotor_per_output": 10.0,
+     "ripple_cos_nm": 0.0,
+     "ripple_sin_nm": 0.0,
+     "ripple_keyed_to": "reply",
+     "hold_coulomb_nm": 0.0,
+     "hold_band_rad": 0.0005
+    },
+    "notes": [
+     "GIVEN MODEL = TWIN can11-r18a (rehearsal 2026-12-02): the priors and the loop are the twin's own terms; there is no hidden mismatch here (the acceptance ruler, tests/acceptance/test_tune_gains_skill.py, covered mismatch).",
+     "Twin terms a PlantModel cannot carry (in the twin only): LuGre bristles (static 0.65 N.m, Stribeck 3.43318 rad/s, bristle damping 2.04586), the k = 5 rotor ripple (per run), the torque curve (TorqueCurve(c=-0.06, tref_nm=6.37)), the drive's current / voltage / power ceilings; torque_scale 1.04 is divided out (the model is in board torque).",
+     "Board loop as the twin runs it: moteus PID at 30 kHz, no command delay, a 200 Hz current loop, no encoder PLL and no sensor noise (the real board runs a 200 Hz PLL and reads ~counts of noise: NOT in this model); velocity filter stated at 15 kHz = none below the loop's Nyquist; counts = the board's 16384 x 10 per output rev (a bound only: the twin does not quantize).",
+     "Feed-forward = the deployment's as the runner sends it (every 2026-12-02 held-out command's ff_* args), NOT the twin's model.",
+     "Envelope: origin 0.263 rad, travel 3.045 rad, 11.92 rad/s, cap 12.6 N.m.",
+     "The runner multiplies the board's stored kp / kd by 2 / 2 on every command (command_gain_scale): gains here and in memory are effective; the board stores effective / scale."
+    ],
+    "axis": "rotary",
+    "rotor_per_output": null,
+    "rotor_inertia_kg_m2": null,
+    "structural_hz": null,
+    "loop": {
+     "delay_s": 0.0,
+     "torque_bandwidth_hz": 200.0,
+     "velocity_filter_hz": 15000.0,
+     "loop_hz": 30000.0,
+     "velocity_noise_rad_s": 0.0,
+     "position_quantum_rad": 3.834951969714103e-05,
+     "torque_cap_nm": 12.6,
+     "chatter_fraction": 0.02,
+     "quantum_fraction": 0.01,
+     "min_damping": 0.5,
+     "structural_hz": 0.0,
+     "travel": 3.0452,
+     "linear_range": 0.01,
+     "gravity_load_nm": 0.022019645333166027,
+     "origin_rad": 0.263,
+     "backlash_rad": 0.0
+    }
+   }
+  },
+  "benches": {
+   "deployment": {
+    "result": "SUCCESS",
+    "report_result": "recorded (bench, ledger record 2b5a73560ba44670)",
+    "seconds": 713.9792557740002,
+    "commands": 231218,
+    "hold_commands": 120432,
+    "configures": 20,
+    "integral_toggles": 20,
+    "gain_writes": [],
+    "kept_as_found": true,
+    "board_as_found_at_end": true,
+    "r4": {
+     "command_gain_scale": {
+      "kp": 2.0,
+      "kd": 2.0
+     },
+     "stored_before": {
+      "can11_hinge.kp_nm_rad": 127.32395447351627,
+      "can11_hinge.kd_nm_s_rad": 1.909859317102744,
+      "can11_hinge.ki_nm_rad_s": 2546.4790894703256,
+      "can11_hinge.ilimit_nm": 1.0
+     },
+     "stored_after": {
+      "can11_hinge.kp_nm_rad": 127.32395447351627,
+      "can11_hinge.kd_nm_s_rad": 1.909859317102744,
+      "can11_hinge.ki_nm_rad_s": 2546.4790894703256,
+      "can11_hinge.ilimit_nm": 1.0
+     },
+     "effective_after": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ki": 2546.4790894703256,
+      "ilimit": 1.0
+     },
+     "memory": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ki": 2546.4790894703256,
+      "ilimit": 1.0,
+      "kept_as_found": true,
+      "tier": "bench",
+      "model_digest": "028dd3ec9c71a04a",
+      "data_source": "bench: 231218 commands over 332 tapes on Can11TwinBoard (simulated)",
+      "stamp": "2026-12-03T01:23:50+00:00",
+      "record": "2b5a73560ba44670"
+     },
+     "memory_is_stored_x_scale": true
+    },
+    "model_untouched": {
+     "digest_before": "028dd3ec9c71a04a",
+     "digest_after": "028dd3ec9c71a04a",
+     "bytes_equal": true
+    },
+    "envelope": {
+     "travel_rad": 3.0452,
+     "max_speed_rad_s": 11.92059879112127,
+     "max_torque_nm": null,
+     "origin_rad": 0.263,
+     "gain_scale_range": null,
+     "kd_scale_range": null
+    },
+    "targets_digest": "028dd3ec9c71a04a",
+    "skill": {
+     "head": "754b16d",
+     "skill_commit": "33ac846",
+     "skill_changed_since": [
+      "src/robot_skills/skills/tune_gains/bench.py"
+     ],
+     "same_skill": false
+    },
+    "best_pd_candidates": [
+     {
+      "label": "wn 36 zeta 0.68",
+      "kp": 101.08545829488394,
+      "kd": 3.8200171183634106,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "refine_cost": 27.12883141160532,
+      "cost_vs_as_found": 13.56441570580266,
+      "rejected": [
+       "stop p90 5.14 mrad > 0.196 mrad"
+      ]
+     },
+     {
+      "label": "wn 34.1 zeta 0.68",
+      "kp": 90.13493488201996,
+      "kd": 3.606656724079612,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "refine_cost": 30.183882304895736,
+      "cost_vs_as_found": 15.091941152447868,
+      "rejected": [
+       "stop p90 5.74 mrad > 0.196 mrad"
+      ]
+     },
+     {
+      "label": "wn 36 zeta 0.80",
+      "kp": 101.08545829488394,
+      "kd": 4.506990202539021,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "refine_cost": 31.509482418509297,
+      "cost_vs_as_found": 15.754741209254648,
+      "rejected": [
+       "stop p90 6 mrad > 0.196 mrad"
+      ]
+     }
+    ],
+    "as_found": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488
+    },
+    "as_found_integral": {
+     "ki": 2546.4790894703256,
+     "ilimit": 1.0
+    },
+    "as_found_gates": {
+     "damping": 0.35695147827274204,
+     "gain_margin": 659.1697422128846,
+     "band": [
+      0.65,
+      1.0
+     ],
+     "min_gain_margin": 2.0,
+     "passes": false,
+     "failing": [
+      "damping floor"
+     ],
+     "judged_on": "the given model (targets priors) and the stated loop; PD terms only",
+     "gain_margin_judged": true
+    },
+    "seed": {
+     "kp": 90.1349373301405,
+     "kd": 5.1986279998338105
+    },
+    "deployed": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488
+    },
+    "aborts": 0,
+    "model_stale": true,
+    "drift": {
+     "terms": {
+      "inertia": -0.2967116396754609,
+      "viscous": 1.0270729635519875,
+      "coulomb": -0.5768894157380278,
+      "gravity": -0.029653485439375737
+     },
+     "outside_95": [
+      "inertia_kg_m2",
+      "viscous_nm_s_rad",
+      "coulomb_nm",
+      "gravity_sin_nm"
+     ]
+    },
+    "tune_notes": [
+     "Eased to what the joint can follow on 80 % of its cap: pickplace-s0, pickplace-s1.",
+     "No ringing up to wn 36 rad/s, the last rung the sweep played: reached the analytic ceiling without ringing; the linear range binds first (kp + kd wn <= 263.3); the linear range bound on the identified loop binds first (at zeta 0.8; each damping has its own).",
+     "Refused on held-out tapes: as found, integrator off: stop p90 1.79 mrad > 0.261 mrad | analytic start: stop p90 7.46 mrad > 0.261 mrad; above the sweep's deploy ceiling (wn 34.1 > 33.8 rad/s at zeta 0.97); damping 0.97 outside the objective's band 0.65-1 less its 5% spare (0.683-0.952); breaks the linear range bound on the identified loop.",
+     "The as-found gains integrate; a tune outputs PD only, so the as-found kp and kd come back with the integrator off (ilimit 0) and 'after' is that controller's own held-out run."
+    ],
+    "before": {
+     "tracking_rms_deg": 1.5219732086062803,
+     "stop_p90_deg": 0.01497501067498223,
+     "max_error_deg": 5.486157658666976,
+     "ringing_deg": 0.0014530406955089513,
+     "chatter_nm": 0.0022381592756178757,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "after": {
+     "tracking_rms_deg": 1.5219732086062803,
+     "stop_p90_deg": 0.01497501067498223,
+     "max_error_deg": 5.486157658666976,
+     "ringing_deg": 0.0014530406955089513,
+     "chatter_nm": 0.0022381592756178757,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "held_out_tapes": [
+     "pickplace-s1",
+     "cycle-s1",
+     "jog-s1",
+     "sweep-s1"
+    ],
+    "comparison": {
+     "tapes": [
+      "pickplace-s2",
+      "cycle-s2",
+      "jog-s2",
+      "sweep-s2"
+     ],
+     "reference": "as found, no feed-forward",
+     "reference_score": {
+      "tracking_rms_deg": 1.665833249227748,
+      "stop_p90_deg": 0.7748025708164893,
+      "max_error_deg": 6.655523064670051,
+      "ringing_deg": 0.0019179564537156525,
+      "chatter_nm": 6.121556654517127e-05,
+      "saturation": 0.0,
+      "stops": 32,
+      "complete": true
+     },
+     "ff_only": {
+      "tracking_rms_deg": 51.96637578072127,
+      "stop_p90_deg": 136.5794584442443,
+      "max_error_deg": 179.40920378243982,
+      "ringing_deg": 7.511704937824065,
+      "chatter_nm": 0.0,
+      "saturation": 0.0,
+      "stops": 32,
+      "complete": true
+     },
+     "fb_only": {
+      "tracking_rms_deg": 1.6658337431188808,
+      "stop_p90_deg": 0.7748025708164893,
+      "max_error_deg": 6.655523064670051,
+      "ringing_deg": 0.0019179564537156525,
+      "chatter_nm": 6.121556734163322e-05,
+      "saturation": 0.0,
+      "stops": 32,
+      "complete": true
+     },
+     "ff_fb": {
+      "tracking_rms_deg": 1.6873750022075034,
+      "stop_p90_deg": 0.009520133504560964,
+      "max_error_deg": 6.790004946914452,
+      "ringing_deg": 0.0023660181595798026,
+      "chatter_nm": 0.0015190593107280506,
+      "saturation": 0.0,
+      "stops": 32,
+      "complete": true
+     },
+     "cost_vs_reference": {
+      "ff_fb": 0.5126093457779309,
+      "fb_only": 1.000000148241468,
+      "ff_only": 103.73594499871105
+     },
+     "fb_only_gains": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488
+     },
+     "ff_fb_gains": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488
+     }
+    }
+   },
+   "contract": {
+    "result": "SUCCESS",
+    "report_result": "recorded (bench, ledger record fe56b22b41ffaac7)",
+    "seconds": 718.7934516509995,
+    "commands": 233476,
+    "hold_commands": 144583,
+    "configures": 20,
+    "integral_toggles": 20,
+    "gain_writes": [],
+    "kept_as_found": true,
+    "board_as_found_at_end": true,
+    "r4": {
+     "command_gain_scale": {
+      "kp": 2.0,
+      "kd": 2.0
+     },
+     "stored_before": {
+      "can11_hinge.kp_nm_rad": 127.32395447351627,
+      "can11_hinge.kd_nm_s_rad": 1.909859317102744,
+      "can11_hinge.ki_nm_rad_s": 2546.4790894703256,
+      "can11_hinge.ilimit_nm": 1.0
+     },
+     "stored_after": {
+      "can11_hinge.kp_nm_rad": 127.32395447351627,
+      "can11_hinge.kd_nm_s_rad": 1.909859317102744,
+      "can11_hinge.ki_nm_rad_s": 2546.4790894703256,
+      "can11_hinge.ilimit_nm": 1.0
+     },
+     "effective_after": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ki": 2546.4790894703256,
+      "ilimit": 1.0
+     },
+     "memory": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ki": 2546.4790894703256,
+      "ilimit": 1.0,
+      "kept_as_found": true,
+      "tier": "bench",
+      "model_digest": "a6e9ef5d7bf8512d",
+      "data_source": "bench: 233476 commands over 398 tapes on Can11TwinBoard (simulated)",
+      "stamp": "2026-12-03T01:35:53+00:00",
+      "record": "fe56b22b41ffaac7"
+     },
+     "memory_is_stored_x_scale": true
+    },
+    "model_untouched": {
+     "digest_before": "a6e9ef5d7bf8512d",
+     "digest_after": "a6e9ef5d7bf8512d",
+     "bytes_equal": true
+    },
+    "envelope": {
+     "travel_rad": 0.5,
+     "max_speed_rad_s": 3.0,
+     "max_torque_nm": null,
+     "origin_rad": 0.763,
+     "gain_scale_range": null,
+     "kd_scale_range": null
+    },
+    "targets_digest": "a6e9ef5d7bf8512d",
+    "skill": {
+     "head": "754b16d",
+     "skill_commit": "33ac846",
+     "skill_changed_since": [
+      "src/robot_skills/skills/tune_gains/bench.py"
+     ],
+     "same_skill": false
+    },
+    "best_pd_candidates": [
+     {
+      "label": "wn 93.9 zeta 0.68",
+      "kp": 670.073228905763,
+      "kd": 9.575357662324807,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "refine_cost": 7.931993726602671,
+      "cost_vs_as_found": 3.9659968633013354,
+      "rejected": [
+       "stop p90 0.737 mrad > 0.106 mrad"
+      ]
+     },
+     {
+      "label": "wn 90 zeta 0.68",
+      "kp": 614.7601366723787,
+      "kd": 9.164746019371616,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "refine_cost": 8.545787639718759,
+      "cost_vs_as_found": 4.272893819859379,
+      "rejected": [
+       "stop p90 0.802 mrad > 0.106 mrad"
+      ]
+     },
+     {
+      "label": "wn 93.9 zeta 0.80",
+      "kp": 670.073228905763,
+      "kd": 11.261312491472305,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "refine_cost": 8.915007640090005,
+      "cost_vs_as_found": 4.457503820045003,
+      "rejected": [
+       "stop p90 0.841 mrad > 0.106 mrad"
+      ]
+     }
+    ],
+    "as_found": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488
+    },
+    "as_found_integral": {
+     "ki": 2546.4790894703256,
+     "ilimit": 1.0
+    },
+    "as_found_gates": {
+     "damping": 0.3573181875294996,
+     "gain_margin": 659.1698560548166,
+     "band": [
+      0.65,
+      1.0
+     ],
+     "min_gain_margin": 2.0,
+     "passes": false,
+     "failing": [
+      "damping floor"
+     ],
+     "judged_on": "the given model (targets priors) and the stated loop; PD terms only",
+     "gain_margin_judged": true
+    },
+    "seed": {
+     "kp": 614.7601359617178,
+     "kd": 13.438477493920967
+    },
+    "deployed": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488
+    },
+    "aborts": 0,
+    "model_stale": true,
+    "drift": {
+     "terms": {
+      "inertia": -0.33849791473633073,
+      "viscous": 1.5896416010013739,
+      "coulomb": -0.5337171278148036,
+      "gravity": -0.020314186513128996
+     },
+     "outside_95": [
+      "inertia_kg_m2",
+      "gravity_sin_nm",
+      "gravity_cos_nm"
+     ]
+    },
+    "tune_notes": [
+     "No ringing up to wn 93.9 rad/s, the last rung the sweep played: reached the analytic ceiling without ringing; the linear range binds first (kp + kd wn <= 1728); the linear range bound on the identified loop binds first (at zeta 0.8; each damping has its own).",
+     "Refused on held-out tapes: as found, integrator off: stop p90 1.59 mrad > 0.0723 mrad | analytic start: stop p90 1.08 mrad > 0.0723 mrad; above the sweep's deploy ceiling (wn 90 > 87.6 rad/s at zeta 0.99); damping 0.99 outside the objective's band 0.65-1 less its 5% spare (0.683-0.952); breaks the linear range bound on the identified loop.",
+     "The as-found gains integrate; a tune outputs PD only, so the as-found kp and kd come back with the integrator off (ilimit 0) and 'after' is that controller's own held-out run."
+    ],
+    "before": {
+     "tracking_rms_deg": 0.3492223180268166,
+     "stop_p90_deg": 0.004139872044502999,
+     "max_error_deg": 1.5481825480044877,
+     "ringing_deg": 0.0023029334051092947,
+     "chatter_nm": 0.0006874807900519726,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "after": {
+     "tracking_rms_deg": 0.3492223180268166,
+     "stop_p90_deg": 0.004139872044502999,
+     "max_error_deg": 1.5481825480044877,
+     "ringing_deg": 0.0023029334051092947,
+     "chatter_nm": 0.0006874807900519726,
+     "saturation": 0.0,
+     "stops": 32,
+     "complete": true
+    },
+    "held_out_tapes": [
+     "pickplace-s1",
+     "cycle-s1",
+     "jog-s1",
+     "sweep-s1"
+    ],
+    "comparison": {
+     "tapes": [
+      "pickplace-s2",
+      "cycle-s2",
+      "jog-s2",
+      "sweep-s2"
+     ],
+     "reference": "as found, no feed-forward",
+     "reference_score": {
+      "tracking_rms_deg": 0.5467565453209651,
+      "stop_p90_deg": 0.5833237351337603,
+      "max_error_deg": 2.191240975032175,
+      "ringing_deg": 0.0018357206566380986,
+      "chatter_nm": 5.208155101813691e-05,
+      "saturation": 0.0,
+      "stops": 32,
+      "complete": true
+     },
+     "ff_only": {
+      "tracking_rms_deg": 1.7148187028734794,
+      "stop_p90_deg": 3.286903399329176,
+      "max_error_deg": 5.1249851602799215,
+      "ringing_deg": 0.0001685844856046501,
+      "chatter_nm": 0.0,
+      "saturation": 0.0,
+      "stops": 32,
+      "complete": true
+     },
+     "fb_only": {
+      "tracking_rms_deg": 0.4170799005956221,
+      "stop_p90_deg": 0.2758469167261499,
+      "max_error_deg": 1.805680367856759,
+      "ringing_deg": 5.861573037572532e-09,
+      "chatter_nm": 6.65271342291575e-10,
+      "saturation": 0.0,
+      "stops": 32,
+      "complete": true
+     },
+     "ff_fb": {
+      "tracking_rms_deg": 0.38990583470352486,
+      "stop_p90_deg": 0.009018273712121456,
+      "max_error_deg": 1.7242491026850433,
+      "ringing_deg": 0.0014929809168169007,
+      "chatter_nm": 0.0007807207729377049,
+      "saturation": 0.0,
+      "stops": 32,
+      "complete": true
+     },
+     "cost_vs_reference": {
+      "ff_fb": 0.3642926431385463,
+      "fb_only": 0.617856914730099,
+      "ff_only": 4.385566041935671
+     },
+     "fb_only_gains": {
+      "kp": 610.9257772128315,
+      "kd": 11.663213543356033
+     },
+     "ff_fb_gains": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488
+     }
+    }
+   }
+  },
+  "score": {
+   "controllers": {
+    "i": {
+     "gains": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ilimit": 1.0
+     },
+     "words": "as found: stored 800 / 12 x2.0 per command + the runner's hold integral (ilimit 1.0 at holds, ki 16000)"
+    },
+    "left_deployment": {
+     "gains": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ilimit": 1.0
+     },
+     "words": "the board AS LEFT by the bench: its registers read back (stored x 2.0), its integral as read back [bench deployment]"
+    },
+    "iii_deployment": {
+     "gains": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ilimit": 1.0
+     },
+     "words": "the tune's reported kp / kd with the as-found hold integral on (ilimit 1.0 at holds) [bench deployment]"
+    },
+    "left_contract": {
+     "gains": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ilimit": 1.0
+     },
+     "words": "the board AS LEFT by the bench: its registers read back (stored x 2.0), its integral as read back [bench contract]"
+    },
+    "iii_contract": {
+     "gains": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ilimit": 1.0
+     },
+     "words": "the tune's reported kp / kd with the as-found hold integral on (ilimit 1.0 at holds) [bench contract]"
+    }
+   },
+   "benches": [
+    "deployment",
+    "contract"
+   ],
+   "claim_check": {
+    "deployment": {
+     "tapes": [
+      "pickplace-s1",
+      "cycle-s1",
+      "jog-s1",
+      "sweep-s1"
+     ],
+     "repeats": 2,
+     "kept_as_found": true,
+     "reported": {
+      "deployed": {
+       "kp": 254.64790894703253,
+       "kd": 3.819718634205488
+      },
+      "before": {
+       "tracking_rms_deg": 1.5219732086062803,
+       "stop_p90_deg": 0.01497501067498223,
+       "stop_max_deg": 0.017647259344195754,
+       "max_error_deg": 5.486157658666976,
+       "stops": 32,
+       "ringing_deg": 0.0014530406955089513,
+       "chatter_nm": 0.0022381592756178757,
+       "saturation": 0.0,
+       "complete": true
+      },
+      "after": {
+       "tracking_rms_deg": 1.5219732086062803,
+       "stop_p90_deg": 0.01497501067498223,
+       "stop_max_deg": 0.017647259344195754,
+       "max_error_deg": 5.486157658666976,
+       "stops": 32,
+       "ringing_deg": 0.0014530406955089513,
+       "chatter_nm": 0.0022381592756178757,
+       "saturation": 0.0,
+       "complete": true
+      },
+      "claimed_cost_ratio": 1.0
+     },
+     "read_back": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ilimit": 1.0
+     },
+     "measured": {
+      "i": {
+       "tracking_rms_deg": 1.5219725941250832,
+       "stop_p90_deg": 0.01497501067498223,
+       "stop_max_deg": 0.017647259344195754,
+       "max_error_deg": 5.486157658666976,
+       "stops": 32,
+       "ringing_deg": 0.001453047172920061,
+       "chatter_nm": 0.002238159286945331,
+       "saturation": 0.0,
+       "complete": true
+      },
+      "left_deployment": {
+       "tracking_rms_deg": 1.5219725941250832,
+       "stop_p90_deg": 0.01497501067498223,
+       "stop_max_deg": 0.017647259344195754,
+       "max_error_deg": 5.486157658666976,
+       "stops": 32,
+       "ringing_deg": 0.001453047172920061,
+       "chatter_nm": 0.002238159286945331,
+       "saturation": 0.0,
+       "complete": true
+      }
+     },
+     "measured_left_vs_reported_before": 0.9999997981300874,
+     "measured_left_vs_measured_i": 1.0,
+     "measured_i_vs_reported_before": 0.9999997981300874,
+     "left_over_claim_minus_1": -2.0186991256387898e-07,
+     "a10_gate": 0.05,
+     "counts": {
+      "i": {
+       "commands": 4662,
+       "hold_commands": 2932,
+       "aborts": 0,
+       "seconds": 14.93606916902354
+      },
+      "left_deployment": {
+       "commands": 4662,
+       "hold_commands": 2932,
+       "aborts": 0,
+       "seconds": 14.43032334902091
+      }
+     }
+    },
+    "contract": {
+     "tapes": [
+      "pickplace-s1",
+      "cycle-s1",
+      "jog-s1",
+      "sweep-s1"
+     ],
+     "repeats": 2,
+     "kept_as_found": true,
+     "reported": {
+      "deployed": {
+       "kp": 254.64790894703253,
+       "kd": 3.819718634205488
+      },
+      "before": {
+       "tracking_rms_deg": 0.3492223180268166,
+       "stop_p90_deg": 0.004139872044502999,
+       "stop_max_deg": 0.006106042603321716,
+       "max_error_deg": 1.5481825480044877,
+       "stops": 32,
+       "ringing_deg": 0.0023029334051092947,
+       "chatter_nm": 0.0006874807900519726,
+       "saturation": 0.0,
+       "complete": true
+      },
+      "after": {
+       "tracking_rms_deg": 0.3492223180268166,
+       "stop_p90_deg": 0.004139872044502999,
+       "stop_max_deg": 0.006106042603321716,
+       "max_error_deg": 1.5481825480044877,
+       "stops": 32,
+       "ringing_deg": 0.0023029334051092947,
+       "chatter_nm": 0.0006874807900519726,
+       "saturation": 0.0,
+       "complete": true
+      },
+      "claimed_cost_ratio": 1.0
+     },
+     "read_back": {
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ilimit": 1.0
+     },
+     "measured": {
+      "i": {
+       "tracking_rms_deg": 0.3492120714991535,
+       "stop_p90_deg": 0.004139872044502999,
+       "stop_max_deg": 0.006106042603321716,
+       "max_error_deg": 1.5481833421306157,
+       "stops": 32,
+       "ringing_deg": 0.0023029334051092947,
+       "chatter_nm": 0.0006874807900519726,
+       "saturation": 0.0,
+       "complete": true
+      },
+      "left_contract": {
+       "tracking_rms_deg": 0.3492120714991535,
+       "stop_p90_deg": 0.004139872044502999,
+       "stop_max_deg": 0.006106042603321716,
+       "max_error_deg": 1.5481833421306157,
+       "stops": 32,
+       "ringing_deg": 0.0023029334051092947,
+       "chatter_nm": 0.0006874807900519726,
+       "saturation": 0.0,
+       "complete": true
+      }
+     },
+     "measured_left_vs_reported_before": 0.9999853295062571,
+     "measured_left_vs_measured_i": 1.0,
+     "measured_i_vs_reported_before": 0.9999853295062571,
+     "left_over_claim_minus_1": -1.4670493742929835e-05,
+     "a10_gate": 0.05,
+     "counts": {
+      "i": {
+       "commands": 4174,
+       "hold_commands": 2942,
+       "aborts": 0,
+       "seconds": 12.854699429997709
+      },
+      "left_contract": {
+       "commands": 4174,
+       "hold_commands": 2942,
+       "aborts": 0,
+       "seconds": 12.737741649034433
+      }
+     }
+    }
+   },
+   "pidtuna_seed7": {
+    "deployment": {
+     "tapes": [
+      "pickplace-s7",
+      "cycle-s7",
+      "jog-s7",
+      "sweep-s7"
+     ],
+     "envelope": {
+      "travel_rad": 3.0452,
+      "max_speed_rad_s": 11.92059879112127,
+      "max_torque_nm": null,
+      "origin_rad": 0.263,
+      "gain_scale_range": null,
+      "kd_scale_range": null
+     },
+     "controllers": {
+      "i": {
+       "gains": {
+        "kp": 254.64790894703253,
+        "kd": 3.819718634205488,
+        "ilimit": 1.0
+       },
+       "words": "as found: stored 800 / 12 x2.0 per command + the runner's hold integral (ilimit 1.0 at holds, ki 16000)",
+       "score": {
+        "tracking_rms_deg": 1.5031313750988495,
+        "stop_p90_deg": 0.01172956417780665,
+        "stop_max_deg": 0.015898056005208192,
+        "max_error_deg": 5.486157658666976,
+        "stops": 16,
+        "ringing_deg": 0.0025005375320176285,
+        "chatter_nm": 0.0017159123505858362,
+        "saturation": 0.0,
+        "complete": true
+       },
+       "commands": 2514,
+       "hold_commands": 1423,
+       "aborts": 0,
+       "seconds": 7.6253922510077246,
+       "cost_vs_i": 1.0
+      },
+      "left_deployment": {
+       "gains": {
+        "kp": 254.64790894703253,
+        "kd": 3.819718634205488,
+        "ilimit": 1.0
+       },
+       "words": "as found: stored 800 / 12 x2.0 per command + the runner's hold integral (ilimit 1.0 at holds, ki 16000)",
+       "score": {
+        "tracking_rms_deg": 1.5031313750988495,
+        "stop_p90_deg": 0.01172956417780665,
+        "stop_max_deg": 0.015898056005208192,
+        "max_error_deg": 5.486157658666976,
+        "stops": 16,
+        "ringing_deg": 0.0025005375320176285,
+        "chatter_nm": 0.0017159123505858362,
+        "saturation": 0.0,
+        "complete": true
+       },
+       "commands": 2514,
+       "hold_commands": 1423,
+       "aborts": 0,
+       "seconds": 7.6253922510077246,
+       "same_as": "i",
+       "cost_vs_i": 1.0
+      },
+      "iii_deployment": {
+       "gains": {
+        "kp": 254.64790894703253,
+        "kd": 3.819718634205488,
+        "ilimit": 1.0
+       },
+       "words": "as found: stored 800 / 12 x2.0 per command + the runner's hold integral (ilimit 1.0 at holds, ki 16000)",
+       "score": {
+        "tracking_rms_deg": 1.5031313750988495,
+        "stop_p90_deg": 0.01172956417780665,
+        "stop_max_deg": 0.015898056005208192,
+        "max_error_deg": 5.486157658666976,
+        "stops": 16,
+        "ringing_deg": 0.0025005375320176285,
+        "chatter_nm": 0.0017159123505858362,
+        "saturation": 0.0,
+        "complete": true
+       },
+       "commands": 2514,
+       "hold_commands": 1423,
+       "aborts": 0,
+       "seconds": 7.6253922510077246,
+       "same_as": "i",
+       "cost_vs_i": 1.0
+      }
+     }
+    },
+    "contract": {
+     "tapes": [
+      "pickplace-s7",
+      "cycle-s7",
+      "jog-s7",
+      "sweep-s7"
+     ],
+     "envelope": {
+      "travel_rad": 0.5,
+      "max_speed_rad_s": 3.0,
+      "max_torque_nm": null,
+      "origin_rad": 0.763,
+      "gain_scale_range": null,
+      "kd_scale_range": null
+     },
+     "controllers": {
+      "i": {
+       "gains": {
+        "kp": 254.64790894703253,
+        "kd": 3.819718634205488,
+        "ilimit": 1.0
+       },
+       "words": "as found: stored 800 / 12 x2.0 per command + the runner's hold integral (ilimit 1.0 at holds, ki 16000)",
+       "score": {
+        "tracking_rms_deg": 0.36351466789303755,
+        "stop_p90_deg": 0.01092555328845854,
+        "stop_max_deg": 0.011066286102573767,
+        "max_error_deg": 1.4212574914393128,
+        "stops": 16,
+        "ringing_deg": 0.002104271819492318,
+        "chatter_nm": 0.0013765104510790088,
+        "saturation": 0.0,
+        "complete": true
+       },
+       "commands": 2150,
+       "hold_commands": 1432,
+       "aborts": 0,
+       "seconds": 6.952232617011759,
+       "cost_vs_i": 1.0
+      },
+      "left_contract": {
+       "gains": {
+        "kp": 254.64790894703253,
+        "kd": 3.819718634205488,
+        "ilimit": 1.0
+       },
+       "words": "as found: stored 800 / 12 x2.0 per command + the runner's hold integral (ilimit 1.0 at holds, ki 16000)",
+       "score": {
+        "tracking_rms_deg": 0.36351466789303755,
+        "stop_p90_deg": 0.01092555328845854,
+        "stop_max_deg": 0.011066286102573767,
+        "max_error_deg": 1.4212574914393128,
+        "stops": 16,
+        "ringing_deg": 0.002104271819492318,
+        "chatter_nm": 0.0013765104510790088,
+        "saturation": 0.0,
+        "complete": true
+       },
+       "commands": 2150,
+       "hold_commands": 1432,
+       "aborts": 0,
+       "seconds": 6.952232617011759,
+       "same_as": "i",
+       "cost_vs_i": 1.0
+      },
+      "iii_contract": {
+       "gains": {
+        "kp": 254.64790894703253,
+        "kd": 3.819718634205488,
+        "ilimit": 1.0
+       },
+       "words": "as found: stored 800 / 12 x2.0 per command + the runner's hold integral (ilimit 1.0 at holds, ki 16000)",
+       "score": {
+        "tracking_rms_deg": 0.36351466789303755,
+        "stop_p90_deg": 0.01092555328845854,
+        "stop_max_deg": 0.011066286102573767,
+        "max_error_deg": 1.4212574914393128,
+        "stops": 16,
+        "ringing_deg": 0.002104271819492318,
+        "chatter_nm": 0.0013765104510790088,
+        "saturation": 0.0,
+        "complete": true
+       },
+       "commands": 2150,
+       "hold_commands": 1432,
+       "aborts": 0,
+       "seconds": 6.952232617011759,
+       "same_as": "i",
+       "cost_vs_i": 1.0
+      }
+     }
+    }
+   },
+   "deployment_suite": {
+    "runs": [
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s01_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s03_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s05_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s07_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s09_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s11_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202252Z_can11_heldout_1202_b1_real/real/runs/s13_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s01_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s03_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s05_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s07_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s09_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s11_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202505Z_can11_heldout_1202_b2_real/real/runs/s13_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s01_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s03_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s05_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s07_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s09_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s11_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T202717Z_can11_heldout_1202_b3_real/real/runs/s13_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s01_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s03_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s05_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s07_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s09_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s11_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205115Z_can11_heldout_1202_b4_real/real/runs/s13_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s01_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s03_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s05_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s07_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s09_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s11_can11_samples.npz",
+     "/archive/datasets/bam_rig/rack_2026-12-02/can11_heldout_1202/20261202T205333Z_can11_heldout_1202_b5_real/real/runs/s13_can11_samples.npz"
+    ],
+    "tape_s": 269.3959488349501,
+    "seconds": 52.3445097010117,
+    "workers": 2,
+    "replayed": [
+     "i"
+    ],
+    "controllers": {
+     "i": {
+      "rms_deg": 0.1495853404387016,
+      "stop_p90_deg": 0.013762126799840253,
+      "stop_max_deg": 0.03050664227774916,
+      "max_error_deg": 3.2068882404119274,
+      "stops": 63,
+      "ringing_mrad": 0.0464470779862218,
+      "chatter_nm": 0.0014127140572608248,
+      "saturation": 0.00011132138483802739,
+      "crossings": 0,
+      "complete": true,
+      "cost_vs_i": 1.0,
+      "gains": {
+       "kp": 254.64790894703253,
+       "kd": 3.819718634205488,
+       "ilimit": 1.0
+      },
+      "same_as": "i",
+      "words": "as found: stored 800 / 12 x2.0 per command + the runner's hold integral (ilimit 1.0 at holds, ki 16000)"
+     },
+     "left_deployment": {
+      "rms_deg": 0.1495853404387016,
+      "stop_p90_deg": 0.013762126799840253,
+      "stop_max_deg": 0.03050664227774916,
+      "max_error_deg": 3.2068882404119274,
+      "stops": 63,
+      "ringing_mrad": 0.0464470779862218,
+      "chatter_nm": 0.0014127140572608248,
+      "saturation": 0.00011132138483802739,
+      "crossings": 0,
+      "complete": true,
+      "cost_vs_i": 1.0,
+      "gains": {
+       "kp": 254.64790894703253,
+       "kd": 3.819718634205488,
+       "ilimit": 1.0
+      },
+      "same_as": "i",
+      "words": "the board AS LEFT by the bench: its registers read back (stored x 2.0), its integral as read back [bench deployment]"
+     },
+     "iii_deployment": {
+      "rms_deg": 0.1495853404387016,
+      "stop_p90_deg": 0.013762126799840253,
+      "stop_max_deg": 0.03050664227774916,
+      "max_error_deg": 3.2068882404119274,
+      "stops": 63,
+      "ringing_mrad": 0.0464470779862218,
+      "chatter_nm": 0.0014127140572608248,
+      "saturation": 0.00011132138483802739,
+      "crossings": 0,
+      "complete": true,
+      "cost_vs_i": 1.0,
+      "gains": {
+       "kp": 254.64790894703253,
+       "kd": 3.819718634205488,
+       "ilimit": 1.0
+      },
+      "same_as": "i",
+      "words": "the tune's reported kp / kd with the as-found hold integral on (ilimit 1.0 at holds) [bench deployment]"
+     },
+     "left_contract": {
+      "rms_deg": 0.1495853404387016,
+      "stop_p90_deg": 0.013762126799840253,
+      "stop_max_deg": 0.03050664227774916,
+      "max_error_deg": 3.2068882404119274,
+      "stops": 63,
+      "ringing_mrad": 0.0464470779862218,
+      "chatter_nm": 0.0014127140572608248,
+      "saturation": 0.00011132138483802739,
+      "crossings": 0,
+      "complete": true,
+      "cost_vs_i": 1.0,
+      "gains": {
+       "kp": 254.64790894703253,
+       "kd": 3.819718634205488,
+       "ilimit": 1.0
+      },
+      "same_as": "i",
+      "words": "the board AS LEFT by the bench: its registers read back (stored x 2.0), its integral as read back [bench contract]"
+     },
+     "iii_contract": {
+      "rms_deg": 0.1495853404387016,
+      "stop_p90_deg": 0.013762126799840253,
+      "stop_max_deg": 0.03050664227774916,
+      "max_error_deg": 3.2068882404119274,
+      "stops": 63,
+      "ringing_mrad": 0.0464470779862218,
+      "chatter_nm": 0.0014127140572608248,
+      "saturation": 0.00011132138483802739,
+      "crossings": 0,
+      "complete": true,
+      "cost_vs_i": 1.0,
+      "gains": {
+       "kp": 254.64790894703253,
+       "kd": 3.819718634205488,
+       "ilimit": 1.0
+      },
+      "same_as": "i",
+      "words": "the tune's reported kp / kd with the as-found hold integral on (ilimit 1.0 at holds) [bench contract]"
+     },
+     "real": {
+      "rms_deg": 0.12679682205070056,
+      "stop_p90_deg": 0.016457760417238797,
+      "stop_max_deg": 0.029639404960176557,
+      "max_error_deg": 3.3601418967718053,
+      "stops": 63,
+      "ringing_mrad": 0.06509101911243159,
+      "chatter_nm": 0.05228824658985682,
+      "saturation": 0.00011132138483802739,
+      "crossings": 8,
+      "complete": true,
+      "cost_vs_i": 1.0217643670416958,
+      "gains": {},
+      "same_as": "real",
+      "words": "the real logs at 800 / 12"
+     }
+    }
+   }
+  },
+  "findings": [
+   "bench 'deployment' (origin 0.263 rad, travel 3.045 rad, 11.92 rad/s): SUCCESS, 231218 commands (0 aborted tapes) in 12 min; KEPT as found, nothing written: reported kp 254.6 kd 3.82; board read back stored kp 127.3 kd 1.91 ki 2546.48 ilimit 1 (effective x2: kp 254.6 kd 3.82); 20 integral toggles, 0 gain writes; board as found at the end: True. On the tune's held-out tapes the report claims x1.000; the board as left measures x1.000 of the report's before (-0.0 %, A10 gate 5 %). Cheapest PD candidate (integral off): kp 101.1 kd 3.82 at x13.56 of the as-found in the refine (stop p90 5.14 mrad > 0.196 mrad). Runs used skill 754b16d. Notes: Eased to what the joint can follow on 80 % of its cap: pickplace-s0, pickplace-s1. | No ringing up to wn 36 rad/s, the last rung the sweep played: reached the analytic ceiling without ringing; the linear range binds first (kp + kd wn <= 263.3); the linear range bound on the identified | Refused on held-out tapes: as found, integrator off: stop p90 1.79 mrad > 0.261 mrad | analytic start: stop p90 7.46 mrad > 0.261 mrad; above the sweep's deploy ceiling (wn 34.1 > 33.8 rad/s at zeta 0 | The as-found gains integrate; a tune outputs PD only, so the as-found kp and kd come back with the integrator off (ilimit 0) and 'after' is that controller's own held-out run.",
+   "bench 'contract' (origin 0.763 rad, travel 0.5 rad, 3 rad/s): SUCCESS, 233476 commands (0 aborted tapes) in 12 min; KEPT as found, nothing written: reported kp 254.6 kd 3.82; board read back stored kp 127.3 kd 1.91 ki 2546.48 ilimit 1 (effective x2: kp 254.6 kd 3.82); 20 integral toggles, 0 gain writes; board as found at the end: True. On the tune's held-out tapes the report claims x1.000; the board as left measures x1.000 of the report's before (-0.0 %, A10 gate 5 %). Cheapest PD candidate (integral off): kp 670.1 kd 9.575 at x3.97 of the as-found in the refine (stop p90 0.737 mrad > 0.106 mrad). Runs used skill 754b16d. Notes: No ringing up to wn 93.9 rad/s, the last rung the sweep played: reached the analytic ceiling without ringing; the linear range binds first (kp + kd wn <= 1728); the linear range bound on the identifie | Refused on held-out tapes: as found, integrator off: stop p90 1.59 mrad > 0.0723 mrad | analytic start: stop p90 1.08 mrad > 0.0723 mrad; above the sweep's deploy ceiling (wn 90 > 87.6 rad/s at zeta 0 | The as-found gains integrate; a tune outputs PD only, so the as-found kp and kd come back with the integrator off (ilimit 0) and 'after' is that controller's own held-out run.",
+   "deployment suite (35 runs, per command, cost vs (i)): (i) RMS 0.1496 / stop p90 0.0138 deg x1.000; (left_deployment) RMS 0.1496 / stop p90 0.0138 deg x1.000; (iii_deployment) RMS 0.1496 / stop p90 0.0138 deg x1.000; (left_contract) RMS 0.1496 / stop p90 0.0138 deg x1.000; (iii_contract) RMS 0.1496 / stop p90 0.0138 deg x1.000; (real) RMS 0.1268 / stop p90 0.0165 deg x1.022",
+   "deployed: the logs propose no change: the gains stay (0 commands, 0 configures); predicted ratio 1.0, fidelity 0.20661364205345745; agrees with real_logs_check's stay: True; stay; real_logs_check: stay: min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15, zeta 0.36 (kp 1062 / kd 13.8), costs x0.. The skill's cheapest fine_tune candidate: wn x1.15 zeta 0.32 at x2.404 of the deployed twin cost (refused: stop p90 2.56 mrad > 0.672 mrad); the integrating-board note: can11_hinge: the board integrates (ki 2546.48, ilimit 1.0); the deployed stage's PD twin cannot reproduce logs made with the integral on (fidelity 0.20661364205345745), so its proposal is no evidence either way: a stay here is not a verdict on the gains"
+  ],
+  "deployed": {
+   "result": "SUCCESS",
+   "report_result": "the logs propose no change: the gains stay",
+   "report_notes": [
+    "can11_hinge: the board integrates (ki 2546.48, ilimit 1.0); the deployed stage's PD twin cannot reproduce logs made with the integral on (fidelity 0.20661364205345745), so its proposal is no evidence either way: a stay here is not a verdict on the gains"
+   ],
+   "seconds": 27.77502216794528,
+   "commands": 0,
+   "configures": 0,
+   "stored_before": {
+    "can11_hinge.kp_nm_rad": 127.32395447351627,
+    "can11_hinge.kd_nm_s_rad": 1.909859317102744,
+    "can11_hinge.ki_nm_rad_s": 2546.4790894703256,
+    "can11_hinge.ilimit_nm": 1.0
+   },
+   "stored_after": {
+    "can11_hinge.kp_nm_rad": 127.32395447351627,
+    "can11_hinge.kd_nm_s_rad": 1.909859317102744,
+    "can11_hinge.ki_nm_rad_s": 2546.4790894703256,
+    "can11_hinge.ilimit_nm": 1.0
+   },
+   "logs": 35,
+   "logs_outside_envelope": [],
+   "proposal": {
+    "proposed": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488
+    },
+    "deployed": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488
+    },
+    "predicted_ratio": 1.0,
+    "fidelity": 0.20661364205345745,
+    "changes": false,
+    "notes": [
+     "No candidate in the trust region beats the deployed gains by 10 % on the logged motion: keep them."
+    ]
+   },
+   "model_stale": true,
+   "drift": {
+    "terms": {
+     "inertia": -0.24647617549115786,
+     "viscous": 0.3715061593219364,
+     "coulomb": -0.4625020515299729,
+     "gravity": -0.07393224077160654
+    },
+    "outside_95": [
+     "inertia_kg_m2",
+     "viscous_nm_s_rad",
+     "coulomb_nm",
+     "gravity_sin_nm",
+     "gravity_cos_nm"
+    ]
+   },
+   "canary": null,
+   "model_untouched": {
+    "digest_before": "028dd3ec9c71a04a",
+    "digest_after": "028dd3ec9c71a04a"
+   },
+   "real_logs_check": {
+    "verdict": "stay: min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15, zeta 0.36 (kp 1062 / kd 13.8), costs x0.952 of the deployed gains on the twin, needs <= x0.90; none admissible",
+    "twin_fidelity": 0.1797246809457802,
+    "deployed_si": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488,
+     "wn_rad_s": 47.34711278274086,
+     "zeta": 0.35695143897299814,
+     "in_damping_band": false,
+     "trust_region_zetas": [
+      0.3,
+      0.35695143897299814,
+      0.45695143897299817
+     ],
+     "damping_band": [
+      0.65,
+      1.0
+     ],
+     "gain_margin": 24.921830998128325,
+     "gain_margin_exact_pll": 11.255173945417946
+    },
+    "twin_deployed": {
+     "rms_deg": 0.1495853404387016,
+     "stop_p90_deg": 0.013762126799840253,
+     "max_error_deg": 3.2068882404119274,
+     "ringing_mrad": 0.0464470779862218,
+     "chatter_nm": 0.0014127140572608248,
+     "saturation": 0.00011132138483802739,
+     "stops": 63
+    },
+    "real_deployed": {
+     "rms_deg": 0.12679682205070056,
+     "stop_p90_deg": 0.016457760417238797,
+     "max_error_deg": 3.3601418967718053,
+     "ringing_mrad": 0.06509101911243159,
+     "chatter_nm": 0.05228824658985682,
+     "saturation": 0.00011132138483802739,
+     "stops": 63
+    }
+   },
+   "agrees_with_real_logs_check_stay": true,
+   "explanation": "stay; real_logs_check: stay: min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15, zeta 0.36 (kp 1062 / kd 13.8), costs x0.. The skill's cheapest fine_tune candidate: wn x1.15 zeta 0.32 at x2.404 of the deployed twin cost (refused: stop p90 2.56 mrad > 0.672 mrad)",
+   "fine_tune_candidates": {
+    "bar_ratio": 0.9,
+    "fidelity": 0.20661364205345745,
+    "deployed_gains": {
+     "kp": 254.64790894703253,
+     "kd": 3.819718634205488,
+     "ki": 2546.4790894703256,
+     "ilimit": 1.0
+    },
+    "deployed_zeta_given_model": 0.35695147827274204,
+    "logged": {
+     "tracking_rms_deg": 0.12679682205070056,
+     "stop_p90_deg": 0.016457760417238794,
+     "stop_max_deg": 0.029639404960176557,
+     "max_error_deg": 3.360141896771805,
+     "stops": 63,
+     "ringing_deg": 0.0037294406793477075,
+     "chatter_nm": 0.05228824658985682,
+     "saturation": 0.00011132138483802739,
+     "complete": true
+    },
+    "twin_deployed": {
+     "tracking_rms_deg": 0.15299477525539992,
+     "stop_p90_deg": 0.03848667948895117,
+     "stop_max_deg": 0.06916967021858623,
+     "max_error_deg": 1.4711955418969045,
+     "stops": 62,
+     "ringing_deg": 0.013270341833031265,
+     "chatter_nm": 0.003225505619967528,
+     "saturation": 0.004712430426716141,
+     "complete": true
+    },
+    "rows": [
+     {
+      "label": "wn x0.85 zeta 0.32",
+      "kp": 183.98311421423097,
+      "kd": 2.429202843260943,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "cost_ratio": 3.8260823394457635,
+      "zeta_given_model": 0.26950924416946365,
+      "rejected": [
+       "tracks 1.53x worse",
+       "stop p90 4.11 mrad > 0.672 mrad"
+      ],
+      "tracking_rms_deg": 0.23358170226683464,
+      "stop_p90_deg": 0.23574764397376188
+     },
+     {
+      "label": "wn x0.85 zeta 0.42",
+      "kp": 183.98311421423097,
+      "kd": 3.229479940592564,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "cost_ratio": 3.7118495613233513,
+      "zeta_given_model": 0.35532886243619694,
+      "rejected": [
+       "tracks 1.61x worse",
+       "stop p90 3.91 mrad > 0.672 mrad"
+      ],
+      "tracking_rms_deg": 0.24605354424108758,
+      "stop_p90_deg": 0.22381740270487796
+     },
+     {
+      "label": "wn x0.85 zeta 0.52",
+      "kp": 183.98311421423097,
+      "kd": 4.029757037924185,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "cost_ratio": 3.892801556315078,
+      "zeta_given_model": 0.44114848070293033,
+      "rejected": [
+       "tracks 1.72x worse",
+       "stop p90 4.07 mrad > 0.672 mrad"
+      ],
+      "tracking_rms_deg": 0.26306087761528085,
+      "stop_p90_deg": 0.2334675970666137
+     },
+     {
+      "label": "wn x1 zeta 0.32",
+      "kp": 254.64790894703253,
+      "kd": 2.8782161667565225,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "cost_ratio": 3.321427058034497,
+      "zeta_given_model": 0.2708615824180321,
+      "rejected": [
+       "tracks 1.21x worse",
+       "stop p90 3.65 mrad > 0.672 mrad"
+      ],
+      "tracking_rms_deg": 0.18464242081353846,
+      "stop_p90_deg": 0.2092135779896375
+     },
+     {
+      "label": "wn x1 zeta 0.42",
+      "kp": 254.64790894703253,
+      "kd": 3.819718634205488,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "cost_ratio": 2.910522121596407,
+      "zeta_given_model": 0.35695147827274204,
+      "rejected": [
+       "tracks 1.29x worse",
+       "stop p90 3.05 mrad > 0.672 mrad"
+      ],
+      "tracking_rms_deg": 0.1968707607127712,
+      "stop_p90_deg": 0.1745087384698686
+     },
+     {
+      "label": "wn x1 zeta 0.52",
+      "kp": 254.64790894703253,
+      "kd": 4.761221101654454,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "cost_ratio": 2.9898950034498646,
+      "zeta_given_model": 0.443041374127452,
+      "rejected": [
+       "tracks 1.39x worse",
+       "stop p90 3.08 mrad > 0.672 mrad"
+      ],
+      "tracking_rms_deg": 0.21268093738838315,
+      "stop_p90_deg": 0.17664119866125963
+     },
+     {
+      "label": "wn x1.15 zeta 0.32",
+      "kp": 336.7718595824505,
+      "kd": 3.3272294902521016,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "cost_ratio": 2.4041924047441077,
+      "zeta_given_model": 0.2717786116720625,
+      "rejected": [
+       "stop p90 2.56 mrad > 0.672 mrad"
+      ],
+      "tracking_rms_deg": 0.1535965082763511,
+      "stop_p90_deg": 0.14642071627335684
+     },
+     {
+      "label": "wn x1.15 zeta 0.42",
+      "kp": 336.7718595824505,
+      "kd": 4.409957327818413,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "cost_ratio": 2.4107565651256406,
+      "zeta_given_model": 0.35804143935086824,
+      "rejected": [
+       "stop p90 2.51 mrad > 0.672 mrad"
+      ],
+      "tracking_rms_deg": 0.16561787420609114,
+      "stop_p90_deg": 0.14390194084876268
+     },
+     {
+      "label": "wn x1.15 zeta 0.52",
+      "kp": 336.7718595824505,
+      "kd": 5.492685165384723,
+      "ki": 2546.4790894703256,
+      "ilimit": 0.0,
+      "cost_ratio": 2.4646327046451995,
+      "zeta_given_model": 0.4443042670296738,
+      "rejected": [
+       "tracks 1.18x worse",
+       "stop p90 2.52 mrad > 0.672 mrad"
+      ],
+      "tracking_rms_deg": 0.1800469075899378,
+      "stop_p90_deg": 0.14441926535183386
+     }
+    ],
+    "identified_model": {
+     "inertia_kg_m2": 0.08702475703392389,
+     "viscous_nm_s_rad": 0.11520598988067368,
+     "coulomb_nm": 0.5788439445061832,
+     "gravity_sin_nm": 3.8104502266485922,
+     "gravity_cos_nm": -0.9947594003188087,
+     "band_rad_s": 0.01,
+     "residual_nm": 0.35955122637465026,
+     "condition": 2.7633829633782003,
+     "rows": 15057,
+     "source": "identified",
+     "linear": false,
+     "stiffness_nm_rad": 0.0,
+     "backlash_rad": 0.0,
+     "gravity_reach_nm": null
+    }
+   }
+  }
+ }
+}

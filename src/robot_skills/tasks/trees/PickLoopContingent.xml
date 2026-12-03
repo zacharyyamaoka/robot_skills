@@ -19,8 +19,9 @@
      The owner loop publishes {state}, {grasp_status}, {jtc}, {executing}, {stop_requested} and {stop_reason} before
      every tick, and ticks the controller after it whatever the tree answered. The cell gives {max_picks},
      {empty_looks_to_stop}, {max_attempts}, {decision_lead_ticks}, {proposals_max_age_s}, {plan_deadline_s},
-     {plan_timing}, {history}, {picks_done}, {empty_looks} and {spent_stamp} their first values. Numbers reach a
-     subtree as entries like these, never as literals on a SubTree port (ruling R11). -->
+     {plan_timing}, {history}, {picks_done}, {empty_looks} and {spent_stamp} their first values, and seeds
+     {always_true} with True, which WindDown copies into its {winding_down} flag (a bool is never a literal: ruling C2,
+     2026-12-02). Numbers reach a subtree as entries like these, never as literals on a SubTree port (ruling R11). -->
 <root BTCPP_format="4">
   <BehaviorTree ID="PickLoopContingent">
     <ReactiveSequence name="PickLoopContingent">
@@ -52,8 +53,8 @@
                              view_clear="true" proposals_max_age_s="{proposals_max_age_s}"
                              plan_deadline_s="{plan_deadline_s}" executing="{executing}" request="{source_request}"
                              sample="{source_sample}" proposals="{proposals}" spent_stamp="{spent_stamp}"
-                             empty_looks="{empty_looks}" submission="{submission}" grasp="{grasp}"
-                             ranked="{ranked}" start="{start}"/>
+                             empty_looks="{empty_looks}" planning_lead_s="{planning_lead_s}"
+                             submission="{submission}" grasp="{grasp}" ranked="{ranked}" start="{start}"/>
                     <UnsetBlackboard name="ForgetLastPlan" key="plan"/>
                     <SubTree ID="PlanGraspMotion" ranked="{ranked}" start="{start}" executing="{executing}"
                              history="{history}" max_attempts="{max_attempts}" view_clear="true"
@@ -75,7 +76,7 @@
                       <KeepRunningUntilFailure name="LookAhead">
                         <ForceSuccess name="PrepareOrTryAgain">
                           <SubTree ID="PrepareProposals" jtc="{jtc}" executing="{executing}" request="{source_request}"
-                                   sample="{source_sample}"/>
+                                   sample="{source_sample}" planning_lead_s="{planning_lead_s}"/>
                         </ForceSuccess>
                       </KeepRunningUntilFailure>
                     </Parallel>
@@ -92,7 +93,7 @@
                  empty_looks="{empty_looks}" max_picks="{max_picks}"
                  empty_looks_to_stop="{empty_looks_to_stop}" executing="{executing}" outcome="{outcome}"
                  attempt="{attempt}" history="{history}" picks_done="{picks_done}"
-                 submission="{submission}" winding_down="{winding_down}"/>
+                 submission="{submission}" always_true="{always_true}" winding_down="{winding_down}"/>
         <Inverter name="EndedByItself">
           <IsStopRequested stop="{stop_requested}"/>
         </Inverter>
@@ -151,6 +152,7 @@
       <input_port name="view_clear" type="bool" default="true">false: no trajectory carries a view-clear time</input_port>
       <input_port name="proposals_max_age_s" type="double">proposals older than this are not used</input_port>
       <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
+      <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">the planning loop's lead, passed to RefreshProposals: how far ahead of now the look's photo may be armed</input_port>
       <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
@@ -179,6 +181,7 @@
     <SubTree ID="PrepareProposals">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">how far ahead of now the photo may be armed: the planning loop's lead (0 at one rate; unset reads as 0)</input_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
     </SubTree>
@@ -195,13 +198,14 @@
       <input_port name="empty_looks" type="int">looks in a row that found no grasp</input_port>
       <input_port name="max_picks" type="int">0 or less = no limit</input_port>
       <input_port name="empty_looks_to_stop" type="int">0 or less = no limit</input_port>
+      <input_port name="always_true" type="bool">the cell's True: what the wind-down copies into its flag (never a literal)</input_port>
       <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
       <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
       <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
       <inout_port name="history" type="PickHistory">the counts the trees decide on</inout_port>
       <inout_port name="picks_done" type="int">successes so far</inout_port>
       <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
-      <output_port name="winding_down" type="">true from the wind-down's first tick: the planning loop hands it down as stopping</output_port>
+      <output_port name="winding_down" type="bool">true from the wind-down's first tick: the planning loop hands it down as stopping</output_port>
     </SubTree>
   </TreeNodesModel>
 </root>

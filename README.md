@@ -15,17 +15,19 @@ deployment prerequisites for each capability.
 | --- | --- | --- |
 | [`home/`](src/robot_skills/skills/home) | Home joints and establish encoder references | `Home`, `homing_result`, `HomingResult`, `home_joints`, `HomePendulumBottom`, `crank_probe_sequence`, `identify_turns`, `sign_check_sequence`, `identify_sign`; stop-seeking homes in [`home/hardstops/`](src/robot_skills/skills/home/hardstops): `HomeHardstops`, `HomeClawStops`, `identify_claw`. Frame carry and zero bookkeeping are in `robot_models.homing.frames`. |
 | [`recover/`](src/robot_skills/skills/recover) | Recover to READY | `Recover`, `RecoveryResult`, `recover_to_ready`, `ReturnToReady`, `at_ready`; five-bar only in [`recover/five_bar/`](src/robot_skills/skills/recover/five_bar): `FoldEscape` |
-| [`calibrate/`](src/robot_skills/skills/calibrate) | Calibrate camera and geometry | `calibration_sequence`, `identify`, `CalibrationResult`, `hand_eye_sequence`, `identify_hand_eye`, `kinematic_calibration_sequence`, `identify_kinematics`, `aruco_check_sequence`, `identify_as_built`, `belt_plane_sequence`, `identify_belt_plane`; guarded touch-off in [`calibrate/touch_off.py`](src/robot_skills/skills/calibrate/touch_off.py): `TouchOffSpec` (a pure description of the touches) run by `TouchOffController` (one `step` per bus exchange, an always-armed crash `SafetyTrip` plus a homing-style measurement trip, press-ramp intercept, Klipper-style repeats; its calls feed bam-touch-record/1; `Touch.via_xyz_m` routes a leg around an obstacle), `run_touch_off`; touch the collision scene in [`calibrate/touch_scene.py`](src/robot_skills/skills/calibrate/touch_scene.py): `plan_touch_scene` (a CollisionScene's object faces -> perpendicular touches with routed legs, skipped faces and the pose DOF left unobserved), `touch_scene_result` (calls -> touched points + free-space segments, fitted by `sim2real.fit.scene_objects`), `scene_verifier` (the refit scene as the verified revision) ([report](reports/touch-scene-calibration-2026-12-01.html)); stateful: `CaptureBackground` (`skills.calibrate.belt_background`, start / tick / halt over the world-model background builder; base `skills.stateful.StatefulSkill`, BT.CPP StatefulActionNode semantics). Camera exposure is in `sim2real.hardware.camera_settings`. |
+| [`calibrate/`](src/robot_skills/skills/calibrate) | Calibrate camera and geometry | `calibration_sequence`, `identify`, `CalibrationResult`, `hand_eye_sequence`, `identify_hand_eye`, `kinematic_calibration_sequence`, `identify_kinematics`, `aruco_check_sequence`, `identify_as_built`, `belt_plane_sequence`, `identify_belt_plane`; hand-eye from face-on stops (the HandEyeCalibration subtree, [below](#hand-eye-calibration-the-subtree)) in [`calibrate/hand_eye_stops.py`](src/robot_skills/skills/calibrate/hand_eye_stops.py): `plan_hand_eye_stops`, `hand_eye_stop_sequence`; [`hand_eye_fit.py`](src/robot_skills/skills/calibrate/hand_eye_fit.py): `fit_hand_eye`; [`hand_eye_report.py`](src/robot_skills/skills/calibrate/hand_eye_report.py): `check_hand_eye`, `hand_eye_is_fresh`, `belt_felt_is_fresh`; guarded touch-off in [`calibrate/touch_off.py`](src/robot_skills/skills/calibrate/touch_off.py): `TouchOffSpec` (a pure description of the touches) run by `TouchOffController` (one `step` per bus exchange, an always-armed crash `SafetyTrip` plus a homing-style measurement trip, press-ramp intercept, Klipper-style repeats; its calls feed bam-touch-record/1; `Touch.via_xyz_m` routes a leg around an obstacle), `run_touch_off`; touch the collision scene in [`calibrate/touch_scene.py`](src/robot_skills/skills/calibrate/touch_scene.py): `plan_touch_scene` (a CollisionScene's object faces -> perpendicular touches with routed legs, skipped faces and the pose DOF left unobserved), `touch_scene_result` (calls -> touched points + free-space segments, fitted by `sim2real.fit.scene_objects`), `scene_verifier` (the refit scene as the verified revision) ([report](reports/touch-scene-calibration-2026-12-01.html)); stateful: `CaptureBackground` (`skills.calibrate.belt_background`, start / tick / halt over the world-model background builder; base `skills.stateful.StatefulSkill`, BT.CPP StatefulActionNode semantics). Camera exposure is in `sim2real.hardware.camera_settings`. |
 | [`calibrate/probe_surfaces/`](src/robot_skills/skills/calibrate/probe_surfaces) | Probe any surface of the collision scene: plan the touches, record the contacts | `plan_probe_surfaces` (`Surface(element, face, Taps(n))` or `Follow(lines)` selections on a CollisionScene -> a `ProbeSurfacesPlan`: perpendicular taps laid out by `tap_layout` (3 is a triangle, 9 a 3 x 3 grid, any n), slides, each face walked serpentine, the moves between probes routed straight, up and over, or around, what is skipped and why, the pose DOF left unobserved, joints per tap when a robot copy is given); `plan.poses()` (every pose it goes to), `plan.tap_spec(**guard)` (a `TouchOffSpec` for `run_touch_off`), `plan.swipe_specs()` (one `FollowSurfaceSpec` per slide); `probe_contacts` (the runner's calls -> `ProbeContacts`: the probe centre and the joint angles at every contact, misses, failures, free space), `rederive_contacts` (the same touches through another kinematic model, no new touch). Running is the caller's; the fit is `sim2real.fit.probed_surfaces` (planes, the whole model, single parts) and `sim2real.probe.probe_surfaces` is the three stages as one call. Grown from `touch_scene.py`, which is unchanged. |
 | [`contact/`](src/robot_skills/skills/contact) | Follow a surface at a set force | [`contact/follow_surface.py`](src/robot_skills/skills/contact/follow_surface.py): `FollowSurfaceSpec` (start, end, the plane's normal or `normal_source="force"`, set force, speeds; `recheck` off by default) run by `FollowSurface` on robot_controllers' `force_admittance_controller` (one `tick` per bus exchange): approach, slide at the set force, a running surface line, a named `surface_step` with its edge, a bounded drop, an optional slower re-check; `SurfaceStepDetector` alone for a recorded trace. Needs the `contact` extra. Any plane orientation the arm reaches ([report](../robot_controllers/reports/media/force-surface-following-2026-12-01.html)). |
-| [`system_id/`](src/robot_skills/skills/system_id) | Identify joint and payload behavior | `mass_id_sequence`, `identify_masses`, `servo_id_sequences`, `identify_servo`, `backlash_sequence`, `identify_backlash`, `detent_sweep_sequence`, `identify_detents`, `delay_probe_sequence`, `identify_delay`, `limit_probe_sequence`, `identify_limits`, `thermal_sequence`, `identify_thermal`, `weigh_sequence`, `identify_payload` |
+| [`system_id/`](src/robot_skills/skills/system_id) | Identify joint and payload behavior | `mass_id_sequence`, `identify_masses`, `servo_id_sequences`, `identify_servo`, `backlash_sequence`, `identify_backlash`, `detent_sweep_sequence`, `identify_detents`, `delay_probe_sequence`, `identify_delay`, `limit_probe_sequence`, `identify_limits`, `thermal_sequence`, `identify_thermal`, `weigh_sequence`, `identify_payload`; actuator calibration (2026-12-02): `kt_scale` (`kt_plan`, `kt_sequence`, `identify_kt`, `check_kt`: torque-constant scale from a weighed mass in the claw) and `friction_id` (`friction_plan`, `friction_sequences`, `identify_friction`, `check_friction`: Fc0 + Kl·\|τ\|, static, viscous); fits are sim2real's (`fit.known_mass`, `fit.load_friction`, `fit.breakaway`), imported when called |
 | [`pick_place/`](src/robot_skills/skills/pick_place) | Prepare and execute pick and place | `hover_sequence`, `identify_hover`, `aim_j2_detent`; inputs: `sighting_from_look`, `grasp_pose_input`; claw in [`pick_place/claw/`](src/robot_skills/skills/pick_place/claw): `grasp_sequence`, `identify_grasp`, `place_sequence`, `identify_release`, `choose_spot`, `claw_cycle_sequence`, `identify_bus_stops` |
 | [`verify/`](src/robot_skills/skills/verify) | Assess tracking and repeatability | `tracking_check_sequence`, `identify_tracking`, `speed_ladder_sequences`, `identify_rung`, `run_staged_trajectory` |
 | [`conditions/`](src/robot_skills/skills/conditions) | Guard motion (shared by every type) | `collision_guard`, `tracking_fault`, `slip_watch`, `fault_policy`, `admission_guards` |
 | [`transforms/`](src/robot_skills/skills/transforms) | Retime a trajectory (generic) | `retime` |
+| [`tune_gains/`](src/robot_skills/skills/tune_gains) | Tune kp and kd (PD only) at the bench and at deployment, as a behaviour tree you drop onto a robot | `run_tune_gains`, `save_targets` / `load_targets` / `model_digest` (the calibrated model, read-only), `read_board_gains` / `write_board_gains` / `restore_board_gains`, `deployed.propose`; trees `TuneGains` (`stage` bench \| deployed), `TuneGainsBench`, `TuneGainsDeployed`, bring-up `EnsureGainsTuned`. Wraps pidtuna (analytic seed, `tune`, `fine_tune` + canary, tier ledger); every tape plays through `robot.run(plan)`; needs the `pid` extra. Spec: [docs/TUNE_GAINS_CONTRACT.md](docs/TUNE_GAINS_CONTRACT.md) |
 | [`tasks/acceptance/`](src/robot_skills/tasks/acceptance) | Deployment Acceptance Tests: is this deployment ready? | `run_acceptance_test`, `run_ladder`, `Gate`, `MODELS` (servo · pendulum · arm · station · cell · line · facility, typed cells/lines), `generate`; CLI `python -m robot_skills.tasks.acceptance run <id> --rung pendulum [--inject P4] [--with-children]`, `gates --rung arm`, `tree --rung arm --out f.xml`. Writes `~/.local/share/robot_acceptance/<id>/latest.json` (`robot_acceptance/1`). A mock run proves the tree, not the robot. [Report](reports/acceptance-tests-2026-11-30.html) |
 | [`tasks/`](src/robot_skills/tasks) | Pre-flight check before every script; bring-up | `preflight` (`with preflight(ARM, name, uses=..., scene_id=...)`), `flag_reassembled`, `flag_camera_moved`, `run_bringup`, `collision_scene_is_verified`; trees in `tasks/trees/` |
-| [`skills/trees/`](src/robot_skills/skills/trees) | Skills that are trees | `SpeedLadder`, `IdentifyMasses`, `ProbeJointLimits`, `RefreshHandEye`, `WarmUpSpeedRamp` (robot_bt ticks them) |
+| [`skills/trees/`](src/robot_skills/skills/trees) | Skills that are trees | `SpeedLadder`, `IdentifyMasses`, `ProbeJointLimits`, `RefreshHandEye`, `HandEyeCalibration`, `WarmUpSpeedRamp`, `CalibrateKt`, `CalibrateFriction` (robot_bt ticks them) |
+| [`tasks/trees/CalibrateAll.xml`](src/robot_skills/tasks/trees/CalibrateAll.xml) | The calibration wizard (2026-12-02): CalibrateKt, CalibrateFriction, IdentifyMasses, each step recorded passed / skipped: why / failed: why and the next one run (Prusa-style) | Every routine is Fresh? → Plan → Execute → Fit → Check → Promote (a PROPOSED result in its run folder, only on a pass). A person in the loop is the cell's `operator` part ([`skills/operator.py`](src/robot_skills/skills/operator.py): `ScriptedOperator`, `FileOperator`, `ConsoleOperator`), asked by `AskOperator` (RUNNING until answered, FAILURE "no answer in 5 min" at `timeout_s`). A tree is handed a `CalibrationRig(robot_copy, run, operator)` ([`skills/calibrate/rig.py`](src/robot_skills/skills/calibrate/rig.py)). On the bam_fb_v2 twin: [`examples/calibrate_all.py`](examples/calibrate_all.py), tests `tests/test_calibrate_actuators_twin.py`, `tests/test_ask_operator.py`, `tests/test_calibration_trees_two_engines.py` ([report](reports/calibrate-kt-friction-2026-12-02.html)). Not run on hardware. |
 | [`tasks/trees/PickLoop*.xml`](src/robot_skills/tasks/trees) | Pick loop as behaviour trees over a plain joint trajectory controller (2026-12-02; the hand-rolled `PickLoop` stays runnable beside it) | Three loops over one leaf set: `PickLoopSequential`, `PickLoopContingent`, `PickLoopConcurrent`. Their subtrees in [`skills/trees/`](src/robot_skills/skills/trees): `GetGrasp`, `PlanGraspMotion`, `ExecuteGraspMotion` (the reaction table, `_profile="reactive"`), `GoToReady`, `WindDown`, and the camera cell's proposal source `RefreshProposals` / `PrepareProposals`. 36 leaves in [`skills/leaves/`](src/robot_skills/skills/leaves), each one rule of `pick_loop/bt_functions.py` plus its ports; a leaf names the parts of the cell's wiring table it uses (`USES = ("jtc",)`, `pick_loop/bt_parts.py`). Every tree is ticked on a scripted cell (`tests/test_bt_subtree_scenarios.py`, scenarios in [`tasks/scenarios/pick_trees/`](src/robot_skills/tasks/scenarios/pick_trees)) and replayed through robot_bt's engine and stock BehaviorTree.CPP (`tests/test_bt_trees_two_engines.py`). |
 
 Every entry point is also importable from the package root (`from robot_skills import HomeHardstops`).
@@ -61,8 +63,12 @@ src/robot_skills/
     recover/     base.py (Recover)  result.py  recovery.py  return_to_ready.py
       five_bar/  fold_escape.py
     contact/     follow_surface.py (FollowSurfaceSpec, FollowSurface, SurfaceStepDetector)
+    operator.py  the person at the cell (ScriptedOperator, FileOperator, ConsoleOperator), asked by AskOperator
     calibrate/   base.py (calibration_sequence, identify)  result.py  hand_eye.py  kinematic.py  aruco_check.py  belt_plane.py
+                 hand_eye_stops.py  hand_eye_fit.py  hand_eye_report.py  felt_vs_seen.py
+                 rig.py (CalibrationRig)  run_folder.py (run folders, report.json, PROPOSED results, step outcomes)
     system_id/   mass_id.py  servo_id.py  backlash.py  detents.py  delay_probe.py  limit_probe.py  thermal.py  self_weigh.py
+                 kt_scale.py  friction_id.py
     pick_place/  hover.py
       claw/      grasp.py  place.py  cycle.py
       inputs/    grasp_pose.py  sighting.py
@@ -72,18 +78,20 @@ src/robot_skills/
     leaves/      calibrate home recover_to_ready execute_joint_trajectory check_bus_health check_tracking_error
                  identify_masses probe_joint_limits refresh_hand_eye speed_ladder_rung scan_scene
                  verify_collision_scene calibrate_camera
+                 HandEyeCalibration's: is_hand_eye_fresh is_belt_felt_fresh touch_belt plan_hand_eye_stops
+                 collect_hand_eye fit_hand_eye check_hand_eye promote_hand_eye
                  the pick trees' leaves (each says USES = (...)): conditions jtc_is is_fresh decided decision_due ...,
                  same-tick rules start_from_rest reaction_for score_attempt tally make_bundle ..., commands
                  submit_trajectory cancel_pending trigger_camera await_photo record_decision record_loop, forward
                  passes behind a call detect_grasps choose_grasp build_waypoints generate_joint_trajectory
                  view_clear_time plan_contingencies plan_ready (_forward_pass.py: what they share), still_moving
-    trees/       SpeedLadder IdentifyMasses ProbeJointLimits RefreshHandEye WarmUpSpeedRamp
+    trees/       SpeedLadder IdentifyMasses ProbeJointLimits RefreshHandEye HandEyeCalibration WarmUpSpeedRamp CalibrateKt CalibrateFriction
                  GetGrasp PlanGraspMotion ExecuteGraspMotion GoToReady WindDown RefreshProposals PrepareProposals
   tasks/
     preflight.py `with preflight(ARM, name, uses=..., scene_id=...)`  (+ CLI: show / reassembled / camera-moved)
     bringup.py   run_bringup, collision_scene_is_verified
     leaves/      is_* clear_* set_* has_* can_scan_scene uses boards_kept_power_since_homing is_idle_longer_than
-    trees/       PreflightCheck Bringup BringupForTesting BringupAndVerifyScene WarmUp WarmUpCoverage
+    trees/       PreflightCheck Bringup BringupForTesting BringupAndVerifyScene WarmUp WarmUpCoverage CalibrateAll
                  HandlePowerCycle EnsureCalibrated EnsureHomed EnsureWarmedUp
                  PickLoopSequential PickLoopContingent PickLoopConcurrent
     scenarios/   Bringup's simulated scenarios (robot_bt `simulate` / `serve`)
@@ -134,6 +142,47 @@ Add a leaf: one `.py` per leaf (docstring, `ID`, `KIND`, `PORTS`, `MOCK_DURATION
 imports only inside `tick`) in the layer's `leaves/`; a tree: one `<root BTCPP_format="4">` XML named after its ID in
 the layer's `trees/`. Then `python3 -m robot_bt models --repo src/robot_skills --write`; `tests/test_bt_trees.py` checks
 the shape, that every tree builds, the models and the function-leaf twins (`examples/function_leaves.py`).
+
+## Hand-eye calibration: the subtree
+
+[`HandEyeCalibration`](src/robot_skills/skills/trees/HandEyeCalibration.xml) finds where the overhead camera is from
+marker #20 on the hand, held face-on to the camera, and checks it against the belt the arm feels. Zach, 2026-12-02: "I
+want a skill Hand Eye Calibration. I want to just run it and it should do all of this."
+
+```
+Fallback
+  IsHandEyeFresh         camera_pose younger than 24 h and its own last check passed -> skip all
+  Sequence
+    Fallback             EnsureBeltFelt
+      IsBeltFeltFresh    >= 3 touches, not in a line, < 24 h old, since the current homing
+      TouchBelt          four guarded touch-offs at the workspace box's corners
+    PlanHandEyeStops     face-on stops: a grid over the box at each height + N random; unreachable points listed
+    CollectHandEye       move, settle, capture per stop; park; one look at the empty belt
+    FitHandEye           camera (+ #20's mount) fitted on ALL stops; each stop left out once, as its grade; then
+                         refit once without the few stops (at most a quarter) the grade flags, > 3x the median
+    CheckHandEye         per stop: error at the marker (px, mm across the line of sight); belt: felt minus seen; gates
+    PromoteHandEye       install camera_pose only if every gate passed; the report and run.rrd are saved either way
+```
+
+**In:** the description (`hand_eye_arm()`: FK of the marker's link, the claw's floor points, joint limits, seeds;
+`fiducials`; `intrinsics`; `camera_prior`; `hand_eye_workspace`: a `HandEyeWorkspace` box; `hand_eye_park`;
+`tool_pose(joint_state)`; `joint_limits()`) and the driver (`run(HwCommandSequence)`, `touch_off(TouchOffSpec)`,
+`save_hand_eye(report)`, `clock_s()`); blackboard `{camera_pose}`, `{camera_pose_check}`, `{belt_touches}`,
+`{homed_at_s}`; thresholds as ports (`max_age_s`, the gates). **Out:** `{camera_pose}` (PoseStamped) and its
+`{camera_pose_check}`, written only on a pass; `{hand_eye_report}` (`HandEyeReport`: per stop where, facing angle, fit
+and left-out residual in px and mm; per touch felt minus seen; the belt deviation map; the verdict and each gate's
+reason); the driver writes the report and run.rrd.
+
+Fit on all stops, grade each left out: the installed pose uses every stop (Zach: "I prefer to overfit to reality and just
+make sure we have examples that cover the distribution"); a refit per stop costs compute, not arm time. Then one more
+refit without the few stops whose left-out error is over 3x the median, listed in the report as dropped: in the box's
+sim proof (8 hidden truths) that took the worst belt pick place from 0.64 to 0.47 mm (median; better on 5, the same on
+the 3 where nothing was flagged), because a stop where the arm
+itself is off drags the camera. Over a quarter flagged means the model is wrong, so nothing is dropped. The residual is
+blind along the camera's line of sight (height), so the belt touches, which never enter the fit, are the independent
+check. Pure functions (`plan_hand_eye_stops`, `fit_hand_eye`, `check_hand_eye`) take the arm as injected functions;
+`tests/test_hand_eye_calibration.py` ticks the subtree on a toy arm. The sim proof on bam_fb_v2 is the hand-eye box's
+`tools/hand_eye_subtree_run.py --backend sim`.
 
 ## Recover to Ready
 

@@ -16,11 +16,13 @@
      Two loops (Zach, 2026-12-02, ruling R18): the commands (the cancel, the turn-back, the table) are subtrees ticked
      by thread control; this tree decides on thread planning. Its first node sets {winding_down}, which the planning
      loop hands down as `stopping` from that tick on, so the control loop's open attempt reacts as stopping while the
-     cancel's round trip runs (TWO_LOOPS.md 3.3). -->
+     cancel's round trip runs (TWO_LOOPS.md 3.3). It copies {always_true}, the cell's True, never a literal: the flag
+     is a bool, and a literal is text in robot_bt's engine and converted in BehaviorTree.CPP (dispatcher ruling C2,
+     2026-12-02). -->
 <root BTCPP_format="4">
   <BehaviorTree ID="WindDown">
     <Sequence name="WindDown">
-      <SetBlackboard name="WindingDown" value="true" output_key="winding_down"/>
+      <SetBlackboard name="WindingDown" value="{always_true}" output_key="winding_down"/>
       <UnsetBlackboard name="ForgetLastStart" key="start"/>
       <UnsetBlackboard name="ForgetLastReady" key="ready"/>
       <RecordLoop state="stop" reason="{stop_reason}" picks_done="{picks_done}" empty_looks="{empty_looks}"
@@ -183,13 +185,14 @@
       <input_port name="empty_looks" type="int">looks in a row that found no grasp</input_port>
       <input_port name="max_picks" type="int">0 or less = no limit</input_port>
       <input_port name="empty_looks_to_stop" type="int">0 or less = no limit</input_port>
+      <input_port name="always_true" type="bool">the cell's True: what the wind-down copies into its flag (never a literal)</input_port>
       <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
       <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
       <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
       <inout_port name="history" type="PickHistory">the counts the trees decide on</inout_port>
       <inout_port name="picks_done" type="int">successes so far</inout_port>
       <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
-      <output_port name="winding_down" type="">true from the wind-down's first tick: the planning loop hands it down as stopping</output_port>
+      <output_port name="winding_down" type="bool">true from the wind-down's first tick: the planning loop hands it down as stopping</output_port>
     </SubTree>
   </TreeNodesModel>
 </root>

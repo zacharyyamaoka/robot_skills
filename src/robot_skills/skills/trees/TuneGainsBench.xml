@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The bench: make sure the gains are tuned for THIS model, then make sure the boards hold them.
+     Tuned for this model (memory's digest is the targets file's): nothing moves; a board that lost its gains is written back from
+     memory. Not tuned (never, or the model was recalibrated): tune on trajectories from the analytic seed (the robot moves), back the
+     boards up, write the tuned gains, record them (ledger + memory); the boards then hold memory's gains.
+     WHY two ensures in a row rather than one fallback: a valid memory must never fall through to a new tune when only its write fails. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="TuneGainsBench">
+    <Sequence name="TuneGainsBench">
+      <Fallback name="TunedForThisModel">
+        <IsGainsTuned/>
+        <Sequence name="TuneFromTheModel">
+          <TuneOnTrajectories/>
+          <BackupBoardGains name="BackUpBeforeTheTunedWrite"/>
+          <WriteBoardGains name="WriteTheTunedGains" source="tuned"/>
+          <RecordTuning name="RecordTheBench" tier="bench"/>
+        </Sequence>
+      </Fallback>
+      <Fallback name="BoardsHoldMemory">
+        <IsBoardAtGains/>
+        <Sequence name="WriteMemoryBack">
+          <BackupBoardGains name="BackUpBeforeTheMemoryWrite"/>
+          <WriteBoardGains name="WriteMemorysGains" source="memory"/>
+        </Sequence>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="BackupBoardGains" _mock_duration_ms="0">
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: which joints are in scope</input_port>
+      <input_port name="pid_joints" type="" default="{pid_joints}">only these joints (unset: every joint of the targets the robot drives)</input_port>
+      <inout_port name="pid_board_backup" type="" default="{pid_board_backup}">memory: the boards' gains before the latest write</inout_port>
+    </Action>
+    <Condition ID="IsBoardAtGains" _mock_duration_ms="0">
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: which joints are in scope</input_port>
+      <input_port name="pid_gains" type="" default="{pid_gains}">memory: the gains the boards should hold</input_port>
+      <input_port name="pid_joints" type="" default="{pid_joints}">only these joints (unset: every joint of the targets the robot drives)</input_port>
+    </Condition>
+    <Condition ID="IsGainsTuned" _mock_duration_ms="0">
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: the calibrated model (read-only)</input_port>
+      <input_port name="pid_gains" type="" default="{pid_gains}">memory: {joint: {kp, kd, ki, ilimit, tier, model_digest, ...}}</input_port>
+      <input_port name="pid_joints" type="" default="{pid_joints}">only these joints (unset: every joint of the targets the robot drives)</input_port>
+    </Condition>
+    <Action ID="RecordTuning" _mock_duration_ms="0">
+      <input_port name="tier" type="string">bench | deployed</input_port>
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: its digest is the record's model version</input_port>
+      <input_port name="pid_tuned" type="" default="{pid_tuned}">tier bench: the result to record</input_port>
+      <input_port name="pid_deployment_logs" type="" default="{pid_deployment_logs}">tier deployed: the logs the canary was judged on</input_port>
+      <inout_port name="pid_canary" type="" default="{pid_canary}">tier deployed: the kept proposal; cleared</inout_port>
+      <inout_port name="pid_gains" type="" default="{pid_gains}">memory: the gains per joint, updated</inout_port>
+      <inout_port name="pid_tuning_ledger" type="" default="{pid_tuning_ledger}">the ledger (JSON lines), created if missing</inout_port>
+      <inout_port name="pid_tuning_report" type="" default="{pid_tuning_report}">this run's report</inout_port>
+    </Action>
+    <Action ID="TuneOnTrajectories" _mock_duration_ms="0">
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: the calibrated model (read-only)</input_port>
+      <input_port name="pid_tuning_ledger" type="" default="{pid_tuning_ledger}">the ledger; the tuning logs are kept beside it</input_port>
+      <input_port name="pid_objective" type="" default="{pid_objective}">pidtuna Objective fields (unset: Objective())</input_port>
+      <input_port name="pid_compare_feedforward" type="" default="{pid_compare_feedforward}">also tune FB only and compare (unset: true)</input_port>
+      <input_port name="pid_ff_only" type="" default="{pid_ff_only}">score FF only: unset = on a simulated backend, true = insist, false = skip</input_port>
+      <input_port name="pid_allow_board_write" type="" default="{pid_allow_board_write}">a real board may be written (unset: false)</input_port>
+      <input_port name="pid_joints" type="" default="{pid_joints}">only these joints (unset: every joint of the targets the robot drives)</input_port>
+      <output_port name="pid_tuned" type="">{joint: {kp, kd, ki, ilimit, data_source, document}} until recorded</output_port>
+      <inout_port name="pid_tuning_report" type="" default="{pid_tuning_report}">this run's report</inout_port>
+    </Action>
+    <Action ID="WriteBoardGains" _mock_duration_ms="0">
+      <input_port name="source" type="string">tuned | memory | proposal | backup</input_port>
+      <input_port name="pid_targets_path" type="" default="{pid_targets_path}">the targets file: the model's digest and the joints in scope</input_port>
+      <input_port name="pid_joints" type="" default="{pid_joints}">only these joints (unset: every joint of the targets the robot drives)</input_port>
+      <input_port name="pid_allow_board_write" type="" default="{pid_allow_board_write}">a real board may be written (unset: false)</input_port>
+      <input_port name="pid_tuned" type="" default="{pid_tuned}">source tuned: the bench's result</input_port>
+      <input_port name="pid_gains" type="" default="{pid_gains}">source memory: memory's gains</input_port>
+      <input_port name="pid_proposal" type="" default="{pid_proposal}">source proposal: the deployed proposal per joint</input_port>
+      <input_port name="pid_board_backup" type="" default="{pid_board_backup}">source backup: the gains to put back</input_port>
+      <inout_port name="pid_canary" type="" default="{pid_canary}">memory: set by a proposal, cleared by a roll back</inout_port>
+      <inout_port name="pid_tuning_report" type="" default="{pid_tuning_report}">this run's report</inout_port>
+    </Action>
+  </TreeNodesModel>
+</root>

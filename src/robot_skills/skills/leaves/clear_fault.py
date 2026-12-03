@@ -2,8 +2,9 @@
 
 A forward pass behind the `clear` part (the rig binds its in-session trip recovery; sim binds one that always
 clears). SUCCESS when it cleared: the fault, if one was offered, goes to `cleared` and the planning period stops
-offering it. FAILURE with the cell's reason on `refused` when it would not (the run then ends with that reason) or
-when the call failed (`clear_failed: ...`).
+offering it. FAILURE with the cell's reason on `refused` when it would not (the run then ends with that reason).
+FAILURE with nothing written when the call itself failed (raised, timed out): Recover asks again on its next tick,
+and the error is in the ledger's call record.
 
 WHY (Zach, 2026-12-02, ruling R20: "clear what the cell says is clearable ... What 'clear' means is the cell's hw:
 the plant's own trips and guards are not relaxed or bypassed by this rule"): the tree only asks; the cell decides.
@@ -29,7 +30,9 @@ def tick(blackboard, params):
     if outcome is None:
         return "RUNNING"
     if outcome.error:
-        return "FAILURE", {"refused": f"clear_failed: {outcome.error}"}
+        # WHY not `refused` (Zach, 2026-12-02, ruling R20: "a function that raised or timed out ... never the end of
+        # the run"): `refused` ends the run; only the cell saying no may end it
+        return "FAILURE"
     verdict = outcome.value
     if not getattr(verdict, "cleared", False):
         return "FAILURE", {"refused": str(getattr(verdict, "reason", "") or "not_cleared")}

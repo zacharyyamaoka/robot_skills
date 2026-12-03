@@ -28,6 +28,11 @@ KNOWN = {
     # calibration_sequence asks sim2real for its excitation runs, imported only when called (calibrate/base.py:41)
     ("skills/calibrate/base.py", "sim2real.calibration.sequence"),
     ("calibrate/base.py", "sim2real.calibration.sequence"),  # the same file before the skills/ move
+    # CalibrateKt / CalibrateFriction (2026-12-02): the fits are sim2real's (the brief: "Fitting math lives in sim2real, imported lazily;
+    # never re-implement it in robot_skills"), imported inside identify_kt / identify_friction / check_friction only when called
+    ("skills/system_id/kt_scale.py", "sim2real.fit"),
+    ("skills/system_id/friction_id.py", "sim2real.fit"),
+    ("skills/system_id/friction_id.py", "sim2real.metrics.actuator"),
 }
 
 

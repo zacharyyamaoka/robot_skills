@@ -13,12 +13,62 @@ MIN_SETTLE_WINDOW_S = 0.8
 SETTLE_TIMEOUT_S = 5.0
 
 
+def move_speeds(limits: Any) -> tuple[list[float], tuple[float, ...]]:
+    """Per joint: the move speed (MOVE_SPEED, capped by the limits) and the finite positive effort limit."""
+    if limits.max_effort is None or not all(
+        math.isfinite(effort) and effort > 0 for effort in limits.max_effort
+    ):
+        raise ValueError("hand-eye requires a finite positive effort limit for every driven joint")
+    speeds = [MOVE_SPEED] * len(limits.joint_names)
+    if limits.max_velocity is not None:
+        speeds = [min(MOVE_SPEED, limit) for limit in limits.max_velocity]
+    return speeds, tuple(limits.max_effort)
+
+
+def settle_steps(tag: str, positions: dict, previous: dict | None, joints: tuple, speeds, efforts,
+                 tolerance=None, camera: str | None = None) -> list:
+    """One move to `positions`, held until the encoders read settled, then a capture tagged `tag` when `camera` is
+    given: the step pair every hand-eye stop is made of. `tolerance`: (joint, tolerance) pairs for a Reached check."""
+    from robot_msgs.control import (
+        Capture, Command, Condition, Elapsed, HwStep, JointCommand, JointCommandSequence, Reached, Settled,
+    )
+
+    commands = tuple(
+        JointCommand.to(joint, positions[joint], speed=speed, max_effort=effort)
+        for joint, speed, effort in zip(joints, speeds, efforts, strict=True)
+    )
+    travel_s = 0.0 if previous is None else max(
+        abs(positions[joint] - previous[joint]) / speed
+        for joint, speed in zip(joints, speeds, strict=True)
+    )
+    settle_s = travel_s + MIN_SETTLE_WINDOW_S
+    # WHY measure at rest from encoder FK: static load can keep the arm off its
+    # commanded angles. Use a pose's reach tolerance when the deployment supplied one.
+    predicates = [
+        Elapsed(duration=settle_s),
+        Settled(joints=joints, speed=SETTLE_SPEED, dwell=SETTLE_DWELL_S),
+    ]
+    if tolerance is not None:
+        predicates.extend(
+            Reached(joints=(joint,), tolerance=value, speed=SETTLE_SPEED, dwell=SETTLE_DWELL_S)
+            for joint, value in tolerance
+        )
+    move = JointCommandSequence(
+        name=f"Settle at {tag}", joint_names=joints, guard_policy="abort",
+        steps=(
+            Command(commands, name=tag),
+            Condition(tuple(predicates), mode="all", timeout=travel_s + SETTLE_TIMEOUT_S, name=tag),
+        ),
+    )
+    steps = [HwStep("arm", move)]
+    if camera is not None:
+        steps.append(HwStep(camera, Capture(tag)))
+    return steps
+
+
 def hand_eye_sequence(rd: Any, config: Any, camera: str) -> Any:
     """Visit configured joint-space `pose_N` targets and capture at rest after each move."""
-    from robot_msgs.control import (
-        Capture, Command, Condition, Elapsed, HwCommandSequence, HwStep,
-        JointCommand, JointCommandSequence, Reached, Settled, check,
-    )
+    from robot_msgs.control import HwCommandSequence, check
     from robot_msgs.manipulation import NamedPose
 
     if camera == "arm":
@@ -33,13 +83,7 @@ def hand_eye_sequence(rd: Any, config: Any, camera: str) -> Any:
 
     joints = config.joints.names
     limits = rd.joint_limits().select(joints)
-    if limits.max_effort is None or not all(
-        math.isfinite(effort) and effort > 0 for effort in limits.max_effort
-    ):
-        raise ValueError("hand-eye requires a finite positive effort limit for every driven joint")
-    speeds = [MOVE_SPEED] * len(joints)
-    if limits.max_velocity is not None:
-        speeds = [min(MOVE_SPEED, limit) for limit in limits.max_velocity]
+    speeds, efforts = move_speeds(limits)
 
     steps = []
     previous = None
@@ -47,34 +91,8 @@ def hand_eye_sequence(rd: Any, config: Any, camera: str) -> Any:
         if not isinstance(pose, NamedPose) or pose.tool_pose is not None or set(pose.joint_names) != set(joints):
             raise ValueError(f"hand-eye stop {tag!r} must be a joint NamedPose for the driven joints")
         positions = dict(zip(pose.joint_names, pose.positions, strict=True))
-        commands = tuple(
-            JointCommand.to(joint, positions[joint], speed=speed, max_effort=effort)
-            for joint, speed, effort in zip(joints, speeds, limits.max_effort, strict=True)
-        )
-        travel_s = 0.0 if previous is None else max(
-            abs(positions[joint] - previous[joint]) / speed
-            for joint, speed in zip(joints, speeds, strict=True)
-        )
-        settle_s = travel_s + MIN_SETTLE_WINDOW_S
-        # WHY measure at rest from encoder FK: static load can keep the arm off its
-        # commanded angles. Use a pose's reach tolerance when the deployment supplied one.
-        predicates = [
-            Elapsed(duration=settle_s),
-            Settled(joints=joints, speed=SETTLE_SPEED, dwell=SETTLE_DWELL_S),
-        ]
-        if pose.tolerance is not None:
-            predicates.extend(
-                Reached(joints=(joint,), tolerance=tolerance, speed=SETTLE_SPEED, dwell=SETTLE_DWELL_S)
-                for joint, tolerance in zip(pose.joint_names, pose.tolerance, strict=True)
-            )
-        move = JointCommandSequence(
-            name=f"Settle at {tag}", joint_names=joints, guard_policy="abort",
-            steps=(
-                Command(commands, name=tag),
-                Condition(tuple(predicates), mode="all", timeout=travel_s + SETTLE_TIMEOUT_S, name=tag),
-            ),
-        )
-        steps.extend((HwStep("arm", move), HwStep(camera, Capture(tag))))
+        tolerance = None if pose.tolerance is None else tuple(zip(pose.joint_names, pose.tolerance, strict=True))
+        steps.extend(settle_steps(tag, positions, previous, joints, speeds, efforts, tolerance, camera=camera))
         previous = positions
     plan = HwCommandSequence({"arm": "joints", camera: "camera"}, tuple(steps), name="Overhead hand-eye")
     problems = check(plan, rd)

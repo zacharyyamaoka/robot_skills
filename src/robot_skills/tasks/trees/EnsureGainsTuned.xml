@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Bring-up form of the PD auto-tune: TuneGains at the bench. Zero motion when memory already holds gains tuned for this model and
+     the boards hold them; a recalibrated model (a new targets file) tunes again. The report and working values are this tree's own
+     entries, so it clears them before the run (TuneGains, called with a stage, cannot reach them). -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="EnsureGainsTuned">
+    <Sequence name="EnsureGainsTuned">
+      <UnsetBlackboard name="ForgetTheLastReport" key="pid_tuning_report"/>
+      <UnsetBlackboard name="ForgetTheLastTune" key="pid_tuned"/>
+      <UnsetBlackboard name="ForgetTheLastProposal" key="pid_proposal"/>
+      <SubTree ID="TuneGains" stage="bench" _autoremap="true"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="TuneGains">
+      <input_port name="stage" type="string">bench | deployed</input_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

@@ -1,0 +1,1446 @@
+{
+ "answered": {
+  "scenario": "answered",
+  "status": "SUCCESS",
+  "ticks": 66,
+  "sim_s": 500.03999999999996,
+  "wall_s": 88.23931237100624,
+  "steps": [
+   {
+    "step": "CalibrateKt",
+    "outcome": "passed"
+   },
+   {
+    "step": "CalibrateFriction",
+    "outcome": "passed"
+   },
+   {
+    "step": "IdentifyMasses",
+    "outcome": "passed"
+   }
+  ],
+  "prompts": [
+   {
+    "prompt": "Clamp the weighed mass in the claw, then type its mass in grams",
+    "asked_s": 81.67999999999999,
+    "answered_s": 121.67999999999999,
+    "answer": "500",
+    "withdrawn_s": 121.67999999999999
+   },
+   {
+    "prompt": "Remove the weight from the claw, then press Enter",
+    "asked_s": 204.42,
+    "answered_s": 229.42,
+    "answer": "",
+    "withdrawn_s": 229.42
+   }
+  ],
+  "payload_unknown": false,
+  "payload_kg_at_end": 0.0,
+  "joints": [
+   "revolute_3",
+   "revolute_6",
+   "revolute_7",
+   "revolute_11",
+   "revolute_14",
+   "revolute_17"
+  ],
+  "truth": {
+   "revolute_3": {
+    "kt_scale": 0.93,
+    "coulomb_nm": 0.6451612903225806,
+    "load_coeff": 0.05,
+    "static_nm": 0.8387096774193549,
+    "viscous_nm_s_rad": 0.10752688172043011
+   },
+   "revolute_6": {
+    "kt_scale": 1.11,
+    "coulomb_nm": 0.4504504504504504,
+    "load_coeff": 0.08,
+    "static_nm": 0.5855855855855856,
+    "viscous_nm_s_rad": 0.2252252252252252
+   },
+   "revolute_7": {
+    "kt_scale": 0.88,
+    "coulomb_nm": 1.1931818181818181,
+    "load_coeff": 0.07,
+    "static_nm": 1.5340909090909092,
+    "viscous_nm_s_rad": 0.25
+   },
+   "revolute_11": {
+    "kt_scale": 1.09,
+    "coulomb_nm": 0.055045871559633024,
+    "load_coeff": 0.04,
+    "static_nm": 0.07339449541284403,
+    "viscous_nm_s_rad": 0.0036697247706422016
+   },
+   "revolute_14": {
+    "kt_scale": 0.95,
+    "coulomb_nm": 0.08421052631578949,
+    "load_coeff": 0.04,
+    "static_nm": 0.10526315789473685,
+    "viscous_nm_s_rad": 0.004210526315789474
+   },
+   "revolute_17": {
+    "kt_scale": 1.04,
+    "coulomb_nm": 0.04807692307692308,
+    "load_coeff": 0.04,
+    "static_nm": 0.06730769230769232,
+    "viscous_nm_s_rad": 0.0028846153846153848
+   }
+  },
+  "today": {
+   "revolute_3": {
+    "coulomb_nm": 0.7,
+    "viscous_nm_s_rad": 0.08
+   },
+   "revolute_6": {
+    "coulomb_nm": 0.7,
+    "viscous_nm_s_rad": 0.14375
+   },
+   "revolute_7": {
+    "coulomb_nm": 0.78,
+    "viscous_nm_s_rad": 0.140625
+   },
+   "revolute_11": {
+    "coulomb_nm": 0.0413,
+    "viscous_nm_s_rad": 0.0
+   },
+   "revolute_14": {
+    "coulomb_nm": 0.065646,
+    "viscous_nm_s_rad": 0.000448
+   },
+   "revolute_17": {
+    "coulomb_nm": 0.061131,
+    "viscous_nm_s_rad": 0.0
+   }
+  },
+  "kt_fit": {
+   "mass_kg": 0.5,
+   "drives": {
+    "revolute_3": {
+     "kt_scale": null,
+     "ci95": null,
+     "rows": 0,
+     "max_load_nm": 0.11718775157383277,
+     "linear": null,
+     "residual_nm": null,
+     "why": "no training pose loads it past 1.5 x its 0.7 N.m friction (largest 0.117 N.m with 0.5 kg)"
+    },
+    "revolute_6": {
+     "kt_scale": 1.1008232566341525,
+     "ci95": [
+      1.0968517160535418,
+      1.104823662473622
+     ],
+     "rows": 9,
+     "max_load_nm": 2.3740230368846302,
+     "linear": null,
+     "residual_nm": 0.006543858829983257,
+     "why": ""
+    },
+    "revolute_7": {
+     "kt_scale": 0.8739672219183613,
+     "ci95": [
+      0.8633307502916214,
+      0.8848690513210289
+     ],
+     "rows": 3,
+     "max_load_nm": 1.6407293257459332,
+     "linear": null,
+     "residual_nm": 0.005711990102270134,
+     "why": ""
+    },
+    "revolute_11": {
+     "kt_scale": 1.0968836787923082,
+     "ci95": [
+      1.086908975286723,
+      1.1070431562671716
+     ],
+     "rows": 9,
+     "max_load_nm": 0.2985098048239582,
+     "linear": null,
+     "residual_nm": 0.0023752096326494537,
+     "why": ""
+    },
+    "revolute_14": {
+     "kt_scale": null,
+     "ci95": null,
+     "rows": 0,
+     "max_load_nm": 0.012141508903085274,
+     "linear": null,
+     "residual_nm": null,
+     "why": "no training pose loads it past 1.5 x its 0.0656 N.m friction (largest 0.0121 N.m with 0.5 kg)"
+    },
+    "revolute_17": {
+     "kt_scale": null,
+     "ci95": null,
+     "rows": 0,
+     "max_load_nm": 0.002238830513512063,
+     "linear": null,
+     "residual_nm": null,
+     "why": "no training pose loads it past 1.5 x its 0.0611 N.m friction (largest 0.00224 N.m with 0.5 kg)"
+    }
+   },
+   "identified": [
+    "revolute_6",
+    "revolute_7",
+    "revolute_11"
+   ],
+   "units": "true torque / the board's reported torque"
+  },
+  "kt_check": {
+   "passed": true,
+   "drives": {
+    "revolute_6": {
+     "plausible": true,
+     "held_out_relative_error": [
+      0.00283746823908451
+     ],
+     "held_out_poses": 1,
+     "unscorable": []
+    },
+    "revolute_7": {
+     "plausible": true,
+     "held_out_relative_error": [
+      0.0017606048367320877
+     ],
+     "held_out_poses": 1,
+     "unscorable": []
+    },
+    "revolute_11": {
+     "plausible": true,
+     "held_out_relative_error": [
+      0.007745899631230576
+     ],
+     "held_out_poses": 1,
+     "unscorable": []
+    }
+   },
+   "failures": [],
+   "tolerance": 0.05,
+   "scale_range": [
+    0.7,
+    1.3
+   ]
+  },
+  "kt_plan_missing": {
+   "revolute_3": "no training pose loads it past 1.5 x its 0.7 N.m friction (largest 0.117 N.m with 0.5 kg)",
+   "revolute_14": "no training pose loads it past 1.5 x its 0.0656 N.m friction (largest 0.0121 N.m with 0.5 kg)",
+   "revolute_17": "no training pose loads it past 1.5 x its 0.0611 N.m friction (largest 0.00224 N.m with 0.5 kg)"
+  },
+  "friction_fit": {
+   "units": "the board's N.m (what a feed-forward command carries)",
+   "drives": {
+    "revolute_6": {
+     "coulomb_nm": 0.4766501406952551,
+     "coulomb_ci95": [
+      0.4291973454535881,
+      0.524102935936922
+     ],
+     "load_coeff": 0.07407276657807714,
+     "load_coeff_ci95": [
+      0.06402934829979343,
+      0.08411618485636085
+     ],
+     "load_identified": true,
+     "load_spread_nm": 3.1044684387468253,
+     "viscous_nm_s_rad": 0.2608318273220374,
+     "plain_coulomb_nm": 0.8197981301677654,
+     "plain_viscous_nm_s_rad": 0.2685425812722241,
+     "gravity_shift_nm": 0.06270038508288865,
+     "held_out_residual_nm": 0.02073025629693348,
+     "local_gravity": [
+      0.09111985931482551,
+      -0.08252877474923466,
+      0.16971090358948787,
+      -0.0620387557477013
+     ],
+     "static_at_pose_nm": 1.0299511058138666,
+     "static_nm": 0.6472972096526481,
+     "breakaway_gravity_nm": 5.165918782821192,
+     "breakaway_gravity_residual_nm": 0.14175969937292443,
+     "breakaway_pairs_nm": [
+      [
+       6.231682169717921,
+       4.139283696936481
+      ],
+      [
+       6.160057607552197,
+       4.132651657078171
+      ]
+     ],
+     "static_why": "",
+     "rows": 761,
+     "temperature_c": null
+    },
+    "revolute_7": {
+     "coulomb_nm": 1.1799627857390436,
+     "coulomb_ci95": [
+      1.1645250338217221,
+      1.195400537656365
+     ],
+     "load_coeff": 0.07414641417577757,
+     "load_coeff_ci95": [
+      0.07005864349702533,
+      0.0782341848545298
+     ],
+     "load_identified": true,
+     "load_spread_nm": 5.618811070821376,
+     "viscous_nm_s_rad": 0.3135847851564115,
+     "plain_coulomb_nm": 1.3910016777396594,
+     "plain_viscous_nm_s_rad": 0.3073869621420034,
+     "gravity_shift_nm": 0.08676064091020903,
+     "held_out_residual_nm": 0.027373595374185863,
+     "local_gravity": [
+      -0.7843197336165101,
+      0.7418898421443078,
+      0.08037974381951381,
+      1.32470287672097
+     ],
+     "static_at_pose_nm": 1.8472811081432496,
+     "static_nm": 1.5225914065249908,
+     "breakaway_gravity_nm": -4.379034444585855,
+     "breakaway_gravity_residual_nm": -0.8932040403306845,
+     "breakaway_pairs_nm": [
+      [
+       -2.514639860370778,
+       -6.228035923103604
+      ],
+      [
+       -2.548866812514433,
+       -6.224595182354605
+      ]
+     ],
+     "static_why": "",
+     "rows": 768,
+     "temperature_c": null
+    },
+    "revolute_11": {
+     "coulomb_nm": 0.06969155159646226,
+     "coulomb_ci95": [
+      0.06696917343077148,
+      0.07241392976215304
+     ],
+     "load_coeff": 0.0,
+     "load_coeff_ci95": [
+      0.0,
+      0.0
+     ],
+     "load_identified": false,
+     "load_spread_nm": 0.2726991045829912,
+     "viscous_nm_s_rad": -0.008226422339391385,
+     "plain_coulomb_nm": 0.06969155159646226,
+     "plain_viscous_nm_s_rad": -0.008226422339391385,
+     "gravity_shift_nm": 0.0,
+     "held_out_residual_nm": 0.006518324020527608,
+     "local_gravity": [
+      -0.02655389783121931,
+      0.00259071554795746,
+      -0.031945148785315264,
+      0.04625235713377216
+     ],
+     "static_at_pose_nm": 0.08865686922905541,
+     "static_nm": 0.08865686922905541,
+     "breakaway_gravity_nm": 0.38909523358645953,
+     "breakaway_gravity_residual_nm": -0.027208414996083785,
+     "breakaway_pairs_nm": [
+      [
+       0.4774594340203162,
+       0.29932912207251805
+      ],
+      [
+       0.4780447716107137,
+       0.3015476066422902
+      ]
+     ],
+     "static_why": "",
+     "rows": 760,
+     "temperature_c": null
+    }
+   },
+   "failures": [],
+   "identified": [
+    "revolute_6",
+    "revolute_7",
+    "revolute_11"
+   ]
+  },
+  "friction_check": {
+   "passed": true,
+   "failures": [],
+   "drives": {
+    "revolute_6": {
+     "held_out_rms_nm": 0.07645103777032694,
+     "held_out_speed": 0.2,
+     "today_rms_nm": 0.2669170758461477
+    },
+    "revolute_7": {
+     "held_out_rms_nm": 0.08504922787028817,
+     "held_out_speed": 0.2,
+     "today_rms_nm": 1.1724248692466899
+    },
+    "revolute_11": {
+     "held_out_rms_nm": 0.026245770739017,
+     "held_out_speed": 0.2,
+     "today_rms_nm": 0.048684088873928076
+    }
+   },
+   "feedback_share": {
+    "fitted": 0.016655165312808484,
+    "today": 0.1708217760892584
+   },
+   "max_held_out_nm": 0.15
+  },
+  "mass_parameters": {
+   "_type": "robot_models.results.mass_parameters/MassParameters",
+   "ok": true,
+   "detail": "masses and first moments fitted: 0 of 9 masses identified by the runs, the others anchored by the CAD prior (evidence mass_source)",
+   "evidence": {
+    "model": "first moments",
+    "first_moments_kg_m": {
+     "shoulder": [
+      -0.6613513044091194,
+      0.012507820227150135,
+      0.041867220909201315
+     ],
+     "l1": [
+      -0.00239248640244169,
+      -0.015597331946422769,
+      -0.03233713756164107
+     ],
+     "l2": [
+      -0.10526681786725138,
+      0.01385615815847034,
+      -0.0013428036710415553
+     ],
+     "hard_stop": [
+      -0.00011671475407899707,
+      0.013358937105044388,
+      -0.0005447975694592708
+     ],
+     "hard_stop_2": [
+      -0.013696343552766787,
+      0.0008961813231084938,
+      0.0007537373572681931
+     ],
+     "hard_stop_3": [
+      0.0015839531826859752,
+      0.01734972179476601,
+      -0.0007251548676526661
+     ],
+     "moving_finger": [
+      -0.0003430400501407879,
+      0.0015960609284664242,
+      0.0005834180311993811
+     ],
+     "c1": [
+      0.0024425787791215858,
+      -0.00022253841332618338,
+      -0.0022371900751139697
+     ],
+     "c2": [
+      -0.006426516346915385,
+      -0.00047262285823974643,
+      -0.01641205368319609
+     ]
+    },
+    "com_m": {
+     "shoulder": [
+      -0.09311749999999663,
+      0.0017610866452319204,
+      0.005894856360033294
+     ],
+     "l1": [
+      -0.007099317181498544,
+      -0.04628256468240221,
+      -0.09595523554806724
+     ],
+     "l2": [
+      -0.17766692503133846,
+      0.023386106492435176,
+      -0.0022663532914579156
+     ],
+     "hard_stop": [
+      -0.00037786028480842824,
+      0.0432491317750059,
+      -0.0017637647132382878
+     ],
+     "hard_stop_2": [
+      -0.04431118528986144,
+      0.0028993765020994744,
+      0.0024385337275695377
+     ],
+     "hard_stop_3": [
+      0.004777109859053131,
+      0.052325742921934114,
+      -0.0021870245317034093
+     ],
+     "moving_finger": [
+      -0.009456222193249226,
+      0.04399692329612222,
+      0.01608246772441043
+     ],
+     "c1": [
+      0.03459791504038471,
+      -0.003152146077454337,
+      -0.03168868607620542
+     ],
+     "c2": [
+      -0.048309114066052164,
+      -0.003552778883054809,
+      -0.12337193755373335
+     ]
+    },
+    "mass_source": {
+     "shoulder": "prior",
+     "l1": "prior",
+     "l2": "prior",
+     "hard_stop": "prior",
+     "hard_stop_2": "prior",
+     "hard_stop_3": "prior",
+     "moving_finger": "prior",
+     "c1": "prior",
+     "c2": "prior"
+    },
+    "first_moment_source": {
+     "shoulder": [
+      "prior",
+      "data",
+      "prior"
+     ],
+     "l1": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "l2": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "hard_stop": [
+      "prior",
+      "prior",
+      "data"
+     ],
+     "hard_stop_2": [
+      "prior",
+      "prior",
+      "data"
+     ],
+     "hard_stop_3": [
+      "data",
+      "prior",
+      "data"
+     ],
+     "moving_finger": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "c1": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "c2": [
+      "prior",
+      "prior",
+      "prior"
+     ]
+    },
+    "posterior_over_prior": {
+     "shoulder": {
+      "m": 0.9053,
+      "hx": 0.9385,
+      "hy": 0.2152,
+      "hz": 0.9788
+     },
+     "l1": {
+      "m": 0.9456,
+      "hx": 0.7604,
+      "hy": 0.9822,
+      "hz": 0.9153
+     },
+     "l2": {
+      "m": 0.7021,
+      "hx": 0.7474,
+      "hy": 0.9687,
+      "hz": 0.7438
+     },
+     "hard_stop": {
+      "m": 0.8212,
+      "hx": 0.8116,
+      "hy": 0.9488,
+      "hz": 0.0976
+     },
+     "hard_stop_2": {
+      "m": 0.822,
+      "hx": 0.7264,
+      "hy": 0.7946,
+      "hz": 0.0475
+     },
+     "hard_stop_3": {
+      "m": 0.696,
+      "hx": 0.18,
+      "hy": 0.59,
+      "hz": 0.1712
+     },
+     "moving_finger": {
+      "m": 0.9921,
+      "hx": 0.9868,
+      "hy": 0.9903,
+      "hz": 0.9859
+     },
+     "c1": {
+      "m": 1.0,
+      "hx": 1.0,
+      "hy": 1.0,
+      "hz": 1.0
+     },
+     "c2": {
+      "m": 0.9748,
+      "hx": 0.9406,
+      "hy": 0.9999,
+      "hz": 0.975
+     }
+    },
+    "data_rule": "data when posterior sd <= 0.5 x prior sd (ridge around the CAD: mass sd 0.3 x m, COM sd 0.02 m per axis, through h = m c)",
+    "row_sigma_nm": {
+     "revolute_3": 0.013577131682992325,
+     "revolute_6": 0.023192679119935417,
+     "revolute_7": 0.125,
+     "revolute_11": 0.003426595569712979,
+     "revolute_14": 0.001450937971489893,
+     "revolute_17": 0.002027731791227395
+    },
+    "paired_sweeps": 8,
+    "rows": 33,
+    "effective_parameters": 9.451725400216407,
+    "rms_effort_error": 0.0059569855021256194,
+    "rms_effort_error_by_joint": {
+     "revolute_3": 0.00013794787528986774,
+     "revolute_6": 0.011521290024718389,
+     "revolute_11": 0.003000082584025251,
+     "revolute_14": 0.0012699216884943941,
+     "revolute_17": 0.0017385958364765164
+    },
+    "torque_scale": {
+     "revolute_3": 1.0,
+     "revolute_6": 1.1008232566341525,
+     "revolute_7": 0.8739672219183613,
+     "revolute_11": 1.0968836787923082,
+     "revolute_14": 1.0,
+     "revolute_17": 1.0
+    },
+    "kt": {
+     "applied": true,
+     "path": "/tmp/calibrate-answered-lnldzgvx/answered/kt-20261203T010237_853010Z/kt.proposed.json",
+     "kt_scale": {
+      "revolute_6": 1.1008232566341525,
+      "revolute_7": 0.8739672219183613,
+      "revolute_11": 1.0968836787923082
+     },
+     "not_identified": [
+      "revolute_14",
+      "revolute_17",
+      "revolute_3"
+     ]
+    }
+   },
+   "masses_kg": {
+    "shoulder": 7.102330973330934,
+    "l1": 0.3370023258964572,
+    "l2": 0.5924952989909826,
+    "hard_stop": 0.3088833591976209,
+    "hard_stop_2": 0.30909449754440577,
+    "hard_stop_3": 0.3315714374213554,
+    "moving_finger": 0.036276648658455105,
+    "c1": 0.07059901662485918,
+    "c2": 0.1330290664848154
+   },
+   "missing": []
+  },
+  "run_dirs": {
+   "kt_run_dir": "/tmp/calibrate-answered-lnldzgvx/answered/kt-20261203T010237_853010Z",
+   "friction_run_dir": "/tmp/calibrate-answered-lnldzgvx/answered/friction-20261203T010309_594301Z"
+  },
+  "mutations": {
+   "kt": {
+    "passed": false,
+    "failures": [
+     "no drive identified"
+    ],
+    "why": {
+     "revolute_3": "no training pose loads it past 1.5 x its 0.7 N.m friction (largest 0.117 N.m with 0.5 kg)",
+     "revolute_6": "the board's torque rose against the mass's (slope -0.911): a sign or wiring error, not a scale",
+     "revolute_7": "the board's torque rose against the mass's (slope -1.14): a sign or wiring error, not a scale",
+     "revolute_11": "the board's torque rose against the mass's (slope -0.913): a sign or wiring error, not a scale",
+     "revolute_14": "no training pose loads it past 1.5 x its 0.0656 N.m friction (largest 0.0121 N.m with 0.5 kg)",
+     "revolute_17": "no training pose loads it past 1.5 x its 0.0611 N.m friction (largest 0.00224 N.m with 0.5 kg)"
+    }
+   },
+   "friction": {
+    "passed": false,
+    "failures": [
+     "revolute_6: not physical (Fc0 -0.476 N.m, Kl -0.074, static -0.647 N.m)",
+     "revolute_7: not physical (Fc0 -1.180 N.m, Kl -0.074, static -1.523 N.m)",
+     "revolute_11: not physical (Fc0 -0.070 N.m, Kl 0.000, static -0.089 N.m)"
+    ]
+   }
+  }
+ },
+ "never_answered": {
+  "scenario": "never_answered",
+  "status": "SUCCESS",
+  "ticks": 301,
+  "sim_s": 490.90000000000003,
+  "wall_s": 39.656629293982405,
+  "steps": [
+   {
+    "step": "CalibrateKt",
+    "outcome": "skipped: no answer in 5 min"
+   },
+   {
+    "step": "CalibrateFriction",
+    "outcome": "passed"
+   },
+   {
+    "step": "IdentifyMasses",
+    "outcome": "passed"
+   }
+  ],
+  "prompts": [
+   {
+    "prompt": "Clamp the weighed mass in the claw, then type its mass in grams",
+    "asked_s": 81.67999999999999,
+    "answered_s": null,
+    "answer": null,
+    "withdrawn_s": 381.68
+   }
+  ],
+  "payload_unknown": false,
+  "payload_kg_at_end": 0.0,
+  "joints": [
+   "revolute_3",
+   "revolute_6",
+   "revolute_7",
+   "revolute_11",
+   "revolute_14",
+   "revolute_17"
+  ],
+  "truth": {
+   "revolute_3": {
+    "kt_scale": 0.93,
+    "coulomb_nm": 0.6451612903225806,
+    "load_coeff": 0.05,
+    "static_nm": 0.8387096774193549,
+    "viscous_nm_s_rad": 0.10752688172043011
+   },
+   "revolute_6": {
+    "kt_scale": 1.11,
+    "coulomb_nm": 0.4504504504504504,
+    "load_coeff": 0.08,
+    "static_nm": 0.5855855855855856,
+    "viscous_nm_s_rad": 0.2252252252252252
+   },
+   "revolute_7": {
+    "kt_scale": 0.88,
+    "coulomb_nm": 1.1931818181818181,
+    "load_coeff": 0.07,
+    "static_nm": 1.5340909090909092,
+    "viscous_nm_s_rad": 0.25
+   },
+   "revolute_11": {
+    "kt_scale": 1.09,
+    "coulomb_nm": 0.055045871559633024,
+    "load_coeff": 0.04,
+    "static_nm": 0.07339449541284403,
+    "viscous_nm_s_rad": 0.0036697247706422016
+   },
+   "revolute_14": {
+    "kt_scale": 0.95,
+    "coulomb_nm": 0.08421052631578949,
+    "load_coeff": 0.04,
+    "static_nm": 0.10526315789473685,
+    "viscous_nm_s_rad": 0.004210526315789474
+   },
+   "revolute_17": {
+    "kt_scale": 1.04,
+    "coulomb_nm": 0.04807692307692308,
+    "load_coeff": 0.04,
+    "static_nm": 0.06730769230769232,
+    "viscous_nm_s_rad": 0.0028846153846153848
+   }
+  },
+  "today": {
+   "revolute_3": {
+    "coulomb_nm": 0.7,
+    "viscous_nm_s_rad": 0.08
+   },
+   "revolute_6": {
+    "coulomb_nm": 0.7,
+    "viscous_nm_s_rad": 0.14375
+   },
+   "revolute_7": {
+    "coulomb_nm": 0.78,
+    "viscous_nm_s_rad": 0.140625
+   },
+   "revolute_11": {
+    "coulomb_nm": 0.0413,
+    "viscous_nm_s_rad": 0.0
+   },
+   "revolute_14": {
+    "coulomb_nm": 0.065646,
+    "viscous_nm_s_rad": 0.000448
+   },
+   "revolute_17": {
+    "coulomb_nm": 0.061131,
+    "viscous_nm_s_rad": 0.0
+   }
+  },
+  "kt_fit": null,
+  "kt_check": null,
+  "kt_plan_missing": {
+   "revolute_3": "no training pose loads it past 1.5 x its 0.7 N.m friction (largest 0.117 N.m with 0.5 kg)",
+   "revolute_14": "no training pose loads it past 1.5 x its 0.0656 N.m friction (largest 0.0121 N.m with 0.5 kg)",
+   "revolute_17": "no training pose loads it past 1.5 x its 0.0611 N.m friction (largest 0.00224 N.m with 0.5 kg)"
+  },
+  "friction_fit": {
+   "units": "the board's N.m (what a feed-forward command carries)",
+   "drives": {
+    "revolute_6": {
+     "coulomb_nm": 0.481840444154565,
+     "coulomb_ci95": [
+      0.4343097045086703,
+      0.5293711838004597
+     ],
+     "load_coeff": 0.07201563455944328,
+     "load_coeff_ci95": [
+      0.0619330453375532,
+      0.08209822378133336
+     ],
+     "load_identified": true,
+     "load_spread_nm": 3.123124513260656,
+     "viscous_nm_s_rad": 0.2758185121445558,
+     "plain_coulomb_nm": 0.8146462645352291,
+     "plain_viscous_nm_s_rad": 0.2891186862183012,
+     "gravity_shift_nm": 0.06072581079371852,
+     "held_out_residual_nm": 0.015452366622419033,
+     "local_gravity": [
+      0.08618255349716024,
+      -0.17296863256216363,
+      0.17092810962341023,
+      -0.09881770397907927
+     ],
+     "static_at_pose_nm": 1.0297246283981654,
+     "static_nm": 0.6576813992430302,
+     "breakaway_gravity_nm": 5.166145260416231,
+     "breakaway_gravity_residual_nm": 0.14198617696796312,
+     "breakaway_pairs_nm": [
+      [
+       6.231682170076574,
+       4.140189606957961
+      ],
+      [
+       6.160057607552218,
+       4.132651657078171
+      ]
+     ],
+     "static_why": "",
+     "rows": 761,
+     "temperature_c": null
+    }
+   },
+   "failures": [],
+   "identified": [
+    "revolute_6"
+   ]
+  },
+  "friction_check": {
+   "passed": true,
+   "failures": [],
+   "drives": {
+    "revolute_6": {
+     "held_out_rms_nm": 0.08947858307369368,
+     "held_out_speed": 0.2,
+     "today_rms_nm": 0.25425525539493493
+    }
+   },
+   "feedback_share": {
+    "fitted": 0.017004137478183422,
+    "today": 0.0483176104132696
+   },
+   "max_held_out_nm": 0.15
+  },
+  "mass_parameters": {
+   "_type": "robot_models.results.mass_parameters/MassParameters",
+   "ok": true,
+   "detail": "masses and first moments fitted: 0 of 9 masses identified by the runs, the others anchored by the CAD prior (evidence mass_source)",
+   "evidence": {
+    "model": "first moments",
+    "first_moments_kg_m": {
+     "shoulder": [
+      -0.6651837156778088,
+      0.01948475590828791,
+      0.039843068926719134
+     ],
+     "l1": [
+      -0.0027449792011697556,
+      -0.015349356787177307,
+      -0.03160664253591654
+     ],
+     "l2": [
+      -0.09341886505478829,
+      0.012384701927586157,
+      -0.003317626258043323
+     ],
+     "hard_stop": [
+      0.00014508638106795806,
+      0.011933602543823318,
+      0.004268883306101761
+     ],
+     "hard_stop_2": [
+      -0.011860101814567602,
+      0.0024810950179525305,
+      0.0008509155867071235
+     ],
+     "hard_stop_3": [
+      0.0015595080970083352,
+      0.01830053569152234,
+      -0.0008640495146632445
+     ],
+     "moving_finger": [
+      -0.0003448082298689062,
+      0.0016441466216407371,
+      0.0005794839118629882
+     ],
+     "c1": [
+      0.0024443859594103657,
+      -0.00022221087528734285,
+      -0.0022395545031042097
+     ],
+     "c2": [
+      -0.006559179940228053,
+      -0.000474282653470476,
+      -0.01650856875310452
+     ]
+    },
+    "com_m": {
+     "shoulder": [
+      -0.09311750000000192,
+      0.002727625038807856,
+      0.005577537277808044
+     ],
+     "l1": [
+      -0.008275456072256337,
+      -0.04627464127070451,
+      -0.09528647130951814
+     ],
+     "l2": [
+      -0.17573287005465282,
+      0.02329721318311555,
+      -0.006240880616058696
+     ],
+     "hard_stop": [
+      0.0005249599442783388,
+      0.04317885166293437,
+      0.015445920740501733
+     ],
+     "hard_stop_2": [
+      -0.04340128681901127,
+      0.009079409113260098,
+      0.003113871365933932
+     ],
+     "hard_stop_3": [
+      0.004923663666885546,
+      0.05777827177796891,
+      -0.0027279686523581856
+     ],
+     "moving_finger": [
+      -0.009493570320596447,
+      0.04526812360555253,
+      0.015954872274995226
+     ],
+     "c1": [
+      0.034615901985817904,
+      -0.0031468147857406843,
+      -0.03171520392387331
+     ],
+     "c2": [
+      -0.048987960818357705,
+      -0.0035422324523438193,
+      -0.12329607155374527
+     ]
+    },
+    "mass_source": {
+     "shoulder": "prior",
+     "l1": "prior",
+     "l2": "prior",
+     "hard_stop": "prior",
+     "hard_stop_2": "prior",
+     "hard_stop_3": "prior",
+     "moving_finger": "prior",
+     "c1": "prior",
+     "c2": "prior"
+    },
+    "first_moment_source": {
+     "shoulder": [
+      "prior",
+      "data",
+      "prior"
+     ],
+     "l1": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "l2": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "hard_stop": [
+      "prior",
+      "prior",
+      "data"
+     ],
+     "hard_stop_2": [
+      "prior",
+      "prior",
+      "data"
+     ],
+     "hard_stop_3": [
+      "data",
+      "prior",
+      "data"
+     ],
+     "moving_finger": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "c1": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "c2": [
+      "prior",
+      "prior",
+      "prior"
+     ]
+    },
+    "posterior_over_prior": {
+     "shoulder": {
+      "m": 0.9053,
+      "hx": 0.9384,
+      "hy": 0.2134,
+      "hz": 0.9794
+     },
+     "l1": {
+      "m": 0.9481,
+      "hx": 0.7664,
+      "hy": 0.9829,
+      "hz": 0.9193
+     },
+     "l2": {
+      "m": 0.7062,
+      "hx": 0.7487,
+      "hy": 0.9691,
+      "hz": 0.7394
+     },
+     "hard_stop": {
+      "m": 0.8219,
+      "hx": 0.8125,
+      "hy": 0.949,
+      "hz": 0.1231
+     },
+     "hard_stop_2": {
+      "m": 0.8224,
+      "hx": 0.7274,
+      "hy": 0.7954,
+      "hz": 0.0684
+     },
+     "hard_stop_3": {
+      "m": 0.6966,
+      "hx": 0.2035,
+      "hy": 0.5914,
+      "hz": 0.1768
+     },
+     "moving_finger": {
+      "m": 0.9921,
+      "hx": 0.987,
+      "hy": 0.9903,
+      "hz": 0.986
+     },
+     "c1": {
+      "m": 0.9999,
+      "hx": 1.0,
+      "hy": 1.0,
+      "hz": 1.0
+     },
+     "c2": {
+      "m": 0.9754,
+      "hx": 0.9415,
+      "hy": 0.9999,
+      "hz": 0.9754
+     }
+    },
+    "data_rule": "data when posterior sd <= 0.5 x prior sd (ridge around the CAD: mass sd 0.3 x m, COM sd 0.02 m per axis, through h = m c)",
+    "row_sigma_nm": {
+     "revolute_3": 0.013346473239216538,
+     "revolute_6": 0.02150571942798832,
+     "revolute_7": 0.125,
+     "revolute_11": 0.0022086542515870468,
+     "revolute_14": 0.002665134829945517,
+     "revolute_17": 0.003253818976532568
+    },
+    "paired_sweeps": 8,
+    "rows": 31,
+    "effective_parameters": 9.399969001147952,
+    "rms_effort_error": 0.004748279568686451,
+    "rms_effort_error_by_joint": {
+     "revolute_3": 0.0001296925338818422,
+     "revolute_6": 0.009134515033161962,
+     "revolute_11": 0.0018548538184452324,
+     "revolute_14": 0.0018644555265034835,
+     "revolute_17": 0.002805031556121561
+    },
+    "torque_scale": {
+     "revolute_3": 1.0,
+     "revolute_6": 1.0,
+     "revolute_7": 1.0,
+     "revolute_11": 1.0,
+     "revolute_14": 1.0,
+     "revolute_17": 1.0
+    },
+    "kt": {
+     "applied": false,
+     "why": "no Kt result: the board's torque as it reads"
+    }
+   },
+   "masses_kg": {
+    "shoulder": 7.143487697562703,
+    "l1": 0.3317012593870643,
+    "l2": 0.5315958535573628,
+    "hard_stop": 0.2763760981181297,
+    "hard_stop_2": 0.2732661329611191,
+    "hard_stop_3": 0.3167373327095673,
+    "moving_finger": 0.036320184948842635,
+    "c1": 0.07061453895992159,
+    "c2": 0.1338937124684331
+   },
+   "missing": []
+  },
+  "run_dirs": {
+   "kt_run_dir": "/tmp/calibrate-never_answered-4ozfmzz4/never_answered/kt-20261203T010409_121935Z",
+   "friction_run_dir": "/tmp/calibrate-never_answered-4ozfmzz4/never_answered/friction-20261203T010426_146723Z"
+  }
+ },
+ "remove_unanswered": {
+  "scenario": "remove_unanswered",
+  "status": "SUCCESS",
+  "ticks": 341,
+  "sim_s": 577.3599999999999,
+  "wall_s": 47.183100403053686,
+  "steps": [
+   {
+    "step": "CalibrateKt",
+    "outcome": "passed; payload_unknown: the weight was not confirmed removed (no answer in 5 min)"
+   },
+   {
+    "step": "CalibrateFriction",
+    "outcome": "passed"
+   },
+   {
+    "step": "IdentifyMasses",
+    "outcome": "skipped: payload_unknown: the calibration weight may still be in the claw (nobody confirmed its removal)"
+   }
+  ],
+  "prompts": [
+   {
+    "prompt": "Clamp the weighed mass in the claw, then type its mass in grams",
+    "asked_s": 81.67999999999999,
+    "answered_s": 121.67999999999999,
+    "answer": "500",
+    "withdrawn_s": 121.67999999999999
+   },
+   {
+    "prompt": "Remove the weight from the claw, then press Enter",
+    "asked_s": 204.42,
+    "answered_s": null,
+    "answer": null,
+    "withdrawn_s": 504.41999999999996
+   }
+  ],
+  "payload_unknown": true,
+  "payload_kg_at_end": 0.5,
+  "joints": [
+   "revolute_3",
+   "revolute_6",
+   "revolute_7",
+   "revolute_11",
+   "revolute_14",
+   "revolute_17"
+  ],
+  "truth": {
+   "revolute_3": {
+    "kt_scale": 0.93,
+    "coulomb_nm": 0.6451612903225806,
+    "load_coeff": 0.05,
+    "static_nm": 0.8387096774193549,
+    "viscous_nm_s_rad": 0.10752688172043011
+   },
+   "revolute_6": {
+    "kt_scale": 1.11,
+    "coulomb_nm": 0.4504504504504504,
+    "load_coeff": 0.08,
+    "static_nm": 0.5855855855855856,
+    "viscous_nm_s_rad": 0.2252252252252252
+   },
+   "revolute_7": {
+    "kt_scale": 0.88,
+    "coulomb_nm": 1.1931818181818181,
+    "load_coeff": 0.07,
+    "static_nm": 1.5340909090909092,
+    "viscous_nm_s_rad": 0.25
+   },
+   "revolute_11": {
+    "kt_scale": 1.09,
+    "coulomb_nm": 0.055045871559633024,
+    "load_coeff": 0.04,
+    "static_nm": 0.07339449541284403,
+    "viscous_nm_s_rad": 0.0036697247706422016
+   },
+   "revolute_14": {
+    "kt_scale": 0.95,
+    "coulomb_nm": 0.08421052631578949,
+    "load_coeff": 0.04,
+    "static_nm": 0.10526315789473685,
+    "viscous_nm_s_rad": 0.004210526315789474
+   },
+   "revolute_17": {
+    "kt_scale": 1.04,
+    "coulomb_nm": 0.04807692307692308,
+    "load_coeff": 0.04,
+    "static_nm": 0.06730769230769232,
+    "viscous_nm_s_rad": 0.0028846153846153848
+   }
+  },
+  "today": {
+   "revolute_3": {
+    "coulomb_nm": 0.7,
+    "viscous_nm_s_rad": 0.08
+   },
+   "revolute_6": {
+    "coulomb_nm": 0.7,
+    "viscous_nm_s_rad": 0.14375
+   },
+   "revolute_7": {
+    "coulomb_nm": 0.78,
+    "viscous_nm_s_rad": 0.140625
+   },
+   "revolute_11": {
+    "coulomb_nm": 0.0413,
+    "viscous_nm_s_rad": 0.0
+   },
+   "revolute_14": {
+    "coulomb_nm": 0.065646,
+    "viscous_nm_s_rad": 0.000448
+   },
+   "revolute_17": {
+    "coulomb_nm": 0.061131,
+    "viscous_nm_s_rad": 0.0
+   }
+  },
+  "kt_fit": {
+   "mass_kg": 0.5,
+   "drives": {
+    "revolute_3": {
+     "kt_scale": null,
+     "ci95": null,
+     "rows": 0,
+     "max_load_nm": 0.11718775157383277,
+     "linear": null,
+     "residual_nm": null,
+     "why": "no training pose loads it past 1.5 x its 0.7 N.m friction (largest 0.117 N.m with 0.5 kg)"
+    },
+    "revolute_6": {
+     "kt_scale": 1.1008232566341525,
+     "ci95": [
+      1.0968517160535418,
+      1.104823662473622
+     ],
+     "rows": 9,
+     "max_load_nm": 2.3740230368846302,
+     "linear": null,
+     "residual_nm": 0.006543858829983257,
+     "why": ""
+    },
+    "revolute_7": {
+     "kt_scale": 0.8739672219183613,
+     "ci95": [
+      0.8633307502916214,
+      0.8848690513210289
+     ],
+     "rows": 3,
+     "max_load_nm": 1.6407293257459332,
+     "linear": null,
+     "residual_nm": 0.005711990102270134,
+     "why": ""
+    },
+    "revolute_11": {
+     "kt_scale": 1.0968836787923082,
+     "ci95": [
+      1.086908975286723,
+      1.1070431562671716
+     ],
+     "rows": 9,
+     "max_load_nm": 0.2985098048239582,
+     "linear": null,
+     "residual_nm": 0.0023752096326494537,
+     "why": ""
+    },
+    "revolute_14": {
+     "kt_scale": null,
+     "ci95": null,
+     "rows": 0,
+     "max_load_nm": 0.012141508903085274,
+     "linear": null,
+     "residual_nm": null,
+     "why": "no training pose loads it past 1.5 x its 0.0656 N.m friction (largest 0.0121 N.m with 0.5 kg)"
+    },
+    "revolute_17": {
+     "kt_scale": null,
+     "ci95": null,
+     "rows": 0,
+     "max_load_nm": 0.002238830513512063,
+     "linear": null,
+     "residual_nm": null,
+     "why": "no training pose loads it past 1.5 x its 0.0611 N.m friction (largest 0.00224 N.m with 0.5 kg)"
+    }
+   },
+   "identified": [
+    "revolute_6",
+    "revolute_7",
+    "revolute_11"
+   ],
+   "units": "true torque / the board's reported torque"
+  },
+  "kt_check": {
+   "passed": true,
+   "drives": {
+    "revolute_6": {
+     "plausible": true,
+     "held_out_relative_error": [
+      0.00283746823908451
+     ],
+     "held_out_poses": 1,
+     "unscorable": []
+    },
+    "revolute_7": {
+     "plausible": true,
+     "held_out_relative_error": [
+      0.0017606048367320877
+     ],
+     "held_out_poses": 1,
+     "unscorable": []
+    },
+    "revolute_11": {
+     "plausible": true,
+     "held_out_relative_error": [
+      0.007745899631230576
+     ],
+     "held_out_poses": 1,
+     "unscorable": []
+    }
+   },
+   "failures": [],
+   "tolerance": 0.05,
+   "scale_range": [
+    0.7,
+    1.3
+   ]
+  },
+  "kt_plan_missing": {
+   "revolute_3": "no training pose loads it past 1.5 x its 0.7 N.m friction (largest 0.117 N.m with 0.5 kg)",
+   "revolute_14": "no training pose loads it past 1.5 x its 0.0656 N.m friction (largest 0.0121 N.m with 0.5 kg)",
+   "revolute_17": "no training pose loads it past 1.5 x its 0.0611 N.m friction (largest 0.00224 N.m with 0.5 kg)"
+  },
+  "friction_fit": {
+   "units": "the board's N.m (what a feed-forward command carries)",
+   "drives": {
+    "revolute_6": {
+     "coulomb_nm": 0.5138134434860235,
+     "coulomb_ci95": [
+      0.4605249701355315,
+      0.5671019168365156
+     ],
+     "load_coeff": 0.06965077460860152,
+     "load_coeff_ci95": [
+      0.06099570597071302,
+      0.07830584324649001
+     ],
+     "load_identified": true,
+     "load_spread_nm": 3.936857461429409,
+     "viscous_nm_s_rad": 0.22299444640591903,
+     "plain_coulomb_nm": 0.9329307688026038,
+     "plain_viscous_nm_s_rad": 0.2278634081480684,
+     "gravity_shift_nm": 0.06783129620895653,
+     "held_out_residual_nm": 0.03545238432361208,
+     "local_gravity": [
+      1.7161834368633464,
+      2.5997573509275846,
+      1.3199360296656117,
+      0.5179135212969042
+     ],
+     "static_at_pose_nm": 1.1570858775134791,
+     "static_nm": 0.6894021016836518,
+     "breakaway_gravity_nm": 6.7146959737052345,
+     "breakaway_gravity_residual_nm": 1.6905368902569666,
+     "breakaway_pairs_nm": [
+      [
+       7.9171879866146995,
+       5.56291461476652
+      ],
+      [
+       7.826375715822728,
+       5.552305577616991
+      ]
+     ],
+     "static_why": "",
+     "rows": 750,
+     "temperature_c": null
+    }
+   },
+   "failures": [],
+   "identified": [
+    "revolute_6"
+   ]
+  },
+  "friction_check": {
+   "passed": true,
+   "failures": [],
+   "drives": {
+    "revolute_6": {
+     "held_out_rms_nm": 0.1130262151409748,
+     "held_out_speed": 0.2,
+     "today_rms_nm": 1.8400789481176312
+    }
+   },
+   "feedback_share": {
+    "fitted": 0.01626972073170966,
+    "today": 0.26487280471023056
+   },
+   "max_held_out_nm": 0.15
+  },
+  "mass_parameters": null,
+  "run_dirs": {
+   "kt_run_dir": "/tmp/calibrate-remove_unanswered-bk2lsw7q/remove_unanswered/kt-20261203T010449_421609Z",
+   "friction_run_dir": "/tmp/calibrate-remove_unanswered-bk2lsw7q/remove_unanswered/friction-20261203T010521_127902Z"
+  }
+ },
+ "built_utc": "2026-12-03T01:05:36Z"
+}

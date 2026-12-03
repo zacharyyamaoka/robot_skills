@@ -222,6 +222,34 @@ def test_preflight_failure_fails_the_first_bringup_gate():
                if G.STAGES.index(g.stage) > G.STAGES.index("bringup") and "from" not in g.evidence)
 
 
+def test_a_preflight_the_driver_refused_to_move_for_is_not_run_never_a_fail(tmp_path, monkeypatch):
+    """A read-only driver (the rack's acceptance driver never moves a motor) cannot home, so PreflightCheck fails; that is
+    "not measured", not a failed bring-up. WHY (2026-12-02, the dispatcher: a rack `--ladder` run recorded S3 as FAIL when
+    nothing had measured it): the driver says why it refused (`motion_refused`), and the first bringup gate reads not_run."""
+    import robot_bt.session as session
+
+    monkeypatch.setattr(session, "STATE_ROOT", tmp_path / "bt")
+
+    class ReadOnly(Driver):
+        motion_refused = ""
+
+        def home(self):
+            self.motion_refused = "this driver never moves the robot"
+            return False
+
+    refused = run_acceptance_test(("s", "servo"), robot=ReadOnly(), save=False)
+    first = [g for g in refused.gates if g.stage == "bringup"][0]
+    assert first.status == "not_run" and "never moves" in first.evidence["reason"], first.evidence
+    assert refused.verdict == "amber"
+
+    class Broken(Driver):  # a driver that tried to home and could not: still a failed bring-up
+        def home(self):
+            return False
+
+    failed = run_acceptance_test(("s", "servo"), robot=Broken(), save=False)
+    assert [g for g in failed.gates if g.stage == "bringup"][0].status == "fail" and failed.verdict == "red"
+
+
 def test_committed_xml_equals_generator():
     folder = Path(__file__).resolve().parents[1] / "src" / "robot_skills" / "tasks" / "acceptance" / "trees"
     generated = all_model_xml()
