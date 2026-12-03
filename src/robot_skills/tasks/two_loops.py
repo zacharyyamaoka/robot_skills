@@ -56,6 +56,16 @@ UP_KEYS = ("state", "grasp_status", "jtc", "executing", "outcome", "attempt", "w
 CONTROL_OWN = (*CONTROL_PORTS, "writes_refused", "fault_point", "stop_requested", "stop_reason")
 #: Parts a planning-thread leaf may never use: the controller, and what the control loop keeps to itself.
 CONTROL_ONLY_PARTS = ("jtc", "hw", "grasp_monitor")
+#: Keys written and read on thread planning only (TWO_LOOPS.md 2.4, the "planning only" row): never handed down, never
+#: published up, never on the control blackboard. `check` refuses one that ControlTree reads or writes.
+PLANNING_ONLY = ("handed_down",)
+#: The planning-only ports a hand-down body adds after its subtree's model ports (leaf and body, in this order).
+#: WHY (ruling R24, dispatcher 2026-12-03, on Zach's R18 "N = 1 must reproduce the single-loop behaviour exactly",
+#: 2026-12-02): between the hand-down and the control loop's submit, `{executing}` does not yet name the primary, and
+#: the look-ahead photographed a tray the arm was about to reach into. The body names the primary it handed down on
+#: `{handed_down}`, a key of thread planning only, and ViewClearsAt reads it beside `{executing}`. The body never
+#: writes `{executing}`: that is the controller's, written by thread control only (P3).
+BODY_PLANNING_PORTS = {"ExecuteGraspMotion": ("handed_down",)}
 
 
 class SplitRefused(ValueError):
@@ -136,10 +146,18 @@ def planning_folder(repo_root: str | Path, root_id: str, out_dir: str | Path, ad
 # ------------------------------------------------------------------------------------------------ the hand-down bodies
 
 
+def body_ports(repo: Repo, name: str) -> dict[str, dict]:
+    """The ports the hand-down body of `name` declares: its subtree's model, then its planning-only ports
+    (`BODY_PLANNING_PORTS`) as the HandDown leaf declares them."""
+    leaf = repo.leaves.get(f"HandDown{name}")
+    extra = {port: (leaf.ports.get(port, {}) if leaf is not None else {}) for port in BODY_PLANNING_PORTS.get(name, ())}
+    return {**repo.subtrees[name].ports, **extra}
+
+
 def handdown_text(repo: Repo, name: str) -> str:
     """The hand-down body file of addressed subtree `name`, generated from its model and its HandDown leaf."""
-    ports = repo.subtrees[name].ports
     leaf = repo.leaves[f"HandDown{name}"]
+    ports = body_ports(repo, name)
     remaps = " ".join(f"{port}={quoteattr('{' + port + '}')}" for port in ports)
 
     def port_lines(declared: dict, indent: str) -> list[str]:
@@ -225,22 +243,24 @@ def problems(repo: Repo, root_id: str, address: dict | None = None, wiring=None,
     """Every reason the split of `root_id` does not fit (empty: it fits). TWO_LOOPS.md 2.4."""
     found: list[str] = []
     regenerate = "run python -m robot_skills.tasks.two_loops --write"
-    # 1. each hand-down body has its subtree's ports, one for one
+    # 1. each hand-down body has its subtree's ports, one for one, then its planning-only ports (R24)
     for name in ADDRESSED:
         model = repo.subtrees[name].ports
+        own = BODY_PLANNING_PORTS.get(name, ())
         try:
             body = handdown_subtree(repo, name, handdown)
         except (OSError, ET.ParseError, SplitRefused) as error:
             found.append(f"the hand-down body of {name} cannot be read ({error}): {regenerate}")
             continue
         declared = {port: spec.get("direction") for port, spec in body.ports.items()}
-        wanted = {port: spec.get("direction") for port, spec in model.items()}
-        if declared != wanted or dict(body.element.attrib) != {port: "{" + port + "}" for port in model}:
+        wanted = {port: spec.get("direction") for port, spec in body_ports(repo, name).items()}
+        if declared != wanted or dict(body.element.attrib) != {port: "{" + port + "}" for port in [*model, *own]}:
             found.append(f"the hand-down body {body.file} of {name} has ports {sorted(declared)}, {name}'s model "
-                         f"{sorted(wanted)}: {regenerate}")
+                         f"and its planning-only ports {sorted(wanted)}: {regenerate}")
         leaf = repo.leaves.get(f"HandDown{name}")
-        if leaf is None or list(leaf.ports) != list(model):
-            found.append(f"the leaf HandDown{name} must have {name}'s ports in its order: {list(model)}")
+        if leaf is None or list(leaf.ports) != [*model, *own]:
+            found.append(f"the leaf HandDown{name} must have {name}'s ports in its order, then its planning-only "
+                         f"ports: {[*model, *own]}")
     # 2. ControlTree: one row per addressed subtree, every port by the one name rule
     try:
         control_side = control_repo(repo, control_tree)
@@ -285,6 +305,9 @@ def problems(repo: Repo, root_id: str, address: dict | None = None, wiring=None,
                      f"({planning_writes[key][0]}); one writer per key")
     handed = {down_key(name, port) for name in ADDRESSED for port in repo.subtrees[name].ports} | {
         f"{name}_due" for name in ADDRESSED}
+    for key in sorted((set(control_reads) | set(control_writes)) & set(PLANNING_ONLY)):
+        found.append(f"{CONTROL_TREE} touches {key!r} ({(control_writes.get(key) or control_reads[key])[0]}), which is "
+                     f"thread planning's only (TWO_LOOPS 2.4)")
     for key in sorted(set(control_reads) - set(control_writes) - set(CONTROL_OWN) - handed):
         found.append(f"{CONTROL_TREE} reads {key!r} ({control_reads[key][0]}), which the control loop neither "
                      f"publishes nor is handed down")
@@ -430,5 +453,6 @@ if __name__ == "__main__":
 
 
 __all__ = ["ADDRESSED", "CONTROL_TREE", "CONTROL_TREE_FILE", "HANDDOWN_DIR", "MANIFEST", "SplitRefused", "UP_KEYS",
+           "BODY_PLANNING_PORTS", "PLANNING_ONLY", "body_ports",
            "check", "control_repo", "generated", "handdown_subtree", "handdown_text", "manifest", "planning_folder",
            "planning_repo", "problems", "threads", "write"]

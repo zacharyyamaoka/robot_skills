@@ -35,6 +35,7 @@
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
       <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">how far ahead of now the photo may be armed: the planning loop's lead (0 at one rate; unset reads as 0)</input_port>
+      <input_port name="handed_down" type="string" default="{handed_down}">thread planning only: a primary handed down that the controller does not yet name (the caller's own entry; unset in the unsplit tree)</input_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
     </SubTree>

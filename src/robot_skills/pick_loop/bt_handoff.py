@@ -167,7 +167,13 @@ def hands_down(ports: dict) -> tuple[str, ...]:
     return tuple(name for name, port in ports.items() if port.get("hands_down"))
 
 
-def hand_down_tick(params: dict, subtree: str, ports: dict, handoff: Handoff) -> str:
+def names(executing, segment_name: str) -> bool:
+    """`{executing}` names `segment_name` as its active or its pending segment."""
+    return executing is not None and any(segment is not None and segment.name == segment_name
+                                         for segment in (executing.active, executing.pending))
+
+
+def hand_down_tick(params: dict, subtree: str, ports: dict, handoff: Handoff):
     """One planning tick of the body of an addressed call site (TWO_LOOPS.md 2.1).
 
     ExecuteGraspMotion: its request is the bundle id with the handed-down ports, staged on EVERY tick (the control loop
@@ -178,13 +184,22 @@ def hand_down_tick(params: dict, subtree: str, ports: dict, handoff: Handoff) ->
 
     WHY RUNNING until answered (TWO_LOOPS.md P2): the unsplit parent `ReactiveSequence(ExecuteGraspMotion,
     StillMoving)` is RUNNING on the hand-over tick because the submit updated `{executing}` in that tick; answering
-    RUNNING keeps StillMoving from being asked before the up record's `{executing}` shows the new segment."""
+    RUNNING keeps StillMoving from being asked before the up record's `{executing}` shows the new segment.
+
+    ExecuteGraspMotion also writes `{handed_down}` every tick: the primary's name while it is staged and neither
+    answered nor named by the up record's `{executing}`, else empty (ruling R24, dispatcher 2026-12-03: the
+    look-ahead's ViewClearsAt treats it as a pending segment, as the unsplit tree's submit made it in the same tick)."""
     inputs = {name: params.get(name) for name in hands_down(ports)}
     if subtree == ADDRESSED[0]:
         plan = params.get("plan")
         if plan is None:
-            return "FAILURE"
+            return "FAILURE", {"handed_down": ""}
         request = Request(subtree, str(plan.id), inputs)
+        handoff.stage(request)
+        answered = handoff.answer(subtree, request.id)
+        waiting = answered is None and not names(params.get("executing"), plan.primary.name)
+        status = "RUNNING" if answered is None else "SUCCESS" if answered.status == "SUCCESS" else "FAILURE"
+        return status, {"handed_down": plan.primary.name if waiting else ""}
     else:
         memory = params["memory"]
         request = memory.get(MEMORY_KEY)
@@ -204,4 +219,4 @@ def hand_down_halt(params: dict) -> None:
 
 
 __all__ = ["ADDRESSED", "CONTROL_PORTS", "CameraProxy", "Handoff", "ONE_SHOTS", "UpClock", "down_key",
-           "hand_down_halt", "hand_down_tick", "hands_down"]
+           "hand_down_halt", "hand_down_tick", "hands_down", "names"]

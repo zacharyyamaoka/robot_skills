@@ -19,7 +19,12 @@
      At one rate the lead is 0, and an unset lead reads as 0: the unsplit ViewIsClear and trigger-now. The port's
      default is the caller's own {planning_lead_s} (a remap, never a number: ruling R11), so a caller that does not
      connect it reads its own entry; every caller on the way down from the three roots connects it (RefreshProposals,
-     GetGrasp's look), so every photo trigger reads the lead the planning period writes. -->
+     GetGrasp's look), so every photo trigger reads the lead the planning period writes.
+     {handed_down} (ruling R24, dispatcher 2026-12-03; TWO_LOOPS.md 2.4, planning only): the primary the planning-side
+     ExecuteGraspMotion body has handed down and the controller does not yet name; ViewClearsAt treats it as pending,
+     so the look-ahead beside the hand-down never photographs a tray the arm is about to reach into (Zach, 2026-12-02,
+     R18: "N = 1 must reproduce the single-loop behaviour exactly"). The port's default is the caller's own entry, as
+     for the lead; the hand-down body writes it on the root's blackboard, and the unsplit tree never sets it. -->
 <root BTCPP_format="4">
   <BehaviorTree ID="PrepareProposals">
     <Fallback name="PrepareProposals">
@@ -29,7 +34,7 @@
           <IsFresh name="RequestOnItsWay" value="{request}" max_age_s="1.5"/>
           <Sequence name="TriggerWhenClear">
             <RetryUntilSuccessful name="WaitViewClear" num_attempts="-1">
-              <ViewClearsAt jtc="{jtc}" executing="{executing}" within_s="{planning_lead_s}" clear_at_s="{clear_at_s}"/>
+              <ViewClearsAt jtc="{jtc}" executing="{executing}" handed_down="{handed_down}" within_s="{planning_lead_s}" clear_at_s="{clear_at_s}"/>
             </RetryUntilSuccessful>
             <TriggerCamera at_s="{clear_at_s}" photo_tag="{request}"/>
           </Sequence>
@@ -55,6 +60,7 @@
     <Action ID="ViewClearsAt" _mock_duration_ms="0">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="handed_down" type="string">a primary handed down that the controller does not yet name; empty when none</input_port>
       <input_port name="within_s" type="double" default="0">how far ahead of now the clear time may be: the planning loop's lead</input_port>
       <output_port name="clear_at_s" type="double">the loop time the view clears</output_port>
     </Action>
@@ -62,6 +68,7 @@
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
       <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">how far ahead of now the photo may be armed: the planning loop's lead (0 at one rate; unset reads as 0)</input_port>
+      <input_port name="handed_down" type="string" default="{handed_down}">thread planning only: a primary handed down that the controller does not yet name (the caller's own entry; unset in the unsplit tree)</input_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
     </SubTree>

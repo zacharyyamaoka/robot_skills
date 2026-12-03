@@ -4,7 +4,7 @@
      subtree's model by tasks/two_loops.py (its write command); never edited by hand. -->
 <root BTCPP_format="4">
   <BehaviorTree ID="ExecuteGraspMotion">
-    <HandDownExecuteGraspMotion plan="{plan}" jtc="{jtc}" grasp_status="{grasp_status}" state="{state}" stopping="{stopping}" decision_lead_ticks="{decision_lead_ticks}" executing="{executing}" outcome="{outcome}" attempt="{attempt}" submission="{submission}"/>
+    <HandDownExecuteGraspMotion plan="{plan}" jtc="{jtc}" grasp_status="{grasp_status}" state="{state}" stopping="{stopping}" decision_lead_ticks="{decision_lead_ticks}" executing="{executing}" outcome="{outcome}" attempt="{attempt}" submission="{submission}" handed_down="{handed_down}"/>
   </BehaviorTree>
   <TreeNodesModel>
     <Action ID="HandDownExecuteGraspMotion" _mock_duration_ms="0">
@@ -18,6 +18,7 @@
       <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
       <input_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</input_port>
       <input_port name="submission" type="Submission">the controller's answer to the last submit</input_port>
+      <output_port name="handed_down" type="string" default="{handed_down}">thread planning only: the primary handed down that the controller does not yet name; empty when none</output_port>
     </Action>
     <SubTree ID="ExecuteGraspMotion">
       <input_port name="plan" type="PlanBundle">the pick bundle to hand over and react on</input_port>
@@ -30,6 +31,7 @@
       <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
       <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
       <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+      <output_port name="handed_down" type="string" default="{handed_down}">thread planning only: the primary handed down that the controller does not yet name; empty when none</output_port>
     </SubTree>
   </TreeNodesModel>
 </root>
