@@ -7,7 +7,10 @@
      planning tree recovers and picks on.
      Rows, in order (each ForceSuccess-wrapped, so one row never blocks the next; contract TWO_LOOPS.md 1.2):
      - CloseOnFault: the controller aborted, or the plant refuses writes, while an attempt is open -> score it at
-       {fault_point} ("aborted" / "tripped", written by the control period) and record it;
+       {fault_point} ("aborted" / "tripped", written by the control period) and record it; a pick only queued then
+       behind another active segment (never run; the controller drops it) is scored and recorded `lost`, as the reaction table
+       closes a pending start the controller dropped. WHY (dispatcher ruling R27, 2026-12-03: {history} counts every
+       attempt the ledger closes, and the ledger opens a row only when a primary is active);
      - HoldHere: while the plant refuses writes, re-hold the controller at this period's measured joints, so the first
        accepted write commands where the arm is (K8, accepted by ruling R21);
      - Commands, in the reactive profile, behind the trip guard: one row per subtree the planning tree addresses to
@@ -35,12 +38,25 @@
                 <IsTrue value="{writes_refused}"/>
               </ReactiveFallback>
               <OutcomeIs outcome="{outcome}" result="pending"/>
-              <ScoreAttempt plan="{attempt}" point="{fault_point}" grasp_status="{grasp_status}"
-                            outcome="{outcome}" attempt="{attempt}"/>
-              <ForceSuccess name="Record">
-                <RecordDecision plan="{attempt}" point="{fault_point}" grasp_status="{grasp_status}"
-                                outcome="{outcome}"/>
-              </ForceSuccess>
+              <ReactiveFallback name="AtTheFaultOrLost">
+                <ReactiveSequence name="RanWhenTheFaultCame">
+                  <PlanActive plan="{attempt}" executing="{executing}" ran="true"/>
+                  <ScoreAttempt plan="{attempt}" point="{fault_point}" grasp_status="{grasp_status}"
+                                outcome="{outcome}" attempt="{attempt}"/>
+                  <ForceSuccess name="Record">
+                    <RecordDecision plan="{attempt}" point="{fault_point}" grasp_status="{grasp_status}"
+                                    outcome="{outcome}"/>
+                  </ForceSuccess>
+                </ReactiveSequence>
+                <ReactiveSequence name="QueuedWhenTheFaultCame">
+                  <ScoreAttempt plan="{attempt}" point="lost" grasp_status="{grasp_status}"
+                                outcome="{outcome}" attempt="{attempt}"/>
+                  <ForceSuccess name="RecordLost">
+                    <RecordDecision plan="{attempt}" point="lost" grasp_status="{grasp_status}"
+                                    outcome="{outcome}"/>
+                  </ForceSuccess>
+                </ReactiveSequence>
+              </ReactiveFallback>
             </ReactiveSequence>
           </ForceSuccess>
           <ForceSuccess name="HoldHereRow">
@@ -135,6 +151,11 @@
     <Condition ID="OutcomeIs" _mock_duration_ms="0">
       <input_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</input_port>
       <input_port name="result" type="string">one result or a comma list: pending, success, fail, cancelled, refused, stranded</input_port>
+    </Condition>
+    <Condition ID="PlanActive" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">the pick bundle</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="ran" type="bool" default="false">true: did the controller run it (FAILURE only when another segment is active, not ours)</input_port>
     </Condition>
     <Action ID="RecordDecision" _mock_duration_ms="0">
       <input_port name="plan" type="PlanBundle">the bundle this decision point belongs to</input_port>

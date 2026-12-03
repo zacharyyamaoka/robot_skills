@@ -231,12 +231,19 @@ def view_clear_at_s(jtc: JtcStatus | None, executing: Executing | None) -> float
     return min(times) if times else None
 
 
-def plan_active(plan: PlanBundle | None, executing: Executing | None) -> bool:
-    """The controller's active or pending segment is this bundle's primary or its place."""
+def plan_active(plan: PlanBundle | None, executing: Executing | None, *, ran: bool = False) -> bool:
+    """The controller's active or pending segment is this bundle's primary or its place.
+
+    `ran=True` asks whether the controller ran this bundle: False only when it names another active segment and not
+    this bundle's (the bundle was at most queued behind it); with no active segment named it cannot tell, and says
+    True. WHY (dispatcher ruling R27, 2026-12-03): a pick only queued when a fault comes is no attempt (the ledger opens
+    a row when a primary is active), so ControlTree's CloseOnFault closes it lost, not at the fault."""
     if plan is None or executing is None:
         return False
     place = plan.place_segment
     ours = {plan.primary.name} | ({place.name} if place is not None else set())
+    if ran:
+        return executing.active is None or executing.active.name in ours
     return any(segment is not None and segment.name in ours for segment in (executing.active, executing.pending))
 
 

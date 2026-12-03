@@ -12,7 +12,7 @@
         "tasks/trees/PickLoopContingent.xml:82",
         "tasks/trees/PickLoopSequential.xml:79"
       ],
-      "control_tree_row": "tasks/two_loops/ControlTree.xml:74",
+      "control_tree_row": "tasks/two_loops/ControlTree.xml:90",
       "ports": {
         "input": [
           "plan",
@@ -58,7 +58,7 @@
         "skills/trees/Recover.xml:163",
         "skills/trees/Recover.xml:193"
       ],
-      "control_tree_row": "tasks/two_loops/ControlTree.xml:110",
+      "control_tree_row": "tasks/two_loops/ControlTree.xml:126",
       "ports": {
         "input": [
           "motion",
@@ -96,7 +96,7 @@
       "call_sites": [
         "skills/trees/WindDown.xml:58"
       ],
-      "control_tree_row": "tasks/two_loops/ControlTree.xml:86",
+      "control_tree_row": "tasks/two_loops/ControlTree.xml:102",
       "ports": {
         "input": [
           "motion",
@@ -134,7 +134,7 @@
       "call_sites": [
         "skills/trees/WindDown.xml:31"
       ],
-      "control_tree_row": "tasks/two_loops/ControlTree.xml:62",
+      "control_tree_row": "tasks/two_loops/ControlTree.xml:78",
       "ports": {
         "input": [
           "plan",
@@ -167,7 +167,7 @@
       "call_sites": [
         "skills/trees/Recover.xml:177"
       ],
-      "control_tree_row": "tasks/two_loops/ControlTree.xml:98",
+      "control_tree_row": "tasks/two_loops/ControlTree.xml:114",
       "ports": {
         "input": [
           "motion",
