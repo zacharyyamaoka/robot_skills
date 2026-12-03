@@ -140,3 +140,20 @@ def test_p12_queued_events_forward_every_part_of_the_events_protocol():
     queued.error("planning", None, "x", 0.0)
     assert queued.drain(2) == 2 and calls == ["emit", "submitted"]
     assert queued.drain() == 3 and calls == ["emit", "submitted", "decision", "loop", "error"]
+
+
+def test_p12_on_two_loops_a_place_refused_at_the_top_leaves_the_row_open_as_stranded_until_settled():
+    """Held at the top with no place taken: on one tree the row closes `cancelled` (the run ends `object_in_hand`, as
+    the hand-rolled loop did); on two loops Recover places the object, so the row stays open, stranded, and `settled`
+    closes it a failure at stage `fault` (ruling R20: every failure is visible with its reason)."""
+    for abort_ends_run, closed in ((True, ("cancelled", None)), (False, ("fail", "fault"))):
+        records, events = ledger(abort_ends_run=abort_ends_run)
+        plan = opened(records)
+        records.decision(plan, "bottom", HELD, None, None, None, 1.5)
+        records.decision(plan, "top", HELD, None, None, None, 2.0)
+        assert [event.state for event in events if event.lane == "loop"] == ["stranded"]
+        if not abort_ends_run:
+            assert records.picks == [] and records._row["stranded"] is True
+            records.decision(plan, "settled", HELD, None, None, None, 3.0)
+        (row,) = records.picks
+        assert (row["outcome"], row["stage_failed"], row["stranded"]) == (*closed, True)

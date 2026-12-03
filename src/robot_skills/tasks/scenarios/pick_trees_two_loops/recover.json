@@ -1,0 +1,74 @@
+{
+  "concurrent__an_abort_mid_approach_is_scored_aborted_and_the_run_picks_on": {
+    "why": "1b.3: an abort 40 ticks into the approach: the open attempt is scored aborted, Recover holds, clears, goes to ready and the run picks a again. Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
+    "tree": "PickLoopConcurrent",
+    "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "abort", "after": "pick", "nth": 1, "plus_ticks": 40}],
+    "expect": {"root": "SUCCESS", "placed": ["a", "b"], "tray": [], "in_jaw": null, "arm_at": "ready", "stop_reason": "tray_empty", "ledger_outcome": "succeeded", "scored": [["a", "fail", "aborted"], ["a", "success", null], ["b", "success", null]], "tries": {"a": 2, "b": 1}, "leaf_ticks": {"ClearFault": 1}}
+  },
+  "sequential__an_abort_mid_carry_strands_the_object_and_recover_settles_it": {
+    "why": "1b.3: an abort after the bottom verdict with a in the hand: stranded; Recover plans a place from the abort hold, SettleHand places it (row closed at stage fault), then ready and b. Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
+    "tree": "PickLoopSequential",
+    "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "abort", "after": "place", "nth": 1, "plus_ticks": 20}],
+    "expect": {"root": "SUCCESS", "placed": ["a", "b"], "tray": [], "in_jaw": null, "arm_at": "ready", "stop_reason": "tray_empty", "ledger_outcome": "succeeded", "scored": [["a", "fail", "fault"], ["b", "success", null]], "tries": {"a": 1, "b": 1}, "submitted_names": ["ready-*", "pick-*", "place-*", "settle-a", "ready-*", "pick-*", "place-*"]}
+  },
+  "concurrent__an_abort_during_the_hand_over_drops_the_queued_pick_and_the_run_picks_on": {
+    "why": "1b.3: an abort just after the next pick was queued at the release: the controller drops it, the attempt that placed a is already scored, Recover goes to ready and b, c are picked. Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
+    "tree": "PickLoopConcurrent",
+    "ticks": 4000,
+    "world": {"tray": ["a", "b", "c"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "abort", "after": "place", "nth": 1, "plus_ticks": 115}],
+    "expect": {"root": "SUCCESS", "placed": ["a", "b", "c"], "tray": [], "in_jaw": null, "arm_at": "ready", "stop_reason": "tray_empty", "ledger_outcome": "succeeded", "scored": [["a", "success", null], ["b", "success", null], ["c", "success", null]], "tries": {"a": 1, "b": 1, "c": 1}}
+  },
+  "sequential__an_abort_during_recover_s_own_ready_move_is_recovered_from_again": {
+    "why": "1b.3: a second abort while Recover's own move to ready runs: the loop body re-enters Recover, which goes to ready from the new hold; one row for the first fault, none for the second (no attempt open). Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
+    "tree": "PickLoopSequential",
+    "ticks": 4000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "abort", "after": "pick", "nth": 1, "plus_ticks": 40}, {"do": "abort", "after": "ready", "nth": 2, "plus_ticks": 10}],
+    "expect": {"root": "SUCCESS", "placed": ["a", "b"], "tray": [], "in_jaw": null, "arm_at": "ready", "stop_reason": "tray_empty", "ledger_outcome": "succeeded", "scored": [["a", "fail", "aborted"], ["a", "success", null], ["b", "success", null]], "tries": {"a": 2, "b": 1}, "leaf_ticks": {"ClearFault": 2}, "submitted_names": ["ready-*", "pick-*", "ready-*", "ready-*", "pick-*", "place-*", "pick-*", "place-*"]}
+  },
+  "sequential__a_trip_at_rest_holds_the_arm_then_the_run_picks_on": {
+    "why": "1b.3: the plant refuses writes for five periods while the arm rests: the control loop commands a hold at the measured joints each period, Recover waits for writes, then the run picks on. Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
+    "tree": "PickLoopSequential",
+    "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "trip", "from_tick": 40, "to_tick": 44}],
+    "expect": {"root": "SUCCESS", "placed": ["a", "b"], "tray": [], "in_jaw": null, "arm_at": "ready", "stop_reason": "tray_empty", "ledger_outcome": "succeeded", "scored": [["a", "success", null], ["b", "success", null]], "tries": {"a": 1, "b": 1}, "submitted_names": ["ready-*", "hold-*", "hold-*", "hold-*", "hold-*", "hold-*", "ready-*", "pick-*", "place-*", "pick-*", "place-*"]}
+  },
+  "concurrent__a_trip_mid_approach_scores_the_attempt_tripped_and_the_run_picks_on": {
+    "why": "1b.3: a trip 40 ticks into the approach, five periods: the open attempt is scored tripped, the arm held at the measured joints, then Recover and the run picks a again. Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
+    "tree": "PickLoopConcurrent",
+    "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}},
+    "events": [{"do": "trip", "after": "pick", "nth": 1, "plus_ticks": 40, "periods": 5}],
+    "expect": {"root": "SUCCESS", "placed": ["a", "b"], "tray": [], "in_jaw": null, "arm_at": "ready", "stop_reason": "tray_empty", "ledger_outcome": "succeeded", "scored": [["a", "fail", "tripped"], ["a", "success", null], ["b", "success", null]], "tries": {"a": 2, "b": 1}}
+  },
+  "sequential__no_place_planner_with_an_object_in_the_hand_ends_the_run_object_in_hand": {
+    "why": "1b.3, R20's one recovery that cannot be done: a stranded object and no place planner. Recover writes recover_refused object_in_hand and stops before any move to ready; the run ends FAILURE with a held and nothing submitted after the fault. Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
+    "tree": "PickLoopSequential",
+    "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}, "plan_place": "unbound"},
+    "events": [{"do": "abort", "after": "place", "nth": 1, "plus_ticks": 20}],
+    "expect": {"root": "FAILURE", "in_jaw": "a", "placed": [], "stop_reason": "object_in_hand", "recover_refused": "object_in_hand", "submits_after_fault": 0, "loops": [["stop", "object_in_hand"]]}
+  },
+  "sequential__the_cell_refusing_to_clear_ends_the_run_with_its_reason": {
+    "why": "1b.3: the cell will not clear the fault (its reason, estop_latched): the run ends FAILURE with that reason, the faulted attempt scored, nothing submitted after the fault. Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
+    "tree": "PickLoopSequential",
+    "ticks": 3000,
+    "world": {"tray": ["a", "b"]},
+    "cell": {"latency_s": {"detect": 0.35}, "clear_refuses": "estop_latched"},
+    "events": [{"do": "abort", "after": "pick", "nth": 1, "plus_ticks": 40}],
+    "expect": {"root": "FAILURE", "placed": [], "scored": [["a", "fail", "aborted"]], "stop_reason": "estop_latched", "recover_refused": "estop_latched", "submits_after_fault": 0, "loops": [["stop", "estop_latched"]]}
+  }
+}

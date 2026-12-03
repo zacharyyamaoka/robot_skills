@@ -25,7 +25,9 @@ TREES = ROOT / "src" / "robot_skills"
 PICK_SUBTREES = ("GetGrasp", "PlanGraspMotion", "ExecuteGraspMotion", "GoToReady", "WindDown", "RefreshProposals",
                  "PrepareProposals",
                  # the controller commands other trees made, extracted for the two-loop split (TWO_LOOPS.md 1.1)
-                 "SubmitMotion", "TurnBack", "CancelQueuedPick", "SettleHand")
+                 "SubmitMotion", "TurnBack", "CancelQueuedPick", "SettleHand",
+                 # R20's recovery, ticked by the loops' loop body (Zach, 2026-12-02; TWO_LOOPS.md 4.4)
+                 "Recover")
 #: The subtrees the control loop ticks (ruling R18, TWO_LOOPS.md 1.1): every call site of one in the pick trees carries
 #: `_thread="control"`; ControlTree's Commands row gives them the reactive profile there.
 CONTROL_SUBTREES = ("ExecuteGraspMotion", "SubmitMotion", "TurnBack", "CancelQueuedPick", "SettleHand")
