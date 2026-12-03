@@ -82,6 +82,7 @@ FAULT_PAUSE=re.compile(r"braked|inspect|return-home|keep-out|deadlock|refused in
 def pause_class(reason):
     r=reason
     if FAULT_PAUSE.search(r): return None
+    if re.search(r"ARM WORK STOPPED|arm being lowered|robot_moved", r): return "Zach's hardware work (arm moved on the rack; re-commission)"
     if re.search(r"hand-teach", r): return "hand-teach (Zach at the arm)"
     if re.search(r"HOLD \(Zach", r): return "Zach's hold (curtain added, D435 unplugged)"
     if re.search(r"rack_yield|rack slot", r): return "rack slot yield (shared 24 V supply; retired 12-03)"
@@ -91,7 +92,7 @@ def pause_class(reason):
     if re.search(r"end (the|this).*session|end session", r): return "coordinator ends a session to switch chooser"
     return "other coordinator hold"
 for idx,(t,s) in enumerate(lines):
-    if (s.startswith("PAUSE (") or s.startswith("STOP file (")):
+    if (s.startswith("PAUSE (") or s.startswith("STOP file (") or s.startswith("ARM WORK STOPPED")):
         if open_pause is None: open_pause=(t, s)
     elif s.startswith("PAUSE removed") or s.startswith("STOP lifted") or re.match(r"session \d+: ", s) or (
             s.startswith("loop START") and not (idx+1<len(lines) and lines[idx+1][1].startswith("PAUSE ("))):
