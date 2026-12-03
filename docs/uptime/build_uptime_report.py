@@ -45,7 +45,10 @@ def bars(kinds: list[dict], key: str) -> str:
 
 def main() -> None:
     census = json.loads(CENSUS.read_text())
-    recoveries = {row["kind"]: row for row in json.loads(RECOVERIES.read_text())} if RECOVERIES.exists() else {}
+    recovered = json.loads(RECOVERIES.read_text()) if RECOVERIES.exists() else {}
+    rows = recovered.get("rows", []) if isinstance(recovered, dict) else recovered
+    recoveries = {row["kind"]: row for row in rows}
+    stops = recovered.get("not_auto_recoverable", []) if isinstance(recovered, dict) else []
     kinds = sorted(census.get("kinds", []), key=lambda kind: -(kind.get("downtime_s_24h") or 0))
     up24, up7 = census.get("uptime_pct_24h"), census.get("uptime_pct_7d")
     budget_s = 86400 * (1 - GOAL_PCT / 100)
@@ -79,6 +82,7 @@ day's budget is about one and a half minutes, so each fault has to be recovered 
 <h2>Downtime by kind, last 24 h</h2>{bars(kinds, 'downtime_s_24h')}
 <h2>Every fault kind and its recovery</h2>
 <table><tr><th>kind</th><th>count 24 h</th><th>downtime 24 h</th><th>recovered today by</th><th>tree recovery</th><th>sim time to recover</th><th>branch</th></tr>{''.join(table)}</table>
+<h2>What still ends a run on purpose</h2><p class="mut">The tree asks the cell to clear; these the cell refuses, and the run ends with its reason.</p><ul>{''.join(f"<li>{esc(item if isinstance(item, str) else (item.get('kind', '') + ': ' + item.get('why', item.get('when', ''))))}</li>" for item in stops)}</ul>
 <h2>What the census could not measure</h2><ul>{''.join(f'<li>{esc(gap)}</li>' for gap in census.get('gaps', []))}</ul>
 </body></html>
 """
