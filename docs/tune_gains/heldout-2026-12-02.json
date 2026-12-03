@@ -60,6 +60,16 @@
    "utc": "2026-12-03T01:00:47Z",
    "step": "C1",
    "event": "regraded by split (12 designated held-out / 30 repeats / return / all 43) from the same cached replays; nothing predicted or fitted anew"
+  },
+  {
+   "utc": "2026-12-03T01:38:22Z",
+   "step": "C4",
+   "event": "PRE-REGISTERED: the selector's choice on round-8 A's 30 repeats written; the 12 designated held-out trajectories and B not read. Selector from 400 / 8 on A's 30 repeats: STAY -> board kp 400.0 / kd 8.00 (predicted cost ratio 1.000); binding: min_improvement: no candidate reaches the bar even with its gates ignored (cheapest wn x1.15 zeta 0.47 x0.910, bar x0.90); fidelity-gate-lifted step (twin-only): wn x1.15 zeta 0.47 = kp 529 / kd 11.95 x0.910"
+  },
+  {
+   "utc": "2026-12-03T01:39:23Z",
+   "step": "C4",
+   "event": "choice annotated before commit (wording only: line, fidelity-gate note, integral note; no number changed)"
   }
  ],
  "test_W": {
@@ -2327,7 +2337,7 @@
   "heldout_can11_round8.png",
   "heldout_can11_nominate_twin_only.png"
  ],
- "written_utc": "2026-12-03T01:01:11Z",
+ "written_utc": "2026-12-03T01:38:37Z",
  "script": "/home/bam/bam_ws/src/core/robot_skills/docs/tune_gains/heldout_checks.py",
  "test_C": {
   "C1_round8": {
@@ -8015,6 +8025,7 @@
   ],
   "C2_twin_only": "nominated on 2026-11-30: stay: damping band: 1 candidate(s) beat the deployed twin cost by >= 10 % and every one is refused - trust region: wn x1.15, zeta 0.46 (kp 1062 / kd 17.8, cost  | on unseen 2026-12-02 (twin): stay: min_improvement: even with every gate lifted no candidate reaches the bar - the cheapest, trust region: wn x1.15,  | rank agreement Spearman 0.65",
   "C3_search": "NOT SEARCHED (2026-12-02). no CAN 11 log at any kp / kd other than 800 / 12 with ilimit 1.0 was found among the files read; ilimit 1.0 was first written 2026-11-30T08:53Z, so only rack_2026-11-29 ... 2026-12-02 could hold one, and those were not exhaustively searched (UNCONFIRMED)",
+  "C4_choice (pre-registered)": "Selector from 400 / 8 on A's 30 repeats: STAY -> board kp 400.0 / kd 8.00 (predicted cost ratio 1.000); binding: min_improvement: no candidate reaches the bar even with its gates ignored (cheapest wn x1.15 zeta 0.47 x0.910, bar x0.90); fidelity 20.5 % (does not bind); lifting it changes nothing; nearest admissible candidate (twin-only): wn x1.15 zeta 0.47 = kp 529 / kd 11.95 (ilimit 0.0) x0.910",
   "missing_for_a_real_pd_only_improvement_claim": [
    "a REAL run at a gain the selector itself NOMINATED (every real kp / kd change here was chosen by people or ladders, not by the selector)",
    "for the wrist: a twin that passes the selector's own 30 % fidelity gate on r1-style logs (the fixed single-joint twin is 46-52 % off), so the deployed stage would propose at all; then a real run at its proposed step (wn x1.15), not a 2x jump",
@@ -8022,5 +8033,344 @@
    "stop error: no twin here predicts stop p90 within +-20 % on held-out trajectories (round 8: 0/12 with the held-out twin), while the selector's cost weighs stops equally with tracking",
    "A / B interleaving: round 8 ran A then B 20 min apart, the wrist r1 then r2 38 s apart; drift between sessions is not separated from the gains"
   ]
+ },
+ "test_C4": {
+  "choice": {
+   "what": "The pre-registered choice: robot_skills deployed.propose(servo.with_gains(found), found, traces, twin_of(servo), Objective()) on A's\n30 repeats - the ProposeFromLogs leaf's own call (examples/tune_gains_can11.proposal_candidates), default Objective, no gate edited.\nNothing of the 12 designated held-out trajectories (nor B) is read here.",
+   "selector_code": {
+    "call": "robot_skills.skills.tune_gains.deployed.propose + twin_of -> pidtuna.finetune.fine_tune",
+    "robot_skills_head": "754b16d",
+    "objective": "pidtuna Objective() defaults",
+    "servo_built_by": "examples/tune_gains_can11.given_servo / runner_feedforward / log_trace"
+   },
+   "logs": [
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s01_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s03_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s05_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s07_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s09_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s15_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s17_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s19_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s21_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s23_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s29_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s31_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s33_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s35_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s37_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s43_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s45_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s47_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s49_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s51_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s57_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s59_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s61_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s63_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s65_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s71_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s73_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s75_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s77_can11_waypoints.npz",
+    "/archive/datasets/bam_rig/onedof_2026-11-15/round8/real/can11/runs/s79_can11_waypoints.npz"
+   ],
+   "logs_outside_envelope": [],
+   "twin_setup": {
+    "twin": "can11-r8e",
+    "label": "twin of record (followup C), drive at 24 V (72 W), its bottom +1 rotor turn(s) into today's frame, re-identified can11-r8e",
+    "bus_v": 24.0,
+    "parameters_version": "cal-lugre-d-M1-e37b0e7d+drive24V+P72W+frame+1+can11-r8e"
+   },
+   "feedforward_args": {
+    "origin_rad": 0.7848,
+    "kp_scale_cmd": 2.0,
+    "kd_scale_cmd": 2.0,
+    "ff_coulomb_nm": 0.7558,
+    "ff_band_rad_s": 0.05,
+    "ff_gravity_nm": 4.42,
+    "ff_gravity_bottom_rad": 0.26,
+    "ff_drive_torque_nm": 14.2003,
+    "ff_inertia_kg_m2": 0.135649,
+    "ff_viscous_nm_per_rad_s": 0.24767
+   },
+   "priors": {
+    "inertia_kg_m2": 0.11549038557692307,
+    "viscous_nm_s_rad": 0.08399961538461538,
+    "coulomb_nm": 1.076923076923077,
+    "gravity_sin_nm": 4.112000484250677,
+    "gravity_cos_nm": -1.084296520296691,
+    "band_rad_s": 0.01,
+    "residual_nm": "nan",
+    "condition": "nan",
+    "rows": 0,
+    "source": "twin can11-r8e (cal-lugre-d-M1-e37b0e7d+drive24V+P72W+frame+1+can11-r8e) set up on round-8 A s01_can11_waypoints.npz (bus 24.0 V), board torque units (each term / torque_scale), as examples/tune_gains_can11.given_servo builds it",
+    "linear": false,
+    "stiffness_nm_rad": 3.675616805562414,
+    "backlash_rad": 0.0,
+    "gravity_reach_nm": null
+   },
+   "loop": {
+    "delay_s": 0.0,
+    "torque_bandwidth_hz": 200.0,
+    "velocity_filter_hz": 15000.0,
+    "loop_hz": 30000.0,
+    "velocity_noise_rad_s": 0.0,
+    "position_quantum_rad": 3.834951969714103e-05,
+    "torque_cap_nm": 12.6,
+    "chatter_fraction": 0.02,
+    "quantum_fraction": 0.01,
+    "min_damping": 0.5,
+    "structural_hz": 0.0,
+    "travel": 2.5233999999999996,
+    "linear_range": 0.01,
+    "gravity_load_nm": 2.1387117676471674,
+    "origin_rad": 0.7848,
+    "backlash_rad": 0.0
+   },
+   "deployed": {
+    "board": {
+     "kp": 400.0,
+     "kd": 8.0,
+     "ki": 16000.0,
+     "ilimit": 0.5
+    },
+    "kp_si": 127.32395447351627,
+    "kd_si": 2.5464790894703255,
+    "ki_si": 2546.4790894703256,
+    "ilimit": 0.5,
+    "zeta_given_model": 0.33814030637466397
+   },
+   "CHOICE": "STAY",
+   "proposed": {
+    "board": {
+     "kp": 400.0,
+     "kd": 8.0,
+     "ki": 16000.0,
+     "ilimit": 0.5
+    },
+    "kp_si": 127.32395447351627,
+    "kd_si": 2.5464790894703255,
+    "ki_si": 2546.4790894703256,
+    "ilimit": 0.5
+   },
+   "predicted_cost_ratio": 1.0,
+   "fidelity": 0.2052399217264349,
+   "binding_gate": "min_improvement: no candidate reaches the bar even with its gates ignored (cheapest wn x1.15 zeta 0.47 x0.910, bar x0.90)",
+   "notes": [
+    "No candidate in the trust region beats the deployed gains by 10 % on the logged motion: keep them."
+   ],
+   "logged": {
+    "tracking_rms_deg": 0.11719046999911266,
+    "stop_p90_deg": 0.06079245963869695
+   },
+   "twin_deployed": {
+    "tracking_rms_deg": 0.1412426328888147,
+    "stop_p90_deg": 0.19033957877931523
+   },
+   "candidates": [
+    {
+     "label": "wn x0.85 zeta 0.30",
+     "board": {
+      "kp": 289.0,
+      "kd": 5.338084495890061,
+      "ki": 16000.0,
+      "ilimit": 0.0
+     },
+     "kp_si": 91.99155710711551,
+     "kd_si": 1.699165068326223,
+     "ki_si": 2546.4790894703256,
+     "ilimit": 0.0,
+     "zeta_given_model": 0.268229827625868,
+     "cost_ratio": 2.492596482252474,
+     "rejected": [
+      "tracks 2.20x worse",
+      "stop p90 9.25 mrad > 3.32 mrad"
+     ],
+     "tracking_rms_deg": 0.3108047412816187,
+     "stop_p90_deg": 0.5300368444043174
+    },
+    {
+     "label": "wn x0.85 zeta 0.37",
+     "board": {
+      "kp": 289.0,
+      "kd": 6.715658266237309,
+      "ki": 16000.0,
+      "ilimit": 0.0
+     },
+     "kp_si": 91.99155710711551,
+     "kd_si": 2.137660418375231,
+     "ki_si": 2546.4790894703256,
+     "ilimit": 0.0,
+     "zeta_given_model": 0.33418982180521833,
+     "cost_ratio": 2.129279844918475,
+     "rejected": [
+      "tracks 1.97x worse",
+      "stop p90 7.6 mrad > 3.32 mrad"
+     ],
+     "tracking_rms_deg": 0.2784474450771343,
+     "stop_p90_deg": 0.4353346959668165
+    },
+    {
+     "label": "wn x0.85 zeta 0.47",
+     "board": {
+      "kp": 289.0,
+      "kd": 8.682445839895532,
+      "ki": 16000.0,
+      "ilimit": 0.0
+     },
+     "kp_si": 91.99155710711551,
+     "kd_si": 2.7637083470940738,
+     "ki_si": 2546.4790894703256,
+     "ilimit": 0.0,
+     "zeta_given_model": 0.42836212655069406,
+     "cost_ratio": 1.635412232133683,
+     "rejected": [
+      "tracks 1.64x worse",
+      "stop p90 5.42 mrad > 3.32 mrad"
+     ],
+     "tracking_rms_deg": 0.23171224203798044,
+     "stop_p90_deg": 0.3103102819043152
+    },
+    {
+     "label": "wn x1 zeta 0.30",
+     "board": {
+      "kp": 400.0,
+      "kd": 6.379324976062062,
+      "ki": 16000.0,
+      "ilimit": 0.0
+     },
+     "kp_si": 127.32395447351627,
+     "kd_si": 2.030602207059728,
+     "ki_si": 2546.4790894703256,
+     "ilimit": 0.0,
+     "zeta_given_model": 0.27182584933383214,
+     "cost_ratio": 1.6729877859944515,
+     "rejected": [
+      "tracks 1.52x worse",
+      "stop p90 6.06 mrad > 3.32 mrad"
+     ],
+     "tracking_rms_deg": 0.21477143012838684,
+     "stop_p90_deg": 0.3474440709668152
+    },
+    {
+     "label": "wn x1 zeta 0.37",
+     "board": {
+      "kp": 400.0,
+      "kd": 7.999999999999999,
+      "ki": 16000.0,
+      "ilimit": 0.0
+     },
+     "kp_si": 127.32395447351627,
+     "kd_si": 2.546479089470325,
+     "ki_si": 2546.4790894703256,
+     "ilimit": 0.0,
+     "zeta_given_model": 0.3381403063746639,
+     "cost_ratio": 1.4582067649878203,
+     "rejected": [
+      "tracks 1.38x worse",
+      "stop p90 5.11 mrad > 3.32 mrad"
+     ],
+     "tracking_rms_deg": 0.19453521285028566,
+     "stop_p90_deg": 0.2929518834668157
+    },
+    {
+     "label": "wn x1 zeta 0.47",
+     "board": {
+      "kp": 400.0,
+      "kd": 10.313867733715556,
+      "ki": 16000.0,
+      "ilimit": 0.0
+     },
+     "kp_si": 127.32395447351627,
+     "kd_si": 3.28300606443367,
+     "ki_si": 2546.4790894703256,
+     "ilimit": 0.0,
+     "zeta_given_model": 0.43281868430931586,
+     "cost_ratio": 1.1374950210571195,
+     "rejected": [
+      "tracks 1.18x worse",
+      "stop p90 3.65 mrad > 3.32 mrad"
+     ],
+     "tracking_rms_deg": 0.16606070020867214,
+     "stop_p90_deg": 0.2092360631543275
+    },
+    {
+     "label": "wn x1.15 zeta 0.30",
+     "board": {
+      "kp": 528.9999999999999,
+      "kd": 7.42056545623406,
+      "ki": 16000.0,
+      "ilimit": 0.0
+     },
+     "kp_si": 168.38592979122524,
+     "kd_si": 2.3620393457932325,
+     "ki_si": 2546.4790894703256,
+     "ilimit": 0.0,
+     "zeta_given_model": 0.2743585809173629,
+     "cost_ratio": 1.2177281212401252,
+     "rejected": [
+      "tracks 1.15x worse",
+      "stop p90 4.26 mrad > 3.32 mrad"
+     ],
+     "tracking_rms_deg": 0.16296356024553268,
+     "stop_p90_deg": 0.24395286002931632
+    },
+    {
+     "label": "wn x1.15 zeta 0.37",
+     "board": {
+      "kp": 528.9999999999999,
+      "kd": 9.28434173376269,
+      "ki": 16000.0,
+      "ilimit": 0.0
+     },
+     "kp_si": 168.38592979122524,
+     "kd_si": 2.9552977605654194,
+     "ki_si": 2546.4790894703256,
+     "ilimit": 0.0,
+     "zeta_given_model": 0.34090107651023954,
+     "cost_ratio": 1.0373041304356236,
+     "rejected": [
+      "stop p90 3.44 mrad > 3.32 mrad"
+     ],
+     "tracking_rms_deg": 0.1467259680239058,
+     "stop_p90_deg": 0.1971511022168164
+    },
+    {
+     "label": "wn x1.15 zeta 0.47",
+     "board": {
+      "kp": 528.9999999999999,
+      "kd": 11.945289627535578,
+      "ki": 16000.0,
+      "ilimit": 0.0
+     },
+     "kp_si": 168.38592979122524,
+     "kd_si": 3.8023037817732654,
+     "ki_si": 2546.4790894703256,
+     "ilimit": 0.0,
+     "zeta_given_model": 0.43590502930711006,
+     "cost_ratio": 0.9099739029201038,
+     "rejected": [],
+     "tracking_rms_deg": 0.12640979932391955,
+     "stop_p90_deg": 0.17605735221682836
+    }
+   ],
+   "fidelity_gate_lifted_step": {
+    "label": "wn x1.15 zeta 0.47",
+    "board": {
+     "kp": 528.9999999999999,
+     "kd": 11.945289627535578,
+     "ki": 16000.0,
+     "ilimit": 0.0
+    },
+    "cost_ratio": 0.9099739029201038,
+    "beats_bar": false,
+    "what": "the fidelity gate did NOT bind (20.5 % <= 30 %): lifting it leaves the choice unchanged; this is only the cheapest admissible candidate (TWIN-ONLY, never flown), and it does not reach the bar"
+   },
+   "seconds": 12.03916471399134,
+   "B_can_validate": false,
+   "line": "Selector from 400 / 8 on A's 30 repeats: STAY -> board kp 400.0 / kd 8.00 (predicted cost ratio 1.000); binding: min_improvement: no candidate reaches the bar even with its gates ignored (cheapest wn x1.15 zeta 0.47 x0.910, bar x0.90); fidelity 20.5 % (does not bind); lifting it changes nothing; nearest admissible candidate (twin-only): wn x1.15 zeta 0.47 = kp 529 / kd 11.95 (ilimit 0.0) x0.910",
+   "integral_note": "9 of 9 candidates are spelled ki 16000 with ilimit 0 (pidtuna gains.board_spelling: PD only), while the deployed keeps its hold integral (ilimit 0.5); the deployed kp / kd without the integral (wn x1 zeta 0.37) costs x1.458"
+  }
  }
 }

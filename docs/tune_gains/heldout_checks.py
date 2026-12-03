@@ -843,6 +843,224 @@ def test_c(cache: Path, workers: int) -> dict[str, Any]:
     return results["test_C"]
 
 
+# ======================================================================================================================== Test C4
+C4_TWIN = "can11-r8e"  # the period-correct twin (adopted 2026-11-17T07:42:49Z, before round 8)
+EXAMPLE = HERE.parent.parent / "examples" / "tune_gains_can11.py"  # the skill's CAN 11 wiring (given_servo, runner_feedforward, log_trace)
+
+
+def _example():
+    spec = importlib.util.spec_from_file_location("tune_gains_can11_example", EXAMPLE)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # WHY: its @dataclass classes look their module up in sys.modules while being defined
+    spec.loader.exec_module(module)
+    return module
+
+
+def c4_setup(cache: Path) -> dict[str, Any]:
+    """CAN 11 as round 8's A ran it, for the UNCHANGED deployed stage: the given model = twin can11-r8e set up on A's own run (A's bus voltage,
+    A's board config and power settings: pendulum_twin.replay_setup), A's feed-forward args, A's envelope origin; the board as found = A's
+    (stored 400 / 8 x2.0 per command, ki 16000, ilimit 0.5). The selector's logs = A's 30 repeats ONLY."""
+
+    os.environ.setdefault("TUNE_GAINS_SCENES", str(cache / "scenes"))
+    ex = _example()
+    from bam_rack_twin import pendulum_twin as pt
+
+    a_runs = r8_runs(R8_A)
+    repeats = [path for path in a_runs if r8_split(path) == "repeat"]
+    held = [path for path in a_runs if r8_split(path) == "held_out"]
+    real, run, label, parameters, bus_v = pt.replay_setup("can11", repeats[0], twin=C4_TWIN)
+    joint = pt.joint_twin(run.station, parameters, scene_dir=str(cache / "scenes"))
+    pid = run.station.output_pid()
+    feedforward, ff_args = ex.runner_feedforward(repeats[0])
+    origin = float(ff_args["origin_rad"])
+    travel = min(ex.WINDOW_BOARD_RAD[1] - origin, origin - ex.WINDOW_BOARD_RAD[0])
+    servo = ex.given_servo(parameters, joint.axis_inertia_kg_m2, pid, feedforward,
+                           envelope={"origin_rad": origin, "travel_rad": travel, "max_speed_rad_s": ex.MAX_SPEED_RAD_S})
+    # WHY relabel: given_servo's strings name the twin of record (r18a); the terms here are r8e's, set up on A's run
+    priors = dataclasses.replace(servo.priors, source=f"twin {C4_TWIN} ({parameters.version}) set up on round-8 A {repeats[0].name} (bus {bus_v:.1f} V), "
+                                                      "board torque units (each term / torque_scale), as examples/tune_gains_can11.given_servo builds it")
+    servo = dataclasses.replace(servo, priors=priors, part=f"moteus r4.11 + JMC 60ASM200 + 10:1 (twin {C4_TWIN})",
+                                notes=(f"C4: GIVEN MODEL = TWIN {C4_TWIN} on round-8 A's own setup ({label}).",) + tuple(servo.notes[1:]))
+    return {"ex": ex, "servo": servo, "repeats": repeats, "held": held, "pid": pid, "parameters": parameters, "bus_v": bus_v, "label": label,
+            "ff_args": {k: v for k, v in ff_args.items() if k.startswith("ff_") or k in ("origin_rad", "kp_scale_cmd", "kd_scale_cmd")}}
+
+
+def c4_log_trace(log: Mapping[str, Any], servo: Any):
+    """examples/tune_gains_can11.log_trace with ONLY the tape's name changed (its name parsing assumes the 2026-12-02 folder layout): the
+    logged reference from the end of the prelude as a "samples" tape about the servo's origin, the board as run (gains, ki, ilimit)."""
+
+    from pidtuna.types import Controller, Gains, Tape, Trace
+
+    keep = np.asarray(log["t"]) >= float(log["prelude_s"])
+    t = np.asarray(log["t"], float)[keep]
+    t = t - t[0]
+    q_ref, qd_ref = np.asarray(log["q_ref"], float)[keep], np.asarray(log["qd_ref"], float)[keep]
+    origin = float(servo.envelope.origin_rad or 0.0)
+    legs = tuple((float(a), float(b - origin), float(c)) for a, b, c in zip(t, q_ref, qd_ref))
+    tape = Tape(name=f"round8 A/{Path(log['source']).name.split('_')[0]}", kind="samples", legs=legs, motion_class="deployment")
+    gains = log["gains"]
+    controller = Controller(Gains(kp=gains["kp_si"], kd=gains["kd_si"], ki=gains["ki"] / rlc.TAU, ilimit=gains["ilimit"]), servo.feedforward,
+                            label="as run: stored 400 / 8 x2.0 per command, hold integral")
+    return Trace(tape=tape, controller=controller, t=t, q=np.asarray(log["q"], float)[keep], qd=np.asarray(log["qd"], float)[keep],
+                 tau_nm=np.asarray(log["tau"], float)[keep], q_target=q_ref, qd_target=qd_ref, tau_ff_nm=np.asarray(log["ff"], float)[keep],
+                 torque_cap_nm=float(log["cap_nm"]), prelude_s=0.0, reason=str(log["reason"]), source=str(log["source"]))
+
+
+def _board_of(gains, scale: tuple[float, float] = (2.0, 2.0)) -> dict[str, float]:
+    """Effective SI gains -> the board's stored registers (per rev) at the runner's per-command scale."""
+
+    return {"kp": gains.kp * rlc.TAU / scale[0], "kd": gains.kd * rlc.TAU / scale[1], "ki": gains.ki * rlc.TAU,
+            **({"ilimit": float(gains.ilimit)} if gains.ilimit is not None else {})}
+
+
+def c4_choose(cache: Path, results: dict[str, Any]) -> dict[str, Any]:
+    """The pre-registered choice: robot_skills deployed.propose(servo.with_gains(found), found, traces, twin_of(servo), Objective()) on A's
+    30 repeats - the ProposeFromLogs leaf's own call (examples/tune_gains_can11.proposal_candidates), default Objective, no gate edited.
+    Nothing of the 12 designated held-out trajectories (nor B) is read here."""
+
+    sys.path[:0] = [str(ROBOT_SKILLS_SRC)]
+    from pidtuna import Objective
+    from pidtuna.gains import bandwidth_of
+    from pidtuna.tune import cost
+    from robot_skills.skills.tune_gains import deployed
+
+    setup = c4_setup(cache)
+    ex, servo = setup["ex"], setup["servo"]
+    logs = rlc.load_pendulum_logs(setup["repeats"], group="round 8 A repeats", level="A")
+    traces = [c4_log_trace(log, servo) for log in logs]
+    outside = [f"{trace.tape.name}: {why}" for trace in traces if (why := ex._fits(trace.tape, servo))]
+    found = servo.gains
+    objective = Objective()
+    began = time.perf_counter()
+    proposal = deployed.propose(servo.with_gains(found), found, traces, deployed.twin_of(servo), objective, feedforward=servo.feedforward)
+    seconds = time.perf_counter() - began
+    reference = cost(proposal.twin_deployed, proposal.twin_deployed, objective)
+    bar = 1.0 - objective.min_improvement
+    rows = [{"label": row["label"], "board": _board_of(row["gains"]), "kp_si": row["gains"].kp, "kd_si": row["gains"].kd, "ki_si": row["gains"].ki,
+             "ilimit": row["gains"].ilimit, "zeta_given_model": bandwidth_of(row["gains"], servo.priors)[1], "cost_ratio": row["cost"] / reference,
+             "rejected": list(row["rejected"]), "tracking_rms_deg": row["score"].tracking_rms_mrad * DEG / 1e3,
+             "stop_p90_deg": row["score"].stop_p90_mrad * DEG / 1e3} for row in proposal.candidates]
+    finite = [row for row in rows if math.isfinite(row["cost_ratio"])]
+    admissible = [row for row in finite if not row["rejected"]]
+    best_admissible = min(admissible, key=lambda row: row["cost_ratio"]) if admissible else None
+    cheapest = min(finite, key=lambda row: row["cost_ratio"]) if finite else None
+    if proposal.fidelity > 0.30:
+        binding = f"twin fidelity: the fixed twin is {100 * proposal.fidelity:.0f} % off the logs' tracking (> 30 %)"
+    elif proposal.changes:
+        binding = "none (a proposal)"
+    elif best_admissible is None or best_admissible["cost_ratio"] > bar:
+        winners = [row for row in finite if row["cost_ratio"] <= bar]
+        binding = ("min_improvement: no candidate reaches the bar even with its gates ignored (cheapest "
+                   f"{cheapest['label']} x{cheapest['cost_ratio']:.3f}, bar x{bar:.2f})" if not winners else
+                   "the gates on every candidate under the bar: " + " | ".join(f"{row['label']} x{row['cost_ratio']:.3f}: {'; '.join(row['rejected'])}" for row in winners))
+    else:
+        binding = "?"
+    lifted = (None if best_admissible is None else
+              {"label": best_admissible["label"], "board": best_admissible["board"], "cost_ratio": best_admissible["cost_ratio"],
+               "beats_bar": best_admissible["cost_ratio"] <= bar, "what": "TWIN-ONLY: fine_tune's cheapest admissible candidate with the fidelity gate "
+                                                                            "lifted (no other gate touched); never flown"})
+    deployed_board = _board_of(found)
+    choice = {
+        "what": c4_choose.__doc__.split("\n\n")[0].strip(),
+        "selector_code": {"call": "robot_skills.skills.tune_gains.deployed.propose + twin_of -> pidtuna.finetune.fine_tune", "robot_skills_head": "754b16d",
+                          "objective": "pidtuna Objective() defaults", "servo_built_by": "examples/tune_gains_can11.given_servo / runner_feedforward / log_trace"},
+        "logs": [str(p) for p in setup["repeats"]], "logs_outside_envelope": outside, "twin_setup": {"twin": C4_TWIN, "label": setup["label"], "bus_v": setup["bus_v"],
+        "parameters_version": setup["parameters"].version}, "feedforward_args": setup["ff_args"],
+        "priors": {k: v for k, v in dataclasses.asdict(servo.priors).items() if k != "ci95"}, "loop": dataclasses.asdict(servo.loop),
+        "deployed": {"board": deployed_board, "kp_si": found.kp, "kd_si": found.kd, "ki_si": found.ki, "ilimit": found.ilimit,
+                     "zeta_given_model": bandwidth_of(found, servo.priors)[1]},
+        "CHOICE": "STAY" if not proposal.changes else "PROPOSE",
+        "proposed": {"board": _board_of(proposal.proposed), "kp_si": proposal.proposed.kp, "kd_si": proposal.proposed.kd, "ki_si": proposal.proposed.ki,
+                     "ilimit": proposal.proposed.ilimit},
+        "predicted_cost_ratio": proposal.predicted_gain, "fidelity": proposal.fidelity, "binding_gate": binding, "notes": list(proposal.notes),
+        "logged": {"tracking_rms_deg": proposal.logged.tracking_rms_mrad * DEG / 1e3, "stop_p90_deg": proposal.logged.stop_p90_mrad * DEG / 1e3},
+        "twin_deployed": {"tracking_rms_deg": proposal.twin_deployed.tracking_rms_mrad * DEG / 1e3, "stop_p90_deg": proposal.twin_deployed.stop_p90_mrad * DEG / 1e3},
+        "candidates": rows, "fidelity_gate_lifted_step": lifted, "seconds": seconds,
+        "B_can_validate": None,
+    }
+    c4_annotate(choice)
+    results.setdefault("test_C4", {})["choice"] = choice
+    log_step(results, "C4", "PRE-REGISTERED: the selector's choice on round-8 A's 30 repeats written; the 12 designated held-out trajectories and B "
+                            "not read. " + choice["line"])
+    return choice
+
+
+def c4_annotate(choice: dict[str, Any]) -> dict[str, Any]:
+    """The choice's one line and notes, from its own numbers (wording only)."""
+
+    chosen = choice["proposed"]["board"]
+    choice["B_can_validate"] = bool(abs(chosen["kp"] - 800.0) < 0.5 and abs(chosen["kd"] - 12.0) < 0.05)
+    lifted = choice.get("fidelity_gate_lifted_step")
+    binds = choice["fidelity"] > 0.30
+    if lifted:
+        lifted["what"] = ("TWIN-ONLY: fine_tune's cheapest admissible candidate with the fidelity gate lifted; never flown" if binds else
+                          f"the fidelity gate did NOT bind ({100 * choice['fidelity']:.1f} % <= 30 %): lifting it leaves the choice unchanged; this is "
+                          "only the cheapest admissible candidate (TWIN-ONLY, never flown)" + ("" if lifted["beats_bar"] else ", and it does not reach the bar"))
+    pd_only = [row for row in choice["candidates"] if (row.get("ilimit") or 0.0) == 0.0]
+    same = next((row for row in choice["candidates"] if abs(row["board"]["kp"] - choice["deployed"]["board"]["kp"]) < 0.5
+                 and abs(row["board"]["kd"] - choice["deployed"]["board"]["kd"]) < 0.05), None)
+    choice["integral_note"] = (f"{len(pd_only)} of {len(choice['candidates'])} candidates are spelled ki {choice['deployed']['board']['ki']:g} with ilimit 0 "
+                               "(pidtuna gains.board_spelling: PD only), while the deployed keeps its hold integral (ilimit "
+                               f"{choice['deployed']['ilimit']:g})" + (f"; the deployed kp / kd without the integral ({same['label']}) costs x{same['cost_ratio']:.3f}"
+                                                                       if same else ""))
+    choice["line"] = (f"Selector from 400 / 8 on A's 30 repeats: {choice['CHOICE']} -> board kp {chosen['kp']:.1f} / kd {chosen['kd']:.2f} "
+                      f"(predicted cost ratio {choice['predicted_cost_ratio']:.3f}); binding: {choice['binding_gate']}; fidelity "
+                      f"{100 * choice['fidelity']:.1f} % ({'binds' if binds else 'does not bind'}); "
+                      + ("no admissible candidate" if not lifted else
+                         ("with it lifted (twin-only): " if binds else "lifting it changes nothing; nearest admissible candidate (twin-only): ")
+                         + f"{lifted['label']} = kp {lifted['board']['kp']:.0f} / kd {lifted['board']['kd']:.2f}"
+                         + f" (ilimit {lifted['board'].get('ilimit', 'as found')}) x{lifted['cost_ratio']:.3f}"))
+    return choice
+
+
+def c4_score(cache: Path, workers: int, results: dict[str, Any]) -> dict[str, Any]:
+    """Score the pre-registered choice (and, twin-only, the fidelity-gate-lifted step) by twin replay of the 12 designated held-out A runs'
+    own commands through can11-r8e at those gains, against the same runs at A's as-found 400 / 8; the real A held-out logs give the twin's
+    own error there. B validates directly only if the choice is 800 / 12."""
+
+    from pidtuna import Objective
+    from pidtuna.tune import cost
+
+    choice = results["test_C4"]["choice"]
+    held = [path for path in r8_runs(R8_A) if r8_split(path) == "held_out"]
+    log_step(results, "C4", "scoring starts: the 12 designated held-out A runs loaded now")
+    logs = rlc.load_pendulum_logs(held, group="round 8 A held-out", level="A")
+    arms = {"as_found 400 / 8": {}}
+    chosen = choice["proposed"]["board"]
+    if choice["CHOICE"] != "STAY":
+        arms["choice"] = chosen
+    if choice.get("fidelity_gate_lifted_step"):
+        arms["fidelity_gate_lifted (twin-only)"] = choice["fidelity_gate_lifted_step"]["board"]
+    specs, index = [], []
+    for name, board in arms.items():
+        for log, path in zip(logs, held):
+            specs.append(rlc.twin_spec(path, board=board, twin=C4_TWIN, tag=f"C4 {name}"))
+            index.append(name)
+    wait_for_peer()
+    replays = rlc.run_twin_jobs(specs, cache, workers)
+    n = len(held)
+    scores = {}
+    for i, name in enumerate(arms):
+        traces = [rlc.twin_trace(log, r, label=name) for log, r in zip(logs, replays[i * n : (i + 1) * n])]
+        scores[name] = rlc.metrics(traces)
+    real = rlc.metrics([rlc._trace(log) for log in logs])
+    objective = Objective()
+    reference = scores["as_found 400 / 8"]["score"]
+    out = {"held_out_runs": [str(p) for p in held], "arms_board": arms, "real_A_held_out": rlc._public(real),
+           "twin": {name: {**rlc._public(m), "cost_ratio_vs_as_found": cost(m["score"], reference, objective) / cost(reference, reference, objective)}
+                    for name, m in scores.items()},
+           "twin_fidelity_on_held_out": {"rms": ratio_row(scores["as_found 400 / 8"]["rms_deg"], real["rms_deg"]),
+                                         "stop_p90": ratio_row(scores["as_found 400 / 8"]["stop_p90_deg"], real["stop_p90_deg"])},
+           "B_can_validate": choice["B_can_validate"],
+           "B_note": ("the choice is 800 / 12: round-8 B's real held-out runs validate it directly" if choice["B_can_validate"] else
+                      f"B (stored 800 / 12) cannot validate this choice (stored kp {chosen['kp']:.1f} / kd {chosen['kd']:.2f}): only the twin-scored number exists")}
+    if choice["CHOICE"] == "STAY":
+        out["choice_score"] = "STAY: the choice IS the as-found 400 / 8; its held-out twin cost ratio is 1 by construction"
+    results["test_C4"]["score"] = out
+    log_step(results, "C4", "scored on the 12 designated held-out trajectories (twin replay)")
+    return out
+
+
 # ======================================================================================================================== plots
 def plots(results: Mapping[str, Any]) -> list[str]:
     import matplotlib
@@ -967,6 +1185,13 @@ def summary(results: Mapping[str, Any]) -> dict[str, Any]:
     elif c3:
         out["C3_search"] = (f"{c3['dumps']} CAN 11 board dumps; ilimit 1.0 gain levels: {c3.get('ilimit_1_levels')}"
                             + ("" if c3.get("run_scales_read") else " (PARTIAL: board dumps only, per-run command scales not read)"))
+    c4 = results.get("test_C4") or {}
+    if "choice" in c4:
+        out["C4_choice (pre-registered)"] = c4["choice"]["line"]
+    if "score" in c4:
+        sc = c4["score"]
+        out["C4_score"] = (" | ".join(f"{name}: twin cost x{v['cost_ratio_vs_as_found']:.3f}, RMS {v['rms_deg']:.4f} deg, stop p90 {v['stop_p90_deg']:.4f} deg"
+                                      for name, v in sc["twin"].items()) + f" | real A held-out RMS {sc['real_A_held_out']['rms_deg']:.4f} deg | " + sc["B_note"])
     out["missing_for_a_real_pd_only_improvement_claim"] = [
         "a REAL run at a gain the selector itself NOMINATED (every real kp / kd change here was chosen by people or ladders, not by the selector)",
         "for the wrist: a twin that passes the selector's own 30 % fidelity gate on r1-style logs (the fixed single-joint twin is 46-52 % off), "
@@ -984,7 +1209,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if argv and argv[0] == "_wrist-arm-worker":
         return _wrist_arm_worker(argv[1], argv[2])
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("what", choices=("wrist", "can11", "can11-regrade", "can11-search", "plots", "all"))
+    parser.add_argument("what", choices=("wrist", "can11", "can11-regrade", "can11-search", "can11-c4-choose", "can11-c4-score", "plots", "all"))
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--cache", type=Path, default=rlc.CACHE)
     parser.add_argument("--can11-listing", type=Path, default=None, help="a saved find of can11.cfg dumps (else the search runs here)")
@@ -997,6 +1222,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.what in ("can11-regrade", "all"):
         results = load_results()
         c1_regrade(args.cache, args.workers, results)
+    if args.what == "can11-c4-choose":
+        c4_choose(args.cache, load_results())
+    if args.what == "can11-c4-score":
+        c4_score(args.cache, args.workers, load_results())
     if args.what in ("can11-search", "all"):
         results = load_results()
         results.setdefault("test_C", {})
