@@ -1,0 +1,4031 @@
+{
+ "schema": "robot_skills/uptime/restart-overhead/1",
+ "written_utc": "2026-12-03T16:34:44Z",
+ "window": {
+  "start_utc": "2026-12-02T16:34:44Z",
+  "end_utc": "2026-12-03T16:34:44Z",
+  "rule": "every gap whose next first attempt lies in the window, between consecutive loop sessions that each made >= 1 attempt",
+  "sessions_in_loop_log_in_window": 162,
+  "sessions_with_attempts_in_window": 42
+ },
+ "method": {
+  "sources": [
+   "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log",
+   "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_*/session.log",
+   "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_*.log (Script started)",
+   "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_*/{attempts.jsonl,profile.trace.json,summary.json}",
+   "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_{background,repick_plan}_*",
+   "/archive/datasets/bam_rig/full_arm/return_home/run_*, /archive/datasets/bam_rig/full_arm/return_home/keep_out/*"
+  ],
+  "clock": "loop log and session logs are UTC to the second; attempts.jsonl wall_start/wall_end and trace spans are epoch; background/plan folder mtimes and unit log starts are local -07:00 converted",
+  "kinds": "fixed = sleeps, timeouts, back-offs, human holds; compute = work that could be skipped, cached or overlapped; motion = the arm moving",
+  "unattributed": "gap time no source covers (should be ~0; negative = overlapping sources)"
+ },
+ "totals": {
+  "total_gap": {
+   "median_s_all_gaps": 879.5,
+   "p90_s_all_gaps": 4372.2,
+   "mean_s_all_gaps": 1974.5,
+   "n_gaps_present": 42,
+   "median_s_when_present": 879.5,
+   "p90_s_when_present": 4372.2,
+   "sum_s": 82927.2
+  },
+  "restart_overhead_excluding_planned_holds": {
+   "median_s_all_gaps": 777.6,
+   "p90_s_all_gaps": 1959.4,
+   "mean_s_all_gaps": 1103.2,
+   "n_gaps_present": 42,
+   "median_s_when_present": 777.6,
+   "p90_s_when_present": 1959.4,
+   "sum_s": 46334.2
+  },
+  "planned_holds": {
+   "median_s_all_gaps": 42.5,
+   "p90_s_all_gaps": 2748.5,
+   "mean_s_all_gaps": 871.3,
+   "n_gaps_present": 25,
+   "median_s_when_present": 345.0,
+   "p90_s_when_present": 3793.8,
+   "sum_s": 36593.0
+  },
+  "fixed_waits_excluding_planned_holds": {
+   "median_s_all_gaps": 84.2,
+   "p90_s_all_gaps": 232.0,
+   "mean_s_all_gaps": 118.4,
+   "n_gaps_present": 42,
+   "median_s_when_present": 84.2,
+   "p90_s_when_present": 232.0,
+   "sum_s": 4972.4
+  },
+  "compute": {
+   "median_s_all_gaps": 403.1,
+   "p90_s_all_gaps": 1555.2,
+   "mean_s_all_gaps": 820.2,
+   "n_gaps_present": 42,
+   "median_s_when_present": 403.1,
+   "p90_s_when_present": 1555.2,
+   "sum_s": 34446.6
+  },
+  "motion": {
+   "median_s_all_gaps": 74.1,
+   "p90_s_all_gaps": 461.2,
+   "mean_s_all_gaps": 164.6,
+   "n_gaps_present": 42,
+   "median_s_when_present": 74.1,
+   "p90_s_when_present": 461.2,
+   "sum_s": 6915.0
+  },
+  "clean_launch_only": {
+   "median_s_all_gaps": 269.6,
+   "p90_s_all_gaps": 583.0,
+   "mean_s_all_gaps": 311.9,
+   "n_gaps_present": 42,
+   "median_s_when_present": 269.6,
+   "p90_s_when_present": 583.0,
+   "sum_s": 13099.6
+  }
+ },
+ "category_stats": {
+  "trip \u2192 stop or brake": {
+   "stages": [
+    "trip_to_stop_and_run_exit"
+   ],
+   "kinds": [
+    "compute"
+   ],
+   "median_s_all_gaps": 19.9,
+   "p90_s_all_gaps": 39.0,
+   "mean_s_all_gaps": 22.1,
+   "n_gaps_present": 42,
+   "median_s_when_present": 19.9,
+   "p90_s_when_present": 39.0,
+   "sum_s": 930.1
+  },
+  "anything else: session teardown": {
+   "stages": [
+    "unit_and_launcher_teardown"
+   ],
+   "kinds": [
+    "fixed"
+   ],
+   "median_s_all_gaps": 26.6,
+   "p90_s_all_gaps": 30.1,
+   "mean_s_all_gaps": 27.2,
+   "n_gaps_present": 42,
+   "median_s_when_present": 26.6,
+   "p90_s_when_present": 30.1,
+   "sum_s": 1144.4
+  },
+  "anything else: loop bookkeeping": {
+   "stages": [
+    "loop_bookkeeping"
+   ],
+   "kinds": [
+    "compute"
+   ],
+   "median_s_all_gaps": 1.0,
+   "p90_s_all_gaps": 5.9,
+   "mean_s_all_gaps": 13.1,
+   "n_gaps_present": 32,
+   "median_s_when_present": 2.0,
+   "p90_s_when_present": 18.6,
+   "sum_s": 551.0
+  },
+  "return-home": {
+   "stages": [
+    "return_home_keep_out_look",
+    "return_home_process_start_and_plan",
+    "return_home_motion_and_close",
+    "return_home_runner_admission_other"
+   ],
+   "kinds": [
+    "compute",
+    "motion"
+   ],
+   "median_s_all_gaps": 166.5,
+   "p90_s_all_gaps": 503.9,
+   "mean_s_all_gaps": 283.8,
+   "n_gaps_present": 32,
+   "median_s_when_present": 209.4,
+   "p90_s_when_present": 527.6,
+   "sum_s": 11918.9
+  },
+  "launcher back-off or sleep": {
+   "stages": [
+    "return_home_refused_retry_sleep",
+    "loop_backoff_sleep"
+   ],
+   "kinds": [
+    "fixed"
+   ],
+   "median_s_all_gaps": 11.0,
+   "p90_s_all_gaps": 130.7,
+   "mean_s_all_gaps": 55.7,
+   "n_gaps_present": 32,
+   "median_s_when_present": 19.5,
+   "p90_s_when_present": 136.4,
+   "sum_s": 2339.0
+  },
+  "anything else: arm owned by someone else": {
+   "stages": [
+    "arm_busy_wait"
+   ],
+   "kinds": [
+    "fixed"
+   ],
+   "median_s_all_gaps": 0.0,
+   "p90_s_all_gaps": 0.0,
+   "mean_s_all_gaps": 15.7,
+   "n_gaps_present": 3,
+   "median_s_when_present": 121.0,
+   "p90_s_when_present": 408.2,
+   "sum_s": 661.0
+  },
+  "anything else: PAUSE hold": {
+   "stages": [
+    "operator_pause_hold"
+   ],
+   "kinds": [
+    "fixed"
+   ],
+   "median_s_all_gaps": 12.5,
+   "p90_s_all_gaps": 2316.5,
+   "mean_s_all_gaps": 833.9,
+   "n_gaps_present": 22,
+   "median_s_when_present": 365.5,
+   "p90_s_when_present": 3817.2,
+   "sum_s": 35024.0
+  },
+  "anything else: loop unit restarted": {
+   "stages": [
+    "loop_unit_down"
+   ],
+   "kinds": [
+    "fixed"
+   ],
+   "median_s_all_gaps": 0.0,
+   "p90_s_all_gaps": 0.0,
+   "mean_s_all_gaps": 21.6,
+   "n_gaps_present": 1,
+   "median_s_when_present": 908.0,
+   "p90_s_when_present": 908.0,
+   "sum_s": 908.0
+  },
+  "anything else: sessions with no attempt": {
+   "stages": [
+    "refused_or_empty_sessions"
+   ],
+   "kinds": [
+    "compute"
+   ],
+   "median_s_all_gaps": 80.5,
+   "p90_s_all_gaps": 977.7,
+   "mean_s_all_gaps": 389.3,
+   "n_gaps_present": 24,
+   "median_s_when_present": 416.0,
+   "p90_s_when_present": 1246.2,
+   "sum_s": 16351.0
+  },
+  "plan / preflight / route admission": {
+   "stages": [
+    "session_checks",
+    "launcher_seed_plans",
+    "launcher_flags_and_argv_check",
+    "preview_prerequisites",
+    "preview_preflight",
+    "preview_other",
+    "powered_prerequisites",
+    "powered_preflight"
+   ],
+   "kinds": [
+    "compute"
+   ],
+   "median_s_all_gaps": 51.5,
+   "p90_s_all_gaps": 103.4,
+   "mean_s_all_gaps": 65.8,
+   "n_gaps_present": 42,
+   "median_s_when_present": 51.5,
+   "p90_s_when_present": 103.4,
+   "sum_s": 2763.8
+  },
+  "belt look / background capture": {
+   "stages": [
+    "launcher_belt_look",
+    "demo_background_capture",
+    "preview_look",
+    "powered_look",
+    "first_cycle_look"
+   ],
+   "kinds": [
+    "compute"
+   ],
+   "median_s_all_gaps": 80.4,
+   "p90_s_all_gaps": 197.8,
+   "mean_s_all_gaps": 115.8,
+   "n_gaps_present": 42,
+   "median_s_when_present": 80.4,
+   "p90_s_when_present": 197.8,
+   "sum_s": 4865.6
+  },
+  "anything else: booking": {
+   "stages": [
+    "booking_and_film"
+   ],
+   "kinds": [
+    "compute"
+   ],
+   "median_s_all_gaps": 1.0,
+   "p90_s_all_gaps": 2.0,
+   "mean_s_all_gaps": 9.7,
+   "n_gaps_present": 30,
+   "median_s_when_present": 1.0,
+   "p90_s_when_present": 2.0,
+   "sum_s": 407.0
+  },
+  "powered unit start (uv / python import)": {
+   "stages": [
+    "unit_spawn",
+    "demo_import_and_prereqs",
+    "preview_spawn_import",
+    "go_gate_and_powered_import",
+    "powered_camera_and_models",
+    "bus_open_configcheck"
+   ],
+   "kinds": [
+    "compute",
+    "fixed"
+   ],
+   "median_s_all_gaps": 60.8,
+   "p90_s_all_gaps": 133.1,
+   "mean_s_all_gaps": 88.5,
+   "n_gaps_present": 42,
+   "median_s_when_present": 60.8,
+   "p90_s_when_present": 133.1,
+   "sum_s": 3715.1
+  },
+  "hand-off from arm-hold": {
+   "stages": [
+    "hand_off_from_arm_hold"
+   ],
+   "kinds": [
+    "compute"
+   ],
+   "median_s_all_gaps": 1.5,
+   "p90_s_all_gaps": 1.6,
+   "mean_s_all_gaps": 1.5,
+   "n_gaps_present": 42,
+   "median_s_when_present": 1.5,
+   "p90_s_when_present": 1.6,
+   "sum_s": 64.0
+  },
+  "first-cycle approach": {
+   "stages": [
+    "first_cycle_approach"
+   ],
+   "kinds": [
+    "motion"
+   ],
+   "median_s_all_gaps": 8.6,
+   "p90_s_all_gaps": 24.9,
+   "mean_s_all_gaps": 12.6,
+   "n_gaps_present": 42,
+   "median_s_when_present": 8.6,
+   "p90_s_when_present": 24.9,
+   "sum_s": 531.1
+  },
+  "anything else: powered process misc": {
+   "stages": [
+    "powered_other"
+   ],
+   "kinds": [
+    "compute"
+   ],
+   "median_s_all_gaps": 3.8,
+   "p90_s_all_gaps": 50.0,
+   "mean_s_all_gaps": 17.9,
+   "n_gaps_present": 42,
+   "median_s_when_present": 3.8,
+   "p90_s_when_present": 50.0,
+   "sum_s": 753.0
+  },
+  "anything else: unattributed": {
+   "stages": [
+    "unattributed"
+   ],
+   "kinds": [
+    "unknown"
+   ],
+   "median_s_all_gaps": 0.0,
+   "p90_s_all_gaps": 0.0,
+   "mean_s_all_gaps": 0.0,
+   "n_gaps_present": 0,
+   "median_s_when_present": null,
+   "p90_s_when_present": null,
+   "sum_s": 0.0
+  }
+ },
+ "stage_stats": {
+  "trip_to_stop_and_run_exit": {
+   "category": "trip \u2192 stop or brake",
+   "kind": "compute",
+   "what": "last attempt's end -> the powered process's last trace span (brake/controlled stop, hand-back read, records)",
+   "median_s_all_gaps": 19.9,
+   "p90_s_all_gaps": 39.0,
+   "mean_s_all_gaps": 22.1,
+   "n_gaps_present": 42,
+   "median_s_when_present": 19.9,
+   "p90_s_when_present": 39.0,
+   "sum_s": 930.1
+  },
+  "unit_and_launcher_teardown": {
+   "category": "anything else: session teardown",
+   "kind": "fixed",
+   "what": "powered exit -> session RESULT line: unit exit, the launcher's 5 s is-active poll + sleep 10, film stop, result parse",
+   "median_s_all_gaps": 26.6,
+   "p90_s_all_gaps": 30.1,
+   "mean_s_all_gaps": 27.2,
+   "n_gaps_present": 42,
+   "median_s_when_present": 26.6,
+   "p90_s_when_present": 30.1,
+   "sum_s": 1144.4
+  },
+  "loop_bookkeeping": {
+   "category": "anything else: loop bookkeeping",
+   "kind": "compute",
+   "what": "loop-log time not inside any named state (READY checks, conf read, at_park python)",
+   "median_s_all_gaps": 1.0,
+   "p90_s_all_gaps": 5.9,
+   "mean_s_all_gaps": 13.1,
+   "n_gaps_present": 32,
+   "median_s_when_present": 2.0,
+   "p90_s_when_present": 18.6,
+   "sum_s": 551.0
+  },
+  "return_home_keep_out_look": {
+   "category": "return-home",
+   "kind": "compute",
+   "what": "return-home's own fresh belt look for the keep-out",
+   "median_s_all_gaps": 28.8,
+   "p90_s_all_gaps": 79.3,
+   "mean_s_all_gaps": 51.1,
+   "n_gaps_present": 31,
+   "median_s_when_present": 34.8,
+   "p90_s_when_present": 102.3,
+   "sum_s": 2147.3
+  },
+  "return_home_process_start_and_plan": {
+   "category": "return-home",
+   "kind": "compute",
+   "what": "return-home process start (imports, CAD cache, bus) until its first plan_progress line",
+   "median_s_all_gaps": 0.0,
+   "p90_s_all_gaps": 21.9,
+   "mean_s_all_gaps": 8.0,
+   "n_gaps_present": 18,
+   "median_s_when_present": 5.8,
+   "p90_s_when_present": 50.8,
+   "sum_s": 336.7
+  },
+  "return_home_motion_and_close": {
+   "category": "return-home",
+   "kind": "motion",
+   "what": "return-home plan done -> its log closes (the walk + hand back to arm-hold)",
+   "median_s_all_gaps": 65.6,
+   "p90_s_all_gaps": 446.8,
+   "mean_s_all_gaps": 152.0,
+   "n_gaps_present": 29,
+   "median_s_when_present": 116.8,
+   "p90_s_when_present": 483.1,
+   "sum_s": 6383.9
+  },
+  "return_home_runner_admission_other": {
+   "category": "return-home",
+   "kind": "compute",
+   "what": "bam_robot_activity.runner admission, checks and process overhead outside the look and the run",
+   "median_s_all_gaps": 36.4,
+   "p90_s_all_gaps": 138.0,
+   "mean_s_all_gaps": 72.6,
+   "n_gaps_present": 32,
+   "median_s_when_present": 37.9,
+   "p90_s_when_present": 182.4,
+   "sum_s": 3051.0
+  },
+  "return_home_refused_retry_sleep": {
+   "category": "launcher back-off or sleep",
+   "kind": "fixed",
+   "what": "the loop's 60 s sleep after a refused return-home",
+   "median_s_all_gaps": 0.0,
+   "p90_s_all_gaps": 121.9,
+   "mean_s_all_gaps": 35.0,
+   "n_gaps_present": 8,
+   "median_s_when_present": 122.0,
+   "p90_s_when_present": 377.6,
+   "sum_s": 1468.0
+  },
+  "loop_backoff_sleep": {
+   "category": "launcher back-off or sleep",
+   "kind": "fixed",
+   "what": "the loop's 'next session in N s' back-off after a session without a held lift",
+   "median_s_all_gaps": 8.5,
+   "p90_s_all_gaps": 58.6,
+   "mean_s_all_gaps": 20.7,
+   "n_gaps_present": 31,
+   "median_s_when_present": 11.0,
+   "p90_s_when_present": 90.0,
+   "sum_s": 871.0
+  },
+  "arm_busy_wait": {
+   "category": "anything else: arm owned by someone else",
+   "kind": "fixed",
+   "what": "YIELD / rackq / other owner: the loop's 60 s wait",
+   "median_s_all_gaps": 0.0,
+   "p90_s_all_gaps": 0.0,
+   "mean_s_all_gaps": 15.7,
+   "n_gaps_present": 3,
+   "median_s_when_present": 121.0,
+   "p90_s_when_present": 408.2,
+   "sum_s": 661.0
+  },
+  "operator_pause_hold": {
+   "category": "anything else: PAUSE hold",
+   "kind": "fixed",
+   "what": "PAUSE file (pin switch, review, rack yield): planned, not restart overhead",
+   "median_s_all_gaps": 12.5,
+   "p90_s_all_gaps": 2316.5,
+   "mean_s_all_gaps": 833.9,
+   "n_gaps_present": 22,
+   "median_s_when_present": 365.5,
+   "p90_s_when_present": 3817.2,
+   "sum_s": 35024.0
+  },
+  "loop_unit_down": {
+   "category": "anything else: loop unit restarted",
+   "kind": "fixed",
+   "what": "time before a 'loop START' (the loop unit was stopped / restarted)",
+   "median_s_all_gaps": 0.0,
+   "p90_s_all_gaps": 0.0,
+   "mean_s_all_gaps": 21.6,
+   "n_gaps_present": 1,
+   "median_s_when_present": 908.0,
+   "p90_s_when_present": 908.0,
+   "sum_s": 908.0
+  },
+  "refused_or_empty_sessions": {
+   "category": "anything else: sessions with no attempt",
+   "kind": "compute",
+   "what": "whole sessions in between that never reached an attempt (look NONE, preview refused, low memory, supply busy)",
+   "median_s_all_gaps": 80.5,
+   "p90_s_all_gaps": 977.7,
+   "mean_s_all_gaps": 389.3,
+   "n_gaps_present": 24,
+   "median_s_when_present": 416.0,
+   "p90_s_when_present": 1246.2,
+   "sum_s": 16351.0
+  },
+  "session_checks": {
+   "category": "plan / preflight / route admission",
+   "kind": "compute",
+   "what": "launcher start -> '[1] the look' (memory, pin, READY, rackq, YIELD checks)",
+   "median_s_all_gaps": 0.0,
+   "p90_s_all_gaps": 1.0,
+   "mean_s_all_gaps": 0.4,
+   "n_gaps_present": 15,
+   "median_s_when_present": 1.0,
+   "p90_s_when_present": 1.0,
+   "sum_s": 16.0
+  },
+  "launcher_belt_look": {
+   "category": "belt look / background capture",
+   "kind": "compute",
+   "what": "launcher's own look (belt_look + belt step on empty) until the target list",
+   "median_s_all_gaps": 31.0,
+   "p90_s_all_gaps": 60.6,
+   "mean_s_all_gaps": 31.7,
+   "n_gaps_present": 32,
+   "median_s_when_present": 35.5,
+   "p90_s_when_present": 69.1,
+   "sum_s": 1330.0
+  },
+  "launcher_seed_plans": {
+   "category": "plan / preflight / route admission",
+   "kind": "compute",
+   "what": "launcher seed plans: a camera-only background capture + device-free plan-only per seed",
+   "median_s_all_gaps": 0.0,
+   "p90_s_all_gaps": 0.0,
+   "mean_s_all_gaps": 0.0,
+   "n_gaps_present": 2,
+   "median_s_when_present": 1.0,
+   "p90_s_when_present": 1.0,
+   "sum_s": 2.0
+  },
+  "launcher_flags_and_argv_check": {
+   "category": "plan / preflight / route admission",
+   "kind": "compute",
+   "what": "flag assembly + --check-argv",
+   "median_s_all_gaps": 3.5,
+   "p90_s_all_gaps": 19.7,
+   "mean_s_all_gaps": 8.4,
+   "n_gaps_present": 31,
+   "median_s_when_present": 6.0,
+   "p90_s_when_present": 21.0,
+   "sum_s": 354.0
+  },
+  "booking_and_film": {
+   "category": "anything else: booking",
+   "kind": "compute",
+   "what": "rackq job, supply claim, grasp hold, OBSBOT film start",
+   "median_s_all_gaps": 1.0,
+   "p90_s_all_gaps": 2.0,
+   "mean_s_all_gaps": 9.7,
+   "n_gaps_present": 30,
+   "median_s_when_present": 1.0,
+   "p90_s_when_present": 2.0,
+   "sum_s": 407.0
+  },
+  "unit_spawn": {
+   "category": "powered unit start (uv / python import)",
+   "kind": "fixed",
+   "what": "'[4] the session' -> the unit's script start (systemd-run, sleep 1, fifo unit)",
+   "median_s_all_gaps": 11.0,
+   "p90_s_all_gaps": 85.7,
+   "mean_s_all_gaps": 35.5,
+   "n_gaps_present": 42,
+   "median_s_when_present": 11.0,
+   "p90_s_when_present": 85.7,
+   "sum_s": 1489.0
+  },
+  "demo_import_and_prereqs": {
+   "category": "powered unit start (uv / python import)",
+   "kind": "compute",
+   "what": "unit start -> the demo's run stamp: python import of pick_loop_demo + its MET prerequisite list",
+   "median_s_all_gaps": 7.0,
+   "p90_s_all_gaps": 21.8,
+   "mean_s_all_gaps": 10.4,
+   "n_gaps_present": 32,
+   "median_s_when_present": 9.5,
+   "p90_s_when_present": 22.0,
+   "sum_s": 435.0
+  },
+  "demo_background_capture": {
+   "category": "belt look / background capture",
+   "kind": "compute",
+   "what": "demo stamp -> background.npz written ('frame' prompt + overhead background capture)",
+   "median_s_all_gaps": 16.9,
+   "p90_s_all_gaps": 25.2,
+   "mean_s_all_gaps": 18.4,
+   "n_gaps_present": 42,
+   "median_s_when_present": 16.9,
+   "p90_s_when_present": 25.2,
+   "sum_s": 773.6
+  },
+  "preview_spawn_import": {
+   "category": "powered unit start (uv / python import)",
+   "kind": "compute",
+   "what": "background written -> the plan-only preview's trace start (process spawn + import)",
+   "median_s_all_gaps": 8.4,
+   "p90_s_all_gaps": 15.8,
+   "mean_s_all_gaps": 9.3,
+   "n_gaps_present": 42,
+   "median_s_when_present": 8.4,
+   "p90_s_when_present": 15.8,
+   "sum_s": 389.4
+  },
+  "preview_prerequisites": {
+   "category": "plan / preflight / route admission",
+   "kind": "compute",
+   "what": "preview: repick.real_prerequisites (belt surface verdict: two belt fits)",
+   "median_s_all_gaps": 9.0,
+   "p90_s_all_gaps": 18.4,
+   "mean_s_all_gaps": 12.1,
+   "n_gaps_present": 42,
+   "median_s_when_present": 9.0,
+   "p90_s_when_present": 18.4,
+   "sum_s": 506.7
+  },
+  "preview_look": {
+   "category": "belt look / background capture",
+   "kind": "compute",
+   "what": "preview: repick.hover_area (a full look_items on a fresh frame)",
+   "median_s_all_gaps": 9.6,
+   "p90_s_all_gaps": 19.4,
+   "mean_s_all_gaps": 11.0,
+   "n_gaps_present": 42,
+   "median_s_when_present": 9.6,
+   "p90_s_when_present": 19.4,
+   "sum_s": 461.5
+  },
+  "preview_preflight": {
+   "category": "plan / preflight / route admission",
+   "kind": "compute",
+   "what": "preview: heightmap / static preflight plan",
+   "median_s_all_gaps": 6.8,
+   "p90_s_all_gaps": 22.6,
+   "mean_s_all_gaps": 13.6,
+   "n_gaps_present": 42,
+   "median_s_when_present": 6.8,
+   "p90_s_when_present": 22.6,
+   "sum_s": 573.2
+  },
+  "preview_other": {
+   "category": "plan / preflight / route admission",
+   "kind": "compute",
+   "what": "preview: CAD, keep-out surface, writing the plan, exit",
+   "median_s_all_gaps": 3.0,
+   "p90_s_all_gaps": 16.4,
+   "mean_s_all_gaps": 8.4,
+   "n_gaps_present": 42,
+   "median_s_when_present": 3.0,
+   "p90_s_when_present": 16.4,
+   "sum_s": 353.4
+  },
+  "go_gate_and_powered_import": {
+   "category": "powered unit start (uv / python import)",
+   "kind": "compute",
+   "what": "preview exit -> powered process trace start (hover_one's plan gate python, 'go', powered process import)",
+   "median_s_all_gaps": 3.5,
+   "p90_s_all_gaps": 5.9,
+   "mean_s_all_gaps": 5.2,
+   "n_gaps_present": 42,
+   "median_s_when_present": 3.5,
+   "p90_s_when_present": 5.9,
+   "sum_s": 217.9
+  },
+  "powered_prerequisites": {
+   "category": "plan / preflight / route admission",
+   "kind": "compute",
+   "what": "powered: repick.real_prerequisites again (belt surface verdict)",
+   "median_s_all_gaps": 9.6,
+   "p90_s_all_gaps": 19.2,
+   "mean_s_all_gaps": 11.9,
+   "n_gaps_present": 42,
+   "median_s_when_present": 9.6,
+   "p90_s_when_present": 19.2,
+   "sum_s": 497.8
+  },
+  "powered_camera_and_models": {
+   "category": "powered unit start (uv / python import)",
+   "kind": "compute",
+   "what": "powered: RealD435 init, CAD, keep-out surface, mlockall",
+   "median_s_all_gaps": 5.2,
+   "p90_s_all_gaps": 12.2,
+   "mean_s_all_gaps": 6.7,
+   "n_gaps_present": 42,
+   "median_s_when_present": 5.2,
+   "p90_s_when_present": 12.2,
+   "sum_s": 282.9
+  },
+  "powered_look": {
+   "category": "belt look / background capture",
+   "kind": "compute",
+   "what": "powered: repick.hover_area (the THIRD look before any motion)",
+   "median_s_all_gaps": 9.0,
+   "p90_s_all_gaps": 20.3,
+   "mean_s_all_gaps": 10.8,
+   "n_gaps_present": 42,
+   "median_s_when_present": 9.0,
+   "p90_s_when_present": 20.3,
+   "sum_s": 452.2
+  },
+  "powered_preflight": {
+   "category": "plan / preflight / route admission",
+   "kind": "compute",
+   "what": "powered: heightmap / static preflight (reuse on), route clearance",
+   "median_s_all_gaps": 7.3,
+   "p90_s_all_gaps": 21.1,
+   "mean_s_all_gaps": 11.0,
+   "n_gaps_present": 42,
+   "median_s_when_present": 7.3,
+   "p90_s_when_present": 21.1,
+   "sum_s": 460.7
+  },
+  "hand_off_from_arm_hold": {
+   "category": "hand-off from arm-hold",
+   "kind": "compute",
+   "what": "powered: repick.arm_hold_handoff (stop arm-hold, take the bus)",
+   "median_s_all_gaps": 1.5,
+   "p90_s_all_gaps": 1.6,
+   "mean_s_all_gaps": 1.5,
+   "n_gaps_present": 42,
+   "median_s_when_present": 1.5,
+   "p90_s_when_present": 1.6,
+   "sum_s": 64.0
+  },
+  "bus_open_configcheck": {
+   "category": "powered unit start (uv / python import)",
+   "kind": "compute",
+   "what": "powered: ArmPlant.open (fdcanusb + configcheck.read_live_configs x3)",
+   "median_s_all_gaps": 15.4,
+   "p90_s_all_gaps": 19.0,
+   "mean_s_all_gaps": 21.4,
+   "n_gaps_present": 42,
+   "median_s_when_present": 15.4,
+   "p90_s_when_present": 19.0,
+   "sum_s": 900.9
+  },
+  "first_cycle_approach": {
+   "category": "first-cycle approach",
+   "kind": "motion",
+   "what": "powered: READY -> park walk, box clear park, claw prepare",
+   "median_s_all_gaps": 8.6,
+   "p90_s_all_gaps": 24.9,
+   "mean_s_all_gaps": 12.6,
+   "n_gaps_present": 42,
+   "median_s_when_present": 8.6,
+   "p90_s_when_present": 24.9,
+   "sum_s": 531.1
+  },
+  "first_cycle_look": {
+   "category": "belt look / background capture",
+   "kind": "compute",
+   "what": "powered: the repick loop's first grab + look (the FOURTH look) until attempt 1 starts",
+   "median_s_all_gaps": 7.1,
+   "p90_s_all_gaps": 127.3,
+   "mean_s_all_gaps": 44.0,
+   "n_gaps_present": 42,
+   "median_s_when_present": 7.1,
+   "p90_s_when_present": 127.3,
+   "sum_s": 1848.3
+  },
+  "powered_other": {
+   "category": "anything else: powered process misc",
+   "kind": "compute",
+   "what": "powered process time before attempt 1 not in a named span",
+   "median_s_all_gaps": 3.8,
+   "p90_s_all_gaps": 50.0,
+   "mean_s_all_gaps": 17.9,
+   "n_gaps_present": 42,
+   "median_s_when_present": 3.8,
+   "p90_s_when_present": 50.0,
+   "sum_s": 753.0
+  },
+  "unattributed": {
+   "category": "anything else: unattributed",
+   "kind": "unknown",
+   "what": "gap time no source covers",
+   "median_s_all_gaps": 0.0,
+   "p90_s_all_gaps": 0.0,
+   "mean_s_all_gaps": 0.0,
+   "n_gaps_present": 0,
+   "median_s_when_present": null,
+   "p90_s_when_present": null,
+   "sum_s": 0.0
+  }
+ },
+ "gaps": [
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T12:41:09.149Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 24.8 mm - claw/closed on air (jaw 0.001 of the span from its target)",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-02T17:24:56.636Z",
+   "total_s": 17027.5,
+   "planned_hold_s": 14979.0,
+   "restart_overhead_s": 2048.5,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 5.7,
+    "unit_and_launcher_teardown": 26.2,
+    "loop_backoff_sleep": 120.0,
+    "operator_pause_hold": 14979.0,
+    "refused_or_empty_sessions": 1299.0,
+    "unit_spawn": 92.0,
+    "demo_background_capture": 19.8,
+    "preview_spawn_import": 8.7,
+    "preview_prerequisites": 14.0,
+    "preview_look": 6.0,
+    "preview_preflight": 18.4,
+    "preview_other": 11.6,
+    "go_gate_and_powered_import": 22.3,
+    "powered_prerequisites": 7.5,
+    "powered_camera_and_models": 21.6,
+    "powered_look": 6.3,
+    "powered_preflight": 2.0,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 18.8,
+    "first_cycle_approach": 18.2,
+    "first_cycle_look": 202.3,
+    "powered_other": 126.8
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_121204",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_171631",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_121204/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_171631/profile.trace.json",
+    "refused_sessions": [
+     {
+      "session": 25,
+      "seconds": 1299.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_140953"
+     }
+    ],
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_171631/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_171631/profile.trace.json"
+   },
+   "notes": [
+    "no session log: the session's pre-unit stages are in powered_other",
+    "no unit log start: unit spawn + demo import lumped in unit_spawn"
+   ]
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T17:33:44.641Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 25.7 mm - claw/closed on air (jaw 0.002 of the span from its target)",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-02T18:07:20.207Z",
+   "total_s": 2015.6,
+   "planned_hold_s": 908.0,
+   "restart_overhead_s": 1107.6,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 7.7,
+    "unit_and_launcher_teardown": 117.6,
+    "loop_unit_down": 908.0,
+    "refused_or_empty_sessions": 57.0,
+    "unit_spawn": 50.0,
+    "demo_background_capture": 19.1,
+    "preview_spawn_import": 8.5,
+    "preview_prerequisites": 11.0,
+    "preview_look": 10.6,
+    "preview_preflight": 42.1,
+    "preview_other": 11.8,
+    "go_gate_and_powered_import": 2.7,
+    "powered_prerequisites": 7.7,
+    "powered_camera_and_models": 11.1,
+    "powered_look": 6.5,
+    "powered_preflight": 29.8,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 16.1,
+    "first_cycle_approach": 24.5,
+    "first_cycle_look": 660.0,
+    "powered_other": 12.3
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_171631",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_175245",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_171631/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_175245/profile.trace.json",
+    "refused_sessions": [
+     {
+      "session": 27,
+      "seconds": 57.0,
+      "why": "killed (rc 143)",
+      "run": null
+     }
+    ],
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_175245/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_175245/profile.trace.json"
+   },
+   "notes": [
+    "no session log: the session's pre-unit stages are in powered_other",
+    "no unit log start: unit spawn + demo import lumped in unit_spawn"
+   ]
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T18:13:50.733Z",
+   "prev_last_outcome": "success / None",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-02T18:27:21.037Z",
+   "total_s": 810.3,
+   "planned_hold_s": 210.0,
+   "restart_overhead_s": 600.3,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 11.9,
+    "unit_and_launcher_teardown": 25.4,
+    "loop_bookkeeping": 2.0,
+    "return_home_keep_out_look": 73.8,
+    "return_home_process_start_and_plan": 5.2,
+    "return_home_motion_and_close": 6.0,
+    "return_home_runner_admission_other": 38.0,
+    "operator_pause_hold": 210.0,
+    "unit_spawn": 87.0,
+    "demo_background_capture": 30.2,
+    "preview_spawn_import": 16.0,
+    "preview_prerequisites": 13.4,
+    "preview_look": 9.8,
+    "preview_preflight": 63.3,
+    "preview_other": 12.5,
+    "go_gate_and_powered_import": 5.3,
+    "powered_prerequisites": 9.0,
+    "powered_camera_and_models": 8.2,
+    "powered_look": 14.7,
+    "powered_preflight": 26.5,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 17.4,
+    "first_cycle_approach": 23.7,
+    "first_cycle_look": 56.9,
+    "powered_other": 42.6
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_175245",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_182130",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_175245/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_182130/profile.trace.json",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T181800398401Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_181916"
+    ],
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_182130/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_182130/profile.trace.json"
+   },
+   "notes": [
+    "no session log: the session's pre-unit stages are in powered_other",
+    "no unit log start: unit spawn + demo import lumped in unit_spawn"
+   ]
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T18:34:10.656Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: W1's error stepped +0.63 deg in one tick (over 0.45 + 0.10 for a reply 24.3 ms late), the board itself +1.10 deg away from its command: the wrist los",
+   "next_first_attempt_utc": "2026-12-02T18:48:04.618Z",
+   "total_s": 834.0,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 834.0,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 32.3,
+    "unit_and_launcher_teardown": 32.1,
+    "loop_bookkeeping": 2.0,
+    "return_home_keep_out_look": 63.7,
+    "return_home_process_start_and_plan": 22.0,
+    "return_home_motion_and_close": 366.3,
+    "return_home_runner_admission_other": 39.9,
+    "unit_spawn": 53.0,
+    "demo_background_capture": 18.3,
+    "preview_spawn_import": 8.2,
+    "preview_prerequisites": 9.5,
+    "preview_look": 8.9,
+    "preview_preflight": 15.8,
+    "preview_other": 11.0,
+    "go_gate_and_powered_import": 3.1,
+    "powered_prerequisites": 11.6,
+    "powered_camera_and_models": 4.7,
+    "powered_look": 10.4,
+    "powered_preflight": 18.8,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 16.9,
+    "first_cycle_approach": 22.6,
+    "first_cycle_look": 8.0,
+    "powered_other": 53.2
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_182130",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_184422",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_182130/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_184422/profile.trace.json",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T183517916354Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_183623"
+    ],
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_184422/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_184422/profile.trace.json"
+   },
+   "notes": [
+    "no session log: the session's pre-unit stages are in powered_other",
+    "no unit log start: unit spawn + demo import lumped in unit_spawn"
+   ]
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T18:49:22.986Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: W3's error stepped -0.57 deg in one tick (over 0.45 + 0.10 for a reply 3.1 ms late), the board itself -2.27 deg away from its command: the wrist lost",
+   "next_first_attempt_utc": "2026-12-02T18:58:29.653Z",
+   "total_s": 546.7,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 546.7,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 26.8,
+    "unit_and_launcher_teardown": 30.2,
+    "loop_bookkeeping": 1.0,
+    "return_home_keep_out_look": 30.8,
+    "return_home_process_start_and_plan": 8.5,
+    "return_home_motion_and_close": 120.2,
+    "return_home_runner_admission_other": 37.4,
+    "unit_spawn": 53.0,
+    "demo_background_capture": 23.3,
+    "preview_spawn_import": 12.3,
+    "preview_prerequisites": 10.5,
+    "preview_look": 13.6,
+    "preview_preflight": 15.6,
+    "preview_other": 9.2,
+    "go_gate_and_powered_import": 5.0,
+    "powered_prerequisites": 10.2,
+    "powered_camera_and_models": 4.8,
+    "powered_look": 8.7,
+    "powered_preflight": 19.5,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 19.0,
+    "first_cycle_approach": 25.4,
+    "first_cycle_look": 9.1,
+    "powered_other": 50.8
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_184422",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_185431",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_184422/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_185431/profile.trace.json",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T185021535583Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_185054"
+    ],
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_185431/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_185431/profile.trace.json"
+   },
+   "notes": [
+    "no session log: the session's pre-unit stages are in powered_other",
+    "no unit log start: unit spawn + demo import lumped in unit_spawn"
+   ]
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T18:58:29.949Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: W1's error stepped -0.55 deg in one tick (over 0.45 + 0.03 for a reply 1.1 ms late), the board itself -1.08 deg away from its command: the wrist lost",
+   "next_first_attempt_utc": "2026-12-02T19:25:03.544Z",
+   "total_s": 1593.6,
+   "planned_hold_s": 121.0,
+   "restart_overhead_s": 1472.6,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 39.1,
+    "unit_and_launcher_teardown": 27.0,
+    "loop_bookkeeping": 1.0,
+    "return_home_keep_out_look": 34.9,
+    "return_home_process_start_and_plan": 2.7,
+    "return_home_motion_and_close": 399.6,
+    "return_home_runner_admission_other": 37.8,
+    "loop_backoff_sleep": 13.0,
+    "arm_busy_wait": 121.0,
+    "refused_or_empty_sessions": 642.0,
+    "unit_spawn": 74.0,
+    "demo_background_capture": 23.3,
+    "preview_spawn_import": 12.8,
+    "preview_prerequisites": 10.6,
+    "preview_look": 8.4,
+    "preview_preflight": 16.9,
+    "preview_other": 11.1,
+    "go_gate_and_powered_import": 3.9,
+    "powered_prerequisites": 12.5,
+    "powered_camera_and_models": 4.1,
+    "powered_look": 8.8,
+    "powered_preflight": 21.0,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 16.9,
+    "first_cycle_approach": 25.4,
+    "first_cycle_look": 9.7,
+    "powered_other": 14.4
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_185431",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_192142",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_185431/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_192142/profile.trace.json",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T185943258184Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_190020"
+    ],
+    "refused_sessions": [
+     {
+      "session": 4,
+      "seconds": 0.0,
+      "why": "arm owned by another",
+      "run": null
+     },
+     {
+      "session": 5,
+      "seconds": 0.0,
+      "why": "arm owned by another",
+      "run": null
+     },
+     {
+      "session": 6,
+      "seconds": 642.0,
+      "why": "supply busy",
+      "run": null
+     }
+    ],
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_192142/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_192142/profile.trace.json"
+   },
+   "notes": [
+    "no session log: the session's pre-unit stages are in powered_other",
+    "no unit log start: unit spawn + demo import lumped in unit_spawn"
+   ]
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T19:25:03.965Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: W1's error stepped -0.58 deg in one tick (over 0.45 + 0.01 for a reply 0.5 ms late), the board itself -0.98 deg away from its command: the wrist lost",
+   "next_first_attempt_utc": "2026-12-02T19:38:59.731Z",
+   "total_s": 835.8,
+   "planned_hold_s": 60.0,
+   "restart_overhead_s": 775.8,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 38.1,
+    "unit_and_launcher_teardown": 29.0,
+    "loop_bookkeeping": 1.0,
+    "return_home_keep_out_look": 36.3,
+    "return_home_process_start_and_plan": 3.0,
+    "return_home_motion_and_close": 288.8,
+    "return_home_runner_admission_other": 39.9,
+    "loop_backoff_sleep": 6.0,
+    "arm_busy_wait": 60.0,
+    "unit_spawn": 139.0,
+    "demo_background_capture": 22.5,
+    "preview_spawn_import": 8.3,
+    "preview_prerequisites": 8.4,
+    "preview_look": 8.6,
+    "preview_preflight": 16.4,
+    "preview_other": 10.3,
+    "go_gate_and_powered_import": 4.6,
+    "powered_prerequisites": 12.3,
+    "powered_camera_and_models": 4.3,
+    "powered_look": 9.6,
+    "powered_preflight": 21.1,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 16.3,
+    "first_cycle_approach": 25.4,
+    "first_cycle_look": 9.4,
+    "powered_other": 15.8
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_192142",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_193545",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_192142/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_193545/profile.trace.json",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T192617439126Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_192655"
+    ],
+    "refused_sessions": [
+     {
+      "session": 8,
+      "seconds": 0.0,
+      "why": "arm owned by another",
+      "run": null
+     }
+    ],
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_193545/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_193545/profile.trace.json"
+   },
+   "notes": [
+    "no session log: the session's pre-unit stages are in powered_other",
+    "no unit log start: unit spawn + demo import lumped in unit_spawn"
+   ]
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T19:39:00.157Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: W1's error stepped -0.64 deg in one tick (over 0.45 + 0.02 for a reply 0.8 ms late), the board itself -1.04 deg away from its command: the wrist lost",
+   "next_first_attempt_utc": "2026-12-02T21:02:40.123Z",
+   "total_s": 5020.0,
+   "planned_hold_s": 3747.0,
+   "restart_overhead_s": 1273.0,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 37.8,
+    "unit_and_launcher_teardown": 28.1,
+    "return_home_keep_out_look": 28.8,
+    "return_home_process_start_and_plan": 1.2,
+    "return_home_motion_and_close": 424.3,
+    "return_home_runner_admission_other": 39.8,
+    "loop_backoff_sleep": 6.0,
+    "operator_pause_hold": 3747.0,
+    "unit_spawn": 497.0,
+    "demo_background_capture": 20.4,
+    "preview_spawn_import": 8.2,
+    "preview_prerequisites": 10.8,
+    "preview_look": 9.5,
+    "preview_preflight": 16.2,
+    "preview_other": 16.4,
+    "go_gate_and_powered_import": 3.4,
+    "powered_prerequisites": 9.7,
+    "powered_camera_and_models": 4.4,
+    "powered_look": 11.1,
+    "powered_preflight": 19.8,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 17.6,
+    "first_cycle_approach": 24.9,
+    "first_cycle_look": 12.9,
+    "powered_other": 23.1
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_193545",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_205910",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_193545/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_205910/profile.trace.json",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T194012943676Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_194043"
+    ],
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_205910/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_205910/profile.trace.json"
+   },
+   "notes": [
+    "no session log: the session's pre-unit stages are in powered_other",
+    "no unit log start: unit spawn + demo import lumped in unit_spawn"
+   ]
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T21:06:19.277Z",
+   "prev_last_outcome": "stopped / FirstGraspStopped at first grasp",
+   "prev_result": "FirstGraspStopped: hold empty->park: 21 five-bar samples outside the envelope; first at t=0.84 s: (j2, c1) (158.12, -101.28) deg is outside the valid region: va",
+   "next_first_attempt_utc": "2026-12-02T21:21:32.772Z",
+   "total_s": 913.5,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 913.5,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 24.3,
+    "unit_and_launcher_teardown": 69.4,
+    "loop_bookkeeping": 3.0,
+    "return_home_keep_out_look": 38.3,
+    "return_home_process_start_and_plan": 3.0,
+    "return_home_motion_and_close": 449.3,
+    "return_home_runner_admission_other": 39.5,
+    "unit_spawn": 71.0,
+    "demo_background_capture": 25.4,
+    "preview_spawn_import": 8.5,
+    "preview_prerequisites": 8.0,
+    "preview_look": 10.8,
+    "preview_preflight": 16.4,
+    "preview_other": 10.0,
+    "go_gate_and_powered_import": 3.3,
+    "powered_prerequisites": 9.7,
+    "powered_camera_and_models": 4.3,
+    "powered_look": 10.5,
+    "powered_preflight": 19.9,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 15.5,
+    "first_cycle_approach": 24.1,
+    "first_cycle_look": 31.3,
+    "powered_other": 16.5
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_205910",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_211757",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_205910/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_211757/profile.trace.json",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T210755413059Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_210835"
+    ],
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_211757/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_211757/profile.trace.json"
+   },
+   "notes": [
+    "no session log: the session's pre-unit stages are in powered_other",
+    "no unit log start: unit spawn + demo import lumped in unit_spawn"
+   ]
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T21:22:46.059Z",
+   "prev_last_outcome": "missed / dropped during the lift (no hold)",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-02T21:57:33.774Z",
+   "total_s": 2087.7,
+   "planned_hold_s": 345.0,
+   "restart_overhead_s": 1742.7,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 6.8,
+    "unit_and_launcher_teardown": 28.1,
+    "return_home_keep_out_look": 41.5,
+    "return_home_motion_and_close": 23.5,
+    "return_home_runner_admission_other": 33.9,
+    "loop_backoff_sleep": 18.0,
+    "operator_pause_hold": 345.0,
+    "refused_or_empty_sessions": 1001.0,
+    "unit_spawn": 90.0,
+    "demo_background_capture": 26.7,
+    "preview_spawn_import": 11.8,
+    "preview_prerequisites": 10.1,
+    "preview_look": 9.2,
+    "preview_preflight": 22.7,
+    "preview_other": 14.8,
+    "go_gate_and_powered_import": 4.0,
+    "powered_prerequisites": 15.5,
+    "powered_camera_and_models": 4.3,
+    "powered_look": 8.8,
+    "powered_preflight": 22.7,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 15.5,
+    "first_cycle_approach": 24.4,
+    "first_cycle_look": 291.7,
+    "powered_other": 16.1
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_211757",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_214914",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_211757/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_214914/profile.trace.json",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T214605178018Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_214648"
+    ],
+    "refused_sessions": [
+     {
+      "session": 3,
+      "seconds": 649.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_213050"
+     },
+     {
+      "session": 4,
+      "seconds": 352.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_214210"
+     }
+    ],
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_214914/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_214914/profile.trace.json"
+   },
+   "notes": [
+    "no session log: the session's pre-unit stages are in powered_other",
+    "no unit log start: unit spawn + demo import lumped in unit_spawn"
+   ]
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T22:07:56.042Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 10.1 mm - claw/closed on air (jaw 0.006 of the span from its target)",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-02T22:53:45.488Z",
+   "total_s": 2749.4,
+   "planned_hold_s": 396.0,
+   "restart_overhead_s": 2353.4,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 7.6,
+    "unit_and_launcher_teardown": 19.3,
+    "loop_bookkeeping": 3.0,
+    "return_home_keep_out_look": 64.7,
+    "return_home_process_start_and_plan": 2.8,
+    "return_home_motion_and_close": 597.0,
+    "return_home_runner_admission_other": 63.4,
+    "return_home_refused_retry_sleep": 62.0,
+    "loop_backoff_sleep": 10.0,
+    "operator_pause_hold": 396.0,
+    "refused_or_empty_sessions": 1242.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 49.0,
+    "launcher_flags_and_argv_check": 20.0,
+    "booking_and_film": 2.0,
+    "unit_spawn": 12.0,
+    "demo_import_and_prereqs": 13.0,
+    "demo_background_capture": 25.5,
+    "preview_spawn_import": 8.4,
+    "preview_prerequisites": 10.4,
+    "preview_look": 8.8,
+    "preview_preflight": 14.9,
+    "preview_other": 12.2,
+    "go_gate_and_powered_import": 4.0,
+    "powered_prerequisites": 9.5,
+    "powered_camera_and_models": 5.6,
+    "powered_look": 8.1,
+    "powered_preflight": 17.8,
+    "hand_off_from_arm_hold": 1.5,
+    "bus_open_configcheck": 15.4,
+    "first_cycle_approach": 22.7,
+    "first_cycle_look": 7.3,
+    "powered_other": 12.4
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_214914",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_225041",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_214914/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_225041/profile.trace.json",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T223554141623Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_223635",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T224753675645Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_224820"
+    ],
+    "refused_sessions": [
+     {
+      "session": 1,
+      "seconds": 1242.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_221646"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_224904/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_224904.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_225041/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_225041/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T22:56:50.610Z",
+   "prev_last_outcome": "success / None",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-02T23:11:27.609Z",
+   "total_s": 877.0,
+   "planned_hold_s": 386.0,
+   "restart_overhead_s": 491.0,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 6.7,
+    "unit_and_launcher_teardown": 29.7,
+    "loop_bookkeeping": 3.0,
+    "return_home_keep_out_look": 41.0,
+    "return_home_motion_and_close": 4.8,
+    "return_home_runner_admission_other": 38.2,
+    "loop_backoff_sleep": 21.0,
+    "operator_pause_hold": 386.0,
+    "refused_or_empty_sessions": 1.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 25.0,
+    "launcher_flags_and_argv_check": 17.0,
+    "booking_and_film": 2.0,
+    "unit_spawn": 11.0,
+    "demo_import_and_prereqs": 17.0,
+    "demo_background_capture": 39.0,
+    "preview_spawn_import": 15.9,
+    "preview_prerequisites": 11.4,
+    "preview_look": 12.6,
+    "preview_preflight": 17.7,
+    "preview_other": 16.4,
+    "go_gate_and_powered_import": 4.9,
+    "powered_prerequisites": 19.4,
+    "powered_camera_and_models": 6.4,
+    "powered_look": 10.7,
+    "powered_preflight": 20.6,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 16.6,
+    "first_cycle_approach": 26.1,
+    "first_cycle_look": 38.9,
+    "powered_other": 14.3
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_225041",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_230655",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_225041/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_230655/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_224904/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261202T230355863276Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_230438"
+    ],
+    "refused_sessions": [
+     {
+      "session": 3,
+      "seconds": 0.0,
+      "why": "low memory",
+      "run": null
+     },
+     {
+      "session": 4,
+      "seconds": 1.0,
+      "why": "low memory",
+      "run": null
+     },
+     {
+      "session": 5,
+      "seconds": 0.0,
+      "why": "low memory",
+      "run": null
+     },
+     {
+      "session": 6,
+      "seconds": 0.0,
+      "why": "low memory",
+      "run": null
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_230542/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_230542.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_230655/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_230655/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-02T23:11:56.871Z",
+   "prev_last_outcome": "missed / dropped during the lift (no hold)",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-03T00:26:32.544Z",
+   "total_s": 4475.7,
+   "planned_hold_s": 4169.0,
+   "restart_overhead_s": 306.7,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 6.7,
+    "unit_and_launcher_teardown": 28.5,
+    "loop_bookkeeping": 1.0,
+    "loop_backoff_sleep": 5.0,
+    "operator_pause_hold": 4169.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 70.0,
+    "launcher_flags_and_argv_check": 10.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 11.0,
+    "demo_import_and_prereqs": 7.0,
+    "demo_background_capture": 18.7,
+    "preview_spawn_import": 10.1,
+    "preview_prerequisites": 7.2,
+    "preview_look": 5.2,
+    "preview_preflight": 19.0,
+    "preview_other": 26.1,
+    "go_gate_and_powered_import": 6.4,
+    "powered_prerequisites": 5.3,
+    "powered_camera_and_models": 11.8,
+    "powered_look": 4.9,
+    "powered_preflight": 3.9,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 18.5,
+    "first_cycle_approach": 7.8,
+    "first_cycle_look": 3.9,
+    "powered_other": 15.4
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_230655",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_002347",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_230655/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_002347/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_230542/session.log",
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_002207/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_002207.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_002347/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_002347/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T00:36:13.137Z",
+   "prev_last_outcome": "success / None",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-03T00:43:19.690Z",
+   "total_s": 426.6,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 426.6,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 6.5,
+    "unit_and_launcher_teardown": 26.4,
+    "loop_bookkeeping": 1.0,
+    "loop_backoff_sleep": 60.0,
+    "refused_or_empty_sessions": 183.0,
+    "launcher_belt_look": 11.0,
+    "launcher_flags_and_argv_check": 6.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 11.0,
+    "demo_import_and_prereqs": 6.0,
+    "demo_background_capture": 13.6,
+    "preview_spawn_import": 5.1,
+    "preview_prerequisites": 5.0,
+    "preview_look": 4.7,
+    "preview_preflight": 3.0,
+    "preview_other": 1.7,
+    "go_gate_and_powered_import": 2.2,
+    "powered_prerequisites": 5.3,
+    "powered_camera_and_models": 8.8,
+    "powered_look": 4.6,
+    "powered_preflight": 3.7,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.4,
+    "first_cycle_approach": 8.8,
+    "first_cycle_look": 2.2,
+    "powered_other": 29.1
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_002347",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_004125",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_002347/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_004125/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_002207/session.log",
+    "refused_sessions": [
+     {
+      "session": 2,
+      "seconds": 36.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 3,
+      "seconds": 13.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 4,
+      "seconds": 12.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 5,
+      "seconds": 12.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 6,
+      "seconds": 13.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 7,
+      "seconds": 11.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 8,
+      "seconds": 16.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 9,
+      "seconds": 15.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 10,
+      "seconds": 12.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 11,
+      "seconds": 16.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 12,
+      "seconds": 16.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 13,
+      "seconds": 11.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_004050/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_004050.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_004125/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_004125/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T00:50:29.690Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 13.3 mm - claw/closed on air (jaw 0.000 of the span from its target)",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-03T00:57:27.325Z",
+   "total_s": 417.6,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 417.6,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 6.6,
+    "unit_and_launcher_teardown": 27.7,
+    "loop_bookkeeping": 6.0,
+    "return_home_keep_out_look": 38.3,
+    "return_home_process_start_and_plan": 20.6,
+    "return_home_motion_and_close": 5.5,
+    "return_home_runner_admission_other": 37.6,
+    "return_home_refused_retry_sleep": 65.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 27.0,
+    "launcher_flags_and_argv_check": 25.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 11.0,
+    "demo_import_and_prereqs": 7.0,
+    "demo_background_capture": 16.7,
+    "preview_spawn_import": 5.9,
+    "preview_prerequisites": 5.3,
+    "preview_look": 5.2,
+    "preview_preflight": 12.1,
+    "preview_other": 3.1,
+    "go_gate_and_powered_import": 1.6,
+    "powered_prerequisites": 5.4,
+    "powered_camera_and_models": 12.6,
+    "powered_look": 5.9,
+    "powered_preflight": 3.9,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.4,
+    "first_cycle_approach": 8.6,
+    "first_cycle_look": 6.9,
+    "powered_other": 28.3
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_004125",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_005509",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_004125/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_005509/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_004050/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T005109579779Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T005236819572Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_005255"
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_005357/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_005357.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_005509/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_005509/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T01:05:11.468Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.151 s; a controlled stop: J2 and C1 held where they were, J1 left as it was (no brake); each board alone",
+   "next_first_attempt_utc": "2026-12-03T01:20:22.651Z",
+   "total_s": 911.2,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 911.2,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 16.7,
+    "unit_and_launcher_teardown": 25.8,
+    "loop_bookkeeping": 1.0,
+    "return_home_keep_out_look": 15.5,
+    "return_home_motion_and_close": 454.6,
+    "return_home_runner_admission_other": 34.9,
+    "loop_backoff_sleep": 5.0,
+    "refused_or_empty_sessions": 198.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 35.0,
+    "launcher_flags_and_argv_check": 6.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 7.0,
+    "demo_background_capture": 14.9,
+    "preview_spawn_import": 4.8,
+    "preview_prerequisites": 5.1,
+    "preview_look": 5.0,
+    "preview_preflight": 2.8,
+    "preview_other": 1.4,
+    "go_gate_and_powered_import": 1.9,
+    "powered_prerequisites": 5.4,
+    "powered_camera_and_models": 3.7,
+    "powered_look": 5.2,
+    "powered_preflight": 4.3,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 14.9,
+    "first_cycle_approach": 7.9,
+    "first_cycle_look": 3.8,
+    "powered_other": 17.1
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_005509",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_011843",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_005509/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_011843/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_005357/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T010555349203Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_010612"
+    ],
+    "refused_sessions": [
+     {
+      "session": 16,
+      "seconds": 198.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_011505"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_011743/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_011743.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_011843/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_011843/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T01:28:58.264Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 2.3 mm - claw/closed on air (jaw 0.003 of the span from its target)",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-03T01:52:46.882Z",
+   "total_s": 1428.6,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 1428.6,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 43.2,
+    "unit_and_launcher_teardown": 26.6,
+    "loop_backoff_sleep": 128.0,
+    "refused_or_empty_sessions": 768.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 41.0,
+    "launcher_flags_and_argv_check": 7.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 7.0,
+    "demo_background_capture": 13.7,
+    "preview_spawn_import": 4.8,
+    "preview_prerequisites": 4.5,
+    "preview_look": 4.9,
+    "preview_preflight": 81.9,
+    "preview_other": 46.5,
+    "go_gate_and_powered_import": 4.7,
+    "powered_prerequisites": 9.8,
+    "powered_camera_and_models": 17.4,
+    "powered_look": 5.3,
+    "powered_preflight": 1.6,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 17.9,
+    "first_cycle_approach": 8.0,
+    "first_cycle_look": 135.1,
+    "powered_other": 38.3
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_011843",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_014611",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_011843/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_014611/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_011743/session.log",
+    "refused_sessions": [
+     {
+      "session": 18,
+      "seconds": 13.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 19,
+      "seconds": 7.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 20,
+      "seconds": 7.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 21,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 22,
+      "seconds": 87.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": null
+     },
+     {
+      "session": 23,
+      "seconds": 12.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 24,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 25,
+      "seconds": 7.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 26,
+      "seconds": 6.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 27,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 28,
+      "seconds": 7.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 29,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 30,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 31,
+      "seconds": 90.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": null
+     },
+     {
+      "session": 32,
+      "seconds": 11.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 33,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 34,
+      "seconds": 150.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_013657"
+     },
+     {
+      "session": 35,
+      "seconds": 11.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 36,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 37,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 38,
+      "seconds": 7.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 39,
+      "seconds": 145.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_014026"
+     },
+     {
+      "session": 40,
+      "seconds": 20.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 41,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 42,
+      "seconds": 116.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": null
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_014504/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_014504.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_014611/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_014611/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T02:03:11.254Z",
+   "prev_last_outcome": "success / None",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-03T02:10:28.445Z",
+   "total_s": 437.2,
+   "planned_hold_s": 10.0,
+   "restart_overhead_s": 427.2,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 12.2,
+    "unit_and_launcher_teardown": 27.5,
+    "operator_pause_hold": 10.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 26.0,
+    "launcher_flags_and_argv_check": 6.0,
+    "booking_and_film": 242.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 7.0,
+    "demo_background_capture": 12.8,
+    "preview_spawn_import": 4.6,
+    "preview_prerequisites": 5.4,
+    "preview_look": 5.6,
+    "preview_preflight": 4.1,
+    "preview_other": 2.1,
+    "go_gate_and_powered_import": 2.9,
+    "powered_prerequisites": 8.5,
+    "powered_camera_and_models": 5.3,
+    "powered_look": 5.8,
+    "powered_preflight": 7.7,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.0,
+    "first_cycle_approach": 7.7,
+    "first_cycle_look": 4.4,
+    "powered_other": 2.1
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_014611",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_020853",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_014611/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_020853/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_014504/session.log",
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_020401/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_020401.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_020853/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_020853/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T02:22:20.907Z",
+   "prev_last_outcome": "success / None",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-03T02:27:47.136Z",
+   "total_s": 326.2,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 326.2,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 7.5,
+    "unit_and_launcher_teardown": 26.6,
+    "launcher_belt_look": 32.0,
+    "launcher_flags_and_argv_check": 7.0,
+    "booking_and_film": 131.0,
+    "unit_spawn": 11.0,
+    "demo_import_and_prereqs": 6.0,
+    "demo_background_capture": 14.3,
+    "preview_spawn_import": 4.7,
+    "preview_prerequisites": 4.8,
+    "preview_look": 5.2,
+    "preview_preflight": 13.6,
+    "preview_other": 1.4,
+    "go_gate_and_powered_import": 3.2,
+    "powered_prerequisites": 5.1,
+    "powered_camera_and_models": 3.7,
+    "powered_look": 5.2,
+    "powered_preflight": 3.9,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.0,
+    "first_cycle_approach": 7.5,
+    "first_cycle_look": 14.7,
+    "powered_other": 1.4
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_020853",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_022602",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_020853/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_022602/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_020401/session.log",
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_022255/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_022255.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_022602/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_022602/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T02:44:01.177Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 25.0 mm - claw/closed on air (jaw 0.002 of the span from its target)",
+   "prev_result": "complete",
+   "next_first_attempt_utc": "2026-12-03T02:47:55.802Z",
+   "total_s": 234.6,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 234.6,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 11.6,
+    "unit_and_launcher_teardown": 15.2,
+    "launcher_belt_look": 29.0,
+    "launcher_flags_and_argv_check": 10.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 9.0,
+    "demo_background_capture": 17.0,
+    "preview_spawn_import": 5.9,
+    "preview_prerequisites": 5.6,
+    "preview_look": 6.1,
+    "preview_preflight": 21.9,
+    "preview_other": 10.6,
+    "go_gate_and_powered_import": 3.9,
+    "powered_prerequisites": 5.5,
+    "powered_camera_and_models": 13.8,
+    "powered_look": 5.2,
+    "powered_preflight": 9.1,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.3,
+    "first_cycle_approach": 7.6,
+    "first_cycle_look": 18.0,
+    "powered_other": 2.0
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_022602",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_024527",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_022602/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_024527/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_022255/session.log",
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_024428/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_024428.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_024527/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_024527/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T03:05:20.331Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.151 s; a controlled stop: J2 and C1 held where they were, J1 left as it was (no brake); each board alone",
+   "next_first_attempt_utc": "2026-12-03T03:20:02.355Z",
+   "total_s": 882.0,
+   "planned_hold_s": 25.0,
+   "restart_overhead_s": 857.0,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 23.4,
+    "unit_and_launcher_teardown": 18.2,
+    "loop_bookkeeping": 1.0,
+    "return_home_keep_out_look": 17.9,
+    "return_home_motion_and_close": 424.8,
+    "return_home_runner_admission_other": 34.3,
+    "loop_backoff_sleep": 11.0,
+    "operator_pause_hold": 25.0,
+    "refused_or_empty_sessions": 184.0,
+    "launcher_belt_look": 33.0,
+    "launcher_flags_and_argv_check": 6.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 6.0,
+    "demo_background_capture": 14.5,
+    "preview_spawn_import": 5.6,
+    "preview_prerequisites": 4.5,
+    "preview_look": 5.0,
+    "preview_preflight": 3.0,
+    "preview_other": 1.6,
+    "go_gate_and_powered_import": 2.7,
+    "powered_prerequisites": 5.1,
+    "powered_camera_and_models": 5.3,
+    "powered_look": 5.0,
+    "powered_preflight": 4.4,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.1,
+    "first_cycle_approach": 8.8,
+    "first_cycle_look": 3.0,
+    "powered_other": 1.4
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_024527",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_031836",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_024527/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_031836/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_024428/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T030608365964Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_030627"
+    ],
+    "refused_sessions": [
+     {
+      "session": 47,
+      "seconds": 184.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_031506"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_031740/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_031740.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_031836/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_031836/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T03:26:01.016Z",
+   "prev_last_outcome": "stopped / guard trip",
+   "prev_result": "StageStopped: park->hover: the host loop aborted: t=372.49s: (j2, c1) (157.68, -129.23) deg: collision l2_tube x j1_drive (-1.1 mm)",
+   "next_first_attempt_utc": "2026-12-03T03:31:13.523Z",
+   "total_s": 312.5,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 312.5,
+   "ended_by_trip": false,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 3.7,
+    "unit_and_launcher_teardown": 26.3,
+    "loop_bookkeeping": 2.0,
+    "return_home_keep_out_look": 17.1,
+    "return_home_motion_and_close": 64.2,
+    "return_home_runner_admission_other": 34.8,
+    "loop_backoff_sleep": 10.0,
+    "refused_or_empty_sessions": 25.0,
+    "launcher_belt_look": 11.0,
+    "launcher_flags_and_argv_check": 6.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 11.0,
+    "demo_import_and_prereqs": 6.0,
+    "demo_background_capture": 17.5,
+    "preview_spawn_import": 7.4,
+    "preview_prerequisites": 6.8,
+    "preview_look": 5.3,
+    "preview_preflight": 2.9,
+    "preview_other": 1.7,
+    "go_gate_and_powered_import": 2.3,
+    "powered_prerequisites": 6.6,
+    "powered_camera_and_models": 5.2,
+    "powered_look": 5.3,
+    "powered_preflight": 4.8,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.2,
+    "first_cycle_approach": 8.0,
+    "first_cycle_look": 2.6,
+    "powered_other": 1.6
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_031836",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_032939",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_031836/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_032939/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_031740/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T032633076878Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_032651"
+    ],
+    "refused_sessions": [
+     {
+      "session": 49,
+      "seconds": 12.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 50,
+      "seconds": 13.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_032904/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_032904.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_032939/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_032939/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T03:52:54.570Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.151 s; a controlled stop: J2 and C1 held where they were, J1 left as it was (no brake); each board alone",
+   "next_first_attempt_utc": "2026-12-03T03:58:22.275Z",
+   "total_s": 327.7,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 327.7,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 21.2,
+    "unit_and_launcher_teardown": 16.2,
+    "loop_bookkeeping": 1.0,
+    "return_home_keep_out_look": 16.3,
+    "return_home_motion_and_close": 100.7,
+    "return_home_runner_admission_other": 35.1,
+    "launcher_belt_look": 28.0,
+    "launcher_flags_and_argv_check": 5.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 6.0,
+    "demo_background_capture": 14.0,
+    "preview_spawn_import": 5.5,
+    "preview_prerequisites": 4.8,
+    "preview_look": 5.5,
+    "preview_preflight": 3.1,
+    "preview_other": 1.5,
+    "go_gate_and_powered_import": 3.1,
+    "powered_prerequisites": 5.1,
+    "powered_camera_and_models": 4.0,
+    "powered_look": 5.1,
+    "powered_preflight": 4.4,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.3,
+    "first_cycle_approach": 7.6,
+    "first_cycle_look": 5.4,
+    "powered_other": 1.6
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_032939",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_035655",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_032939/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_035655/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_032904/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T035333824912Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_035351"
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_035605/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_035605.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_035655/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_035655/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T04:12:46.976Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 39.9 mm - claw/closed on air (jaw 0.010 of the span from its target)",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.151 s; J2 and C1 braked, J1 left as it was, CAN [14, 15, 16] braked with them; each board alone after th",
+   "next_first_attempt_utc": "2026-12-03T04:19:25.248Z",
+   "total_s": 398.3,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 398.3,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 36.9,
+    "unit_and_launcher_teardown": 15.1,
+    "return_home_keep_out_look": 13.6,
+    "return_home_motion_and_close": 105.4,
+    "return_home_runner_admission_other": 36.0,
+    "loop_backoff_sleep": 6.0,
+    "launcher_belt_look": 30.0,
+    "launcher_flags_and_argv_check": 6.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 6.0,
+    "demo_background_capture": 13.0,
+    "preview_spawn_import": 5.1,
+    "preview_prerequisites": 5.0,
+    "preview_look": 10.9,
+    "preview_preflight": 6.7,
+    "preview_other": 1.6,
+    "go_gate_and_powered_import": 2.2,
+    "powered_prerequisites": 5.3,
+    "powered_camera_and_models": 4.7,
+    "powered_look": 8.8,
+    "powered_preflight": 6.7,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.2,
+    "first_cycle_approach": 7.8,
+    "first_cycle_look": 36.2,
+    "powered_other": 1.7
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_035655",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_041713",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_035655/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_041713/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_035605/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T041345461084Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_041400"
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_041620/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_041620.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_041713/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_041713/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T04:26:49.380Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.151 s; a controlled stop: J2 and C1 held where they were, J1 left as it was (no brake); each board alone",
+   "next_first_attempt_utc": "2026-12-03T04:38:13.148Z",
+   "total_s": 683.8,
+   "planned_hold_s": 45.0,
+   "restart_overhead_s": 638.8,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 25.4,
+    "unit_and_launcher_teardown": 29.2,
+    "loop_bookkeeping": 1.0,
+    "return_home_keep_out_look": 28.7,
+    "return_home_motion_and_close": 116.8,
+    "return_home_runner_admission_other": 36.5,
+    "loop_backoff_sleep": 46.0,
+    "operator_pause_hold": 45.0,
+    "refused_or_empty_sessions": 186.0,
+    "launcher_belt_look": 29.0,
+    "launcher_flags_and_argv_check": 8.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 8.0,
+    "demo_background_capture": 19.2,
+    "preview_spawn_import": 6.0,
+    "preview_prerequisites": 6.1,
+    "preview_look": 9.7,
+    "preview_preflight": 4.2,
+    "preview_other": 1.6,
+    "go_gate_and_powered_import": 3.2,
+    "powered_prerequisites": 6.3,
+    "powered_camera_and_models": 5.0,
+    "powered_look": 9.0,
+    "powered_preflight": 6.0,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.3,
+    "first_cycle_approach": 7.6,
+    "first_cycle_look": 11.0,
+    "powered_other": 1.6
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_041713",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_043620",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_041713/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_043620/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_041620/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T042751264558Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_042821"
+    ],
+    "refused_sessions": [
+     {
+      "session": 54,
+      "seconds": 124.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": null
+     },
+     {
+      "session": 55,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 56,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 57,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 58,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 59,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 60,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 61,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_043524/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_043524.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_043620/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_043620/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T04:38:49.831Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.151 s; a controlled stop: J2 and C1 held where they were, J1 left as it was (no brake); each board alone",
+   "next_first_attempt_utc": "2026-12-03T04:45:01.584Z",
+   "total_s": 371.8,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 371.8,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 20.3,
+    "unit_and_launcher_teardown": 23.8,
+    "loop_bookkeeping": 1.0,
+    "return_home_keep_out_look": 17.1,
+    "return_home_motion_and_close": 111.7,
+    "return_home_runner_admission_other": 36.2,
+    "loop_backoff_sleep": 5.0,
+    "launcher_belt_look": 42.0,
+    "launcher_flags_and_argv_check": 7.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 6.0,
+    "demo_background_capture": 15.1,
+    "preview_spawn_import": 4.6,
+    "preview_prerequisites": 5.1,
+    "preview_look": 7.2,
+    "preview_preflight": 4.4,
+    "preview_other": 1.7,
+    "go_gate_and_powered_import": 2.1,
+    "powered_prerequisites": 4.8,
+    "powered_camera_and_models": 3.8,
+    "powered_look": 7.1,
+    "powered_preflight": 5.3,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.3,
+    "first_cycle_approach": 7.5,
+    "first_cycle_look": 3.7,
+    "powered_other": 1.5
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_043620",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_044331",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_043620/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_044331/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_043524/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T043940845285Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_043959"
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_044225/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_044225.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_044331/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_044331/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T04:47:15.581Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.151 s; a controlled stop: J2 and C1 held where they were, J1 left as it was (no brake); each board alone",
+   "next_first_attempt_utc": "2026-12-03T05:00:14.998Z",
+   "total_s": 779.4,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 779.4,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 23.0,
+    "unit_and_launcher_teardown": 27.4,
+    "return_home_keep_out_look": 31.5,
+    "return_home_process_start_and_plan": 0.5,
+    "return_home_motion_and_close": 150.0,
+    "return_home_runner_admission_other": 40.0,
+    "loop_backoff_sleep": 90.0,
+    "refused_or_empty_sessions": 245.0,
+    "launcher_belt_look": 41.0,
+    "launcher_flags_and_argv_check": 10.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 11.0,
+    "demo_import_and_prereqs": 7.0,
+    "demo_background_capture": 16.2,
+    "preview_spawn_import": 4.8,
+    "preview_prerequisites": 5.4,
+    "preview_look": 7.9,
+    "preview_preflight": 4.9,
+    "preview_other": 2.0,
+    "go_gate_and_powered_import": 2.6,
+    "powered_prerequisites": 5.7,
+    "powered_camera_and_models": 4.9,
+    "powered_look": 6.9,
+    "powered_preflight": 5.9,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.2,
+    "first_cycle_approach": 7.9,
+    "first_cycle_look": 8.8,
+    "powered_other": 1.5
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_044331",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_045833",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_044331/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_045833/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_044225/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T044812722160Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_044846"
+    ],
+    "refused_sessions": [
+     {
+      "session": 64,
+      "seconds": 19.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 65,
+      "seconds": 94.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": null
+     },
+     {
+      "session": 66,
+      "seconds": 11.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 67,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 68,
+      "seconds": 10.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 69,
+      "seconds": 10.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 70,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 71,
+      "seconds": 10.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 72,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 73,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 74,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 75,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 76,
+      "seconds": 11.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 77,
+      "seconds": 10.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 78,
+      "seconds": 9.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 79,
+      "seconds": 8.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_045723/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_045723.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_045833/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_045833/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T05:04:14.786Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.151 s; a controlled stop: J2 and C1 held where they were, J1 left as it was (no brake); each board alone",
+   "next_first_attempt_utc": "2026-12-03T05:10:44.026Z",
+   "total_s": 389.2,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 389.2,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 23.6,
+    "unit_and_launcher_teardown": 27.6,
+    "loop_bookkeeping": 1.0,
+    "return_home_keep_out_look": 22.2,
+    "return_home_motion_and_close": 116.8,
+    "return_home_runner_admission_other": 37.0,
+    "launcher_belt_look": 16.0,
+    "launcher_flags_and_argv_check": 8.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 11.0,
+    "demo_import_and_prereqs": 8.0,
+    "demo_background_capture": 15.1,
+    "preview_spawn_import": 8.1,
+    "preview_prerequisites": 8.1,
+    "preview_look": 11.3,
+    "preview_preflight": 4.3,
+    "preview_other": 2.2,
+    "go_gate_and_powered_import": 2.9,
+    "powered_prerequisites": 6.9,
+    "powered_camera_and_models": 5.1,
+    "powered_look": 13.7,
+    "powered_preflight": 7.0,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.8,
+    "first_cycle_approach": 8.8,
+    "first_cycle_look": 4.6,
+    "powered_other": 1.9
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_045833",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_050847",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_045833/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_050847/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_045723/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T050507694594Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_050531"
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_050803/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_050803.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_050847/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_050847/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T05:15:50.951Z",
+   "prev_last_outcome": "success / None",
+   "prev_result": "PlantTrip: CAN 12 mode 11 fault 104; J2 and C1 braked, J1 left as it was, CAN [14, 15, 16] braked with them",
+   "next_first_attempt_utc": "2026-12-03T05:35:03.970Z",
+   "total_s": 1153.0,
+   "planned_hold_s": 40.0,
+   "restart_overhead_s": 1113.0,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 19.4,
+    "unit_and_launcher_teardown": 26.6,
+    "loop_bookkeeping": 2.0,
+    "return_home_keep_out_look": 19.5,
+    "return_home_process_start_and_plan": 2.3,
+    "return_home_motion_and_close": 125.0,
+    "return_home_runner_admission_other": 142.2,
+    "loop_backoff_sleep": 5.0,
+    "operator_pause_hold": 40.0,
+    "refused_or_empty_sessions": 409.0,
+    "launcher_belt_look": 111.0,
+    "launcher_flags_and_argv_check": 21.0,
+    "booking_and_film": 2.0,
+    "unit_spawn": 11.0,
+    "demo_import_and_prereqs": 20.0,
+    "demo_background_capture": 20.5,
+    "preview_spawn_import": 10.6,
+    "preview_prerequisites": 22.9,
+    "preview_look": 21.6,
+    "preview_preflight": 5.5,
+    "preview_other": 6.8,
+    "go_gate_and_powered_import": 6.0,
+    "powered_prerequisites": 17.5,
+    "powered_camera_and_models": 12.2,
+    "powered_look": 21.3,
+    "powered_preflight": 8.2,
+    "hand_off_from_arm_hold": 1.5,
+    "bus_open_configcheck": 17.2,
+    "first_cycle_approach": 9.2,
+    "first_cycle_look": 3.4,
+    "powered_other": 12.6
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_050847",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_053147",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_050847/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_053147/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_050803/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T051639544285Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_051737"
+    ],
+    "refused_sessions": [
+     {
+      "session": 82,
+      "seconds": 409.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_052353"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_052902/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_052902.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_053147/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_053147/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T05:35:58.244Z",
+   "prev_last_outcome": "missed / dropped during the lift (no hold)",
+   "prev_result": "PlantTrip: CAN 12 mode 11 fault 0; J2 and C1 braked, J1 left as it was, CAN [14, 15, 16] braked with them",
+   "next_first_attempt_utc": "2026-12-03T06:52:38.592Z",
+   "total_s": 4600.3,
+   "planned_hold_s": 2892.0,
+   "restart_overhead_s": 1708.3,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 66.0,
+    "unit_and_launcher_teardown": 27.7,
+    "loop_bookkeeping": 3.0,
+    "return_home_keep_out_look": 102.3,
+    "return_home_process_start_and_plan": 6.3,
+    "return_home_runner_admission_other": 59.4,
+    "return_home_refused_retry_sleep": 122.0,
+    "loop_backoff_sleep": 15.0,
+    "arm_busy_wait": 480.0,
+    "operator_pause_hold": 2412.0,
+    "refused_or_empty_sessions": 456.0,
+    "launcher_belt_look": 80.0,
+    "launcher_flags_and_argv_check": 83.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 12.0,
+    "demo_import_and_prereqs": 58.0,
+    "demo_background_capture": 16.8,
+    "preview_spawn_import": 17.2,
+    "preview_prerequisites": 77.4,
+    "preview_look": 14.8,
+    "preview_preflight": 9.5,
+    "preview_other": 46.4,
+    "go_gate_and_powered_import": 31.1,
+    "powered_prerequisites": 70.2,
+    "powered_camera_and_models": 5.0,
+    "powered_look": 12.9,
+    "powered_preflight": 10.3,
+    "hand_off_from_arm_hold": 1.5,
+    "bus_open_configcheck": 214.1,
+    "first_cycle_approach": 7.9,
+    "first_cycle_look": 4.3,
+    "powered_other": 77.2
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_053147",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_064222",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_053147/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_064222/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_052902/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T053735410471Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_053837",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T054009761989Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_054054"
+    ],
+    "refused_sessions": [
+     {
+      "session": 1,
+      "seconds": 5.0,
+      "why": "arm owned by another",
+      "run": null
+     },
+     {
+      "session": 2,
+      "seconds": 1.0,
+      "why": "arm owned by another",
+      "run": null
+     },
+     {
+      "session": 3,
+      "seconds": 1.0,
+      "why": "arm owned by another",
+      "run": null
+     },
+     {
+      "session": 4,
+      "seconds": 2.0,
+      "why": "arm owned by another",
+      "run": null
+     },
+     {
+      "session": 5,
+      "seconds": 1.0,
+      "why": "arm owned by another",
+      "run": null
+     },
+     {
+      "session": 6,
+      "seconds": 1.0,
+      "why": "arm owned by another",
+      "run": null
+     },
+     {
+      "session": 7,
+      "seconds": 1.0,
+      "why": "arm owned by another",
+      "run": null
+     },
+     {
+      "session": 8,
+      "seconds": 1.0,
+      "why": "arm owned by another",
+      "run": null
+     },
+     {
+      "session": 9,
+      "seconds": 121.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 10,
+      "seconds": 122.0,
+      "why": "look NONE (no graspable target)",
+      "run": null
+     },
+     {
+      "session": 11,
+      "seconds": 200.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": null
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_063828/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_063828.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_064222/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_064222/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T07:06:44.675Z",
+   "prev_last_outcome": "success / None",
+   "prev_result": "PlantTrip: CAN 11 mode 11 fault 104; J1, J2 and C1 braked, CAN [14, 15, 16] braked with them",
+   "next_first_attempt_utc": "2026-12-03T07:27:57.547Z",
+   "total_s": 1272.9,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 1272.9,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 81.2,
+    "unit_and_launcher_teardown": 25.1,
+    "loop_bookkeeping": 20.0,
+    "return_home_keep_out_look": 211.6,
+    "return_home_process_start_and_plan": 97.9,
+    "return_home_motion_and_close": 57.1,
+    "return_home_runner_admission_other": 29.4,
+    "return_home_refused_retry_sleep": 121.0,
+    "loop_backoff_sleep": 5.0,
+    "refused_or_empty_sessions": 104.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 50.0,
+    "launcher_flags_and_argv_check": 67.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 12.0,
+    "demo_import_and_prereqs": 29.0,
+    "demo_background_capture": 14.7,
+    "preview_spawn_import": 10.7,
+    "preview_prerequisites": 23.0,
+    "preview_look": 10.6,
+    "preview_preflight": 27.9,
+    "preview_other": 21.9,
+    "go_gate_and_powered_import": 25.1,
+    "powered_prerequisites": 22.6,
+    "powered_camera_and_models": 6.3,
+    "powered_look": 12.8,
+    "powered_preflight": 40.2,
+    "hand_off_from_arm_hold": 2.4,
+    "bus_open_configcheck": 36.2,
+    "first_cycle_approach": 8.2,
+    "first_cycle_look": 5.7,
+    "powered_other": 92.2
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_064222",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_072157",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_064222/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_072157/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_063828/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T070851112755Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T071138860790Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_071325"
+    ],
+    "refused_sessions": [
+     {
+      "session": 13,
+      "seconds": 104.0,
+      "why": "other",
+      "run": null
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_071917/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_071917.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_072157/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_072157/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T07:30:17.344Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 37.4 mm - claw/closed on air (jaw -0.001 of the span from its target)",
+   "prev_result": "PlantTrip: CAN 11 mode 11 fault 0; J1, J2 and C1 braked, CAN [14, 15, 16] braked with them",
+   "next_first_attempt_utc": "2026-12-03T08:27:37.799Z",
+   "total_s": 3440.5,
+   "planned_hold_s": 1457.0,
+   "restart_overhead_s": 1983.5,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 58.9,
+    "unit_and_launcher_teardown": 72.7,
+    "loop_bookkeeping": 40.0,
+    "return_home_runner_admission_other": 245.0,
+    "return_home_refused_retry_sleep": 124.0,
+    "loop_backoff_sleep": 33.0,
+    "operator_pause_hold": 1457.0,
+    "refused_or_empty_sessions": 1248.0,
+    "session_checks": 2.0,
+    "launcher_belt_look": 49.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 10.0,
+    "demo_background_capture": 10.0,
+    "preview_spawn_import": 5.7,
+    "preview_prerequisites": 5.9,
+    "preview_look": 9.0,
+    "preview_preflight": 4.5,
+    "preview_other": 1.4,
+    "go_gate_and_powered_import": 2.6,
+    "powered_prerequisites": 5.5,
+    "powered_camera_and_models": 3.8,
+    "powered_look": 9.0,
+    "powered_preflight": 5.2,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 14.4,
+    "first_cycle_approach": 7.4,
+    "first_cycle_look": 2.4,
+    "powered_other": 1.6
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_072157",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_082608",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_072157/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_082608/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_071917/session.log",
+    "refused_sessions": [
+     {
+      "session": 15,
+      "seconds": 1248.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_080201"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_082455/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_082455.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_082608/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_082608/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T08:45:37.695Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: W1's error stepped -2.56 deg in one tick (over 0.7 + 0.10 for a reply 113.1 ms late), the board itself -3.03 deg away from its command: the wrist los",
+   "next_first_attempt_utc": "2026-12-03T09:32:24.520Z",
+   "total_s": 2806.8,
+   "planned_hold_s": 195.0,
+   "restart_overhead_s": 2611.8,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 28.4,
+    "unit_and_launcher_teardown": 18.9,
+    "loop_bookkeeping": 109.0,
+    "return_home_keep_out_look": 166.5,
+    "return_home_process_start_and_plan": 37.4,
+    "return_home_motion_and_close": 737.7,
+    "return_home_runner_admission_other": 286.5,
+    "return_home_refused_retry_sleep": 305.0,
+    "loop_backoff_sleep": 11.0,
+    "operator_pause_hold": 195.0,
+    "refused_or_empty_sessions": 482.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 44.0,
+    "launcher_seed_plans": 1.0,
+    "launcher_flags_and_argv_check": 1.0,
+    "booking_and_film": 2.0,
+    "unit_spawn": 15.0,
+    "demo_import_and_prereqs": 22.0,
+    "demo_background_capture": 21.9,
+    "preview_spawn_import": 23.1,
+    "preview_prerequisites": 13.5,
+    "preview_look": 18.4,
+    "preview_preflight": 5.7,
+    "preview_other": 3.0,
+    "go_gate_and_powered_import": 5.5,
+    "powered_prerequisites": 14.6,
+    "powered_camera_and_models": 4.4,
+    "powered_look": 11.7,
+    "powered_preflight": 6.9,
+    "hand_off_from_arm_hold": 1.5,
+    "bus_open_configcheck": 14.5,
+    "first_cycle_approach": 7.9,
+    "first_cycle_look": 188.6,
+    "powered_other": 2.4
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_082608",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_092641",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_082608/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_092641/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_082455/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T084810276717Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_084851",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T090110938193Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_090123",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T090304982085Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_090323",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T090859056789Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_090928",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T091113393013Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_091129",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T091255246217Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_091311",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T091625472529Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_091636",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T091818143396Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_091831",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T092221765641Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_092245"
+    ],
+    "refused_sessions": [
+     {
+      "session": 1,
+      "seconds": 292.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_090528"
+     },
+     {
+      "session": 1,
+      "seconds": 190.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_091954"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_092515/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_092515.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_092641/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_092641/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T09:37:32.927Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 24.9 mm - claw/closed on air (jaw 0.002 of the span from its target)",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.837 s; J2 and C1 braked, J1 left as it was, CAN [14, 15, 16] braked with them; each board alone after th",
+   "next_first_attempt_utc": "2026-12-03T09:44:15.643Z",
+   "total_s": 402.7,
+   "planned_hold_s": 0.0,
+   "restart_overhead_s": 402.7,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 29.6,
+    "unit_and_launcher_teardown": 26.4,
+    "loop_bookkeeping": 2.0,
+    "return_home_keep_out_look": 35.7,
+    "return_home_motion_and_close": 49.9,
+    "return_home_runner_admission_other": 35.4,
+    "loop_backoff_sleep": 6.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 61.0,
+    "launcher_seed_plans": 1.0,
+    "launcher_flags_and_argv_check": 2.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 11.0,
+    "demo_import_and_prereqs": 11.0,
+    "demo_background_capture": 13.8,
+    "preview_spawn_import": 8.1,
+    "preview_prerequisites": 8.4,
+    "preview_look": 13.8,
+    "preview_preflight": 5.2,
+    "preview_other": 1.9,
+    "go_gate_and_powered_import": 3.6,
+    "powered_prerequisites": 9.4,
+    "powered_camera_and_models": 5.6,
+    "powered_look": 20.4,
+    "powered_preflight": 8.3,
+    "hand_off_from_arm_hold": 1.7,
+    "bus_open_configcheck": 14.8,
+    "first_cycle_approach": 8.7,
+    "first_cycle_look": 3.2,
+    "powered_other": 2.7
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_092641",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_094206",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_092641/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_094206/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_092515/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T093837868510Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_093915"
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_094038/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_094038.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_094206/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_094206/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T09:46:26.560Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: W3's error stepped -0.88 deg in one tick (over 0.7 + 0.10 for a reply 19.7 ms late), the board itself -1.99 deg away from its command: the wrist lost",
+   "next_first_attempt_utc": "2026-12-03T10:04:58.917Z",
+   "total_s": 1112.4,
+   "planned_hold_s": 15.0,
+   "restart_overhead_s": 1097.4,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 11.5,
+    "unit_and_launcher_teardown": 27.9,
+    "loop_bookkeeping": 3.0,
+    "return_home_keep_out_look": 16.2,
+    "return_home_process_start_and_plan": 45.7,
+    "return_home_motion_and_close": 114.8,
+    "return_home_runner_admission_other": 100.3,
+    "loop_backoff_sleep": 11.0,
+    "operator_pause_hold": 15.0,
+    "refused_or_empty_sessions": 481.0,
+    "launcher_belt_look": 87.0,
+    "launcher_flags_and_argv_check": 2.0,
+    "booking_and_film": 2.0,
+    "unit_spawn": 10.0,
+    "demo_import_and_prereqs": 20.0,
+    "demo_background_capture": 13.7,
+    "preview_spawn_import": 11.5,
+    "preview_prerequisites": 9.1,
+    "preview_look": 26.3,
+    "preview_preflight": 7.6,
+    "preview_other": 2.9,
+    "go_gate_and_powered_import": 4.6,
+    "powered_prerequisites": 13.0,
+    "powered_camera_and_models": 6.3,
+    "powered_look": 20.9,
+    "powered_preflight": 11.6,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 15.1,
+    "first_cycle_approach": 9.0,
+    "first_cycle_look": 8.7,
+    "powered_other": 3.1
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_094206",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_100214",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_094206/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_100214/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_094038/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T094714843404Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_094834"
+    ],
+    "refused_sessions": [
+     {
+      "session": 4,
+      "seconds": 481.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_095618"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_100013/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_100013.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_100214/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_100214/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T10:07:03.018Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: W3's error stepped +0.94 deg in one tick (over 0.7 + 0.10 for a reply 47.8 ms late), the board itself +2.34 deg away from its command: the wrist lost",
+   "next_first_attempt_utc": "2026-12-03T13:49:18.854Z",
+   "total_s": 13335.8,
+   "planned_hold_s": 3825.0,
+   "restart_overhead_s": 9510.8,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 22.8,
+    "unit_and_launcher_teardown": 29.2,
+    "loop_bookkeeping": 323.0,
+    "return_home_keep_out_look": 748.3,
+    "return_home_process_start_and_plan": 62.8,
+    "return_home_motion_and_close": 799.3,
+    "return_home_runner_admission_other": 1044.5,
+    "return_home_refused_retry_sleep": 547.0,
+    "loop_backoff_sleep": 125.0,
+    "operator_pause_hold": 3825.0,
+    "refused_or_empty_sessions": 5535.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 36.0,
+    "launcher_flags_and_argv_check": 2.0,
+    "booking_and_film": 2.0,
+    "unit_spawn": 2.0,
+    "demo_import_and_prereqs": 22.0,
+    "demo_background_capture": 21.2,
+    "preview_spawn_import": 9.9,
+    "preview_prerequisites": 51.6,
+    "preview_look": 17.9,
+    "preview_preflight": 6.3,
+    "preview_other": 3.0,
+    "go_gate_and_powered_import": 3.5,
+    "powered_prerequisites": 25.7,
+    "powered_camera_and_models": 4.9,
+    "powered_look": 19.9,
+    "powered_preflight": 7.9,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 20.1,
+    "first_cycle_approach": 8.4,
+    "first_cycle_look": 3.9,
+    "powered_other": 2.9
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_100214",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_134550",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_100214/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_134550/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_100013/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T100802780217Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_100859",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T101405937216Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_101436",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T102124808578Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_102234",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T102832185157Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_102953",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T104742449982Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_104842",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T105011580748Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_105049",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T111124693755Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_111230",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T111946242702Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_112031",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T112327340370Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_112351",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T112934241954Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_112957",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T113453518852Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_113531",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T114207911701Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_114247",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T114419216468Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_114438",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T114603582075Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_114645",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T115319275367Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_115352",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T115747153864Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_115825",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T120405348066Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_120445",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T121229824866Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_121321",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T122012264186Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_122057",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T122225118239Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_122246",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T122932888128Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_123009"
+    ],
+    "refused_sessions": [
+     {
+      "session": 6,
+      "seconds": 346.0,
+      "why": "other",
+      "run": null
+     },
+     {
+      "session": 7,
+      "seconds": 310.0,
+      "why": "other",
+      "run": null
+     },
+     {
+      "session": 8,
+      "seconds": 1023.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_104122"
+     },
+     {
+      "session": 9,
+      "seconds": 784.0,
+      "why": "other",
+      "run": null
+     },
+     {
+      "session": 1,
+      "seconds": 306.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_111557"
+     },
+     {
+      "session": 2,
+      "seconds": 296.0,
+      "why": "other",
+      "run": null
+     },
+     {
+      "session": 3,
+      "seconds": 234.0,
+      "why": "other",
+      "run": null
+     },
+     {
+      "session": 4,
+      "seconds": 129.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": null
+     },
+     {
+      "session": 1,
+      "seconds": 215.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_113920"
+     },
+     {
+      "session": 1,
+      "seconds": 183.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_115055"
+     },
+     {
+      "session": 2,
+      "seconds": 241.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_120106"
+     },
+     {
+      "session": 1,
+      "seconds": 204.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_120918"
+     },
+     {
+      "session": 2,
+      "seconds": 217.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_121657"
+     },
+     {
+      "session": 3,
+      "seconds": 219.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_122616"
+     },
+     {
+      "session": 4,
+      "seconds": 191.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_123423"
+     },
+     {
+      "session": 5,
+      "seconds": 245.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_124054"
+     },
+     {
+      "session": 6,
+      "seconds": 195.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_124834"
+     },
+     {
+      "session": 7,
+      "seconds": 197.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_125405"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_134445/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_134445.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_134550/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_134550/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T13:50:23.320Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 16.0 mm - claw/closed on air (jaw 0.002 of the span from its target)",
+   "prev_result": "PlantTrip: CAN 11 mode 11 fault 104; J1, J2 and C1 braked, CAN [14, 15, 16] braked with them",
+   "next_first_attempt_utc": "2026-12-03T14:04:25.206Z",
+   "total_s": 841.9,
+   "planned_hold_s": 300.0,
+   "restart_overhead_s": 541.9,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 14.4,
+    "unit_and_launcher_teardown": 7.2,
+    "loop_bookkeeping": 4.0,
+    "return_home_keep_out_look": 79.9,
+    "return_home_process_start_and_plan": 12.0,
+    "return_home_runner_admission_other": 82.1,
+    "return_home_refused_retry_sleep": 122.0,
+    "loop_backoff_sleep": 9.0,
+    "operator_pause_hold": 300.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 38.0,
+    "launcher_flags_and_argv_check": 1.0,
+    "unit_spawn": 2.0,
+    "demo_import_and_prereqs": 16.0,
+    "demo_background_capture": 23.5,
+    "preview_spawn_import": 17.9,
+    "preview_prerequisites": 18.8,
+    "preview_look": 12.3,
+    "preview_preflight": 4.8,
+    "preview_other": 1.6,
+    "go_gate_and_powered_import": 4.1,
+    "powered_prerequisites": 13.2,
+    "powered_camera_and_models": 4.8,
+    "powered_look": 16.2,
+    "powered_preflight": 5.2,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 14.9,
+    "first_cycle_approach": 8.2,
+    "first_cycle_look": 5.0,
+    "powered_other": 1.5
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_134550",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_140152",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_134550/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_140152/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_134445/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T135128462468Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_135211",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T135343428021Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_135404",
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T135533062570Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_135554"
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_140054/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_140054.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_140152/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_140152/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T14:04:39.749Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: W3's error stepped +1.22 deg in one tick (over 0.7 + 0.10 for a reply 82.9 ms late), the board itself +4.47 deg away from its command: the wrist lost",
+   "next_first_attempt_utc": "2026-12-03T14:38:09.449Z",
+   "total_s": 2009.7,
+   "planned_hold_s": 741.0,
+   "restart_overhead_s": 1268.7,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 4.6,
+    "unit_and_launcher_teardown": 5.6,
+    "loop_bookkeeping": 4.0,
+    "return_home_keep_out_look": 31.2,
+    "return_home_process_start_and_plan": 2.8,
+    "return_home_motion_and_close": 76.0,
+    "return_home_runner_admission_other": 186.9,
+    "loop_backoff_sleep": 32.0,
+    "operator_pause_hold": 741.0,
+    "refused_or_empty_sessions": 706.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 34.0,
+    "launcher_flags_and_argv_check": 1.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 2.0,
+    "demo_import_and_prereqs": 14.0,
+    "demo_background_capture": 15.7,
+    "preview_spawn_import": 12.6,
+    "preview_prerequisites": 14.2,
+    "preview_look": 20.1,
+    "preview_preflight": 6.8,
+    "preview_other": 2.1,
+    "go_gate_and_powered_import": 4.4,
+    "powered_prerequisites": 16.3,
+    "powered_camera_and_models": 7.9,
+    "powered_look": 22.8,
+    "powered_preflight": 8.3,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 15.4,
+    "first_cycle_approach": 8.8,
+    "first_cycle_look": 7.4,
+    "powered_other": 2.0
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_140152",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_143523",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_140152/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_143523/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_140054/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T142530666802Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_142604"
+    ],
+    "refused_sessions": [
+     {
+      "session": 10,
+      "seconds": 209.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_141529"
+     },
+     {
+      "session": 11,
+      "seconds": 259.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_142132"
+     },
+     {
+      "session": 12,
+      "seconds": 238.0,
+      "why": "other",
+      "run": null
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_143430/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_143430.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_143523/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_143523/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T14:38:16.027Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: CAN 11 mode 11 fault 0; J1, J2 and C1 braked, CAN [14, 15, 16] braked with them",
+   "next_first_attempt_utc": "2026-12-03T15:02:42.037Z",
+   "total_s": 1466.0,
+   "planned_hold_s": 658.0,
+   "restart_overhead_s": 808.0,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 22.2,
+    "unit_and_launcher_teardown": 6.8,
+    "loop_bookkeeping": 2.0,
+    "return_home_keep_out_look": 34.8,
+    "return_home_motion_and_close": 67.0,
+    "return_home_runner_admission_other": 36.2,
+    "loop_backoff_sleep": 23.0,
+    "operator_pause_hold": 658.0,
+    "refused_or_empty_sessions": 423.0,
+    "launcher_belt_look": 34.0,
+    "launcher_flags_and_argv_check": 1.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 1.0,
+    "demo_import_and_prereqs": 15.0,
+    "demo_background_capture": 12.4,
+    "preview_spawn_import": 5.4,
+    "preview_prerequisites": 14.6,
+    "preview_look": 17.0,
+    "preview_preflight": 5.3,
+    "preview_other": 2.8,
+    "go_gate_and_powered_import": 2.8,
+    "powered_prerequisites": 23.3,
+    "powered_camera_and_models": 6.3,
+    "powered_look": 13.0,
+    "powered_preflight": 6.3,
+    "hand_off_from_arm_hold": 1.5,
+    "bus_open_configcheck": 15.9,
+    "first_cycle_approach": 9.0,
+    "first_cycle_look": 3.6,
+    "powered_other": 1.7
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_143523",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_150021",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_143523/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_150021/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_143430/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T145132580813Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_145209"
+    ],
+    "refused_sessions": [
+     {
+      "session": 14,
+      "seconds": 248.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_144839"
+     },
+     {
+      "session": 15,
+      "seconds": 175.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_145431"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_145929/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_145929.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_150021/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_150021/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T15:02:48.556Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 5.1 mm - claw/closed on air (jaw -0.000 of the span from its target)",
+   "prev_result": "PlantTrip: CAN 12 mode 11 fault 0; J2 and C1 braked, J1 left as it was, CAN [14, 15, 16] braked with them",
+   "next_first_attempt_utc": "2026-12-03T15:10:33.476Z",
+   "total_s": 464.9,
+   "planned_hold_s": 207.0,
+   "restart_overhead_s": 257.9,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 10.3,
+    "unit_and_launcher_teardown": 7.2,
+    "loop_bookkeeping": 1.0,
+    "loop_backoff_sleep": 8.0,
+    "operator_pause_hold": 207.0,
+    "launcher_belt_look": 56.0,
+    "launcher_flags_and_argv_check": 1.0,
+    "unit_spawn": 2.0,
+    "demo_import_and_prereqs": 39.0,
+    "demo_background_capture": 15.9,
+    "preview_spawn_import": 8.5,
+    "preview_prerequisites": 9.1,
+    "preview_look": 19.5,
+    "preview_preflight": 4.2,
+    "preview_other": 1.8,
+    "go_gate_and_powered_import": 2.5,
+    "powered_prerequisites": 10.2,
+    "powered_camera_and_models": 5.6,
+    "powered_look": 18.6,
+    "powered_preflight": 5.9,
+    "hand_off_from_arm_hold": 2.0,
+    "bus_open_configcheck": 15.3,
+    "first_cycle_approach": 8.9,
+    "first_cycle_look": 3.7,
+    "powered_other": 1.8
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_150021",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_150820",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_150021/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_150820/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_145929/session.log",
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_150642/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_150642.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_150820/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_150820/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T15:10:42.843Z",
+   "prev_last_outcome": "stopped / plant trip",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.151 s; J2 and C1 braked, J1 left as it was, CAN [14, 15, 16] braked with them; each board alone after th",
+   "next_first_attempt_utc": "2026-12-03T15:22:32.756Z",
+   "total_s": 709.9,
+   "planned_hold_s": 196.0,
+   "restart_overhead_s": 513.9,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 16.2,
+    "unit_and_launcher_teardown": 6.9,
+    "loop_bookkeeping": 1.0,
+    "return_home_keep_out_look": 29.3,
+    "return_home_motion_and_close": 26.8,
+    "return_home_runner_admission_other": 32.9,
+    "loop_backoff_sleep": 14.0,
+    "operator_pause_hold": 196.0,
+    "refused_or_empty_sessions": 220.0,
+    "launcher_belt_look": 18.0,
+    "launcher_flags_and_argv_check": 1.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 1.0,
+    "demo_import_and_prereqs": 10.0,
+    "demo_background_capture": 18.5,
+    "preview_spawn_import": 12.2,
+    "preview_prerequisites": 8.9,
+    "preview_look": 19.9,
+    "preview_preflight": 5.6,
+    "preview_other": 1.8,
+    "go_gate_and_powered_import": 3.7,
+    "powered_prerequisites": 10.6,
+    "powered_camera_and_models": 5.5,
+    "powered_look": 14.7,
+    "powered_preflight": 5.6,
+    "hand_off_from_arm_hold": 1.4,
+    "bus_open_configcheck": 15.2,
+    "first_cycle_approach": 7.8,
+    "first_cycle_look": 2.3,
+    "powered_other": 1.9
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_150820",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_152017",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_150820/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_152017/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_150642/session.log",
+    "return_home": [
+     "/archive/datasets/bam_rig/full_arm/return_home/keep_out/20261203T151817935917Z",
+     "/archive/datasets/bam_rig/full_arm/return_home/run_151847"
+    ],
+    "refused_sessions": [
+     {
+      "session": 18,
+      "seconds": 220.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_151550"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_151946/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_151946.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_152017/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_152017/profile.trace.json"
+   },
+   "notes": []
+  },
+  {
+   "prev_last_attempt_end_utc": "2026-12-03T15:23:02.684Z",
+   "prev_last_outcome": "missed / full close: the claw stopped at 36.5 mm - claw/closed on air (jaw 0.006 of the span from its target)",
+   "prev_result": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.167 s; J2 and C1 braked, J1 left as it was, CAN [14, 15, 16] braked with them; each board alone after th",
+   "next_first_attempt_utc": "2026-12-03T15:42:59.608Z",
+   "total_s": 1196.9,
+   "planned_hold_s": 666.0,
+   "restart_overhead_s": 530.9,
+   "ended_by_trip": true,
+   "stages_s": {
+    "trip_to_stop_and_run_exit": 11.3,
+    "unit_and_launcher_teardown": 6.0,
+    "loop_bookkeeping": 5.0,
+    "loop_backoff_sleep": 14.0,
+    "operator_pause_hold": 666.0,
+    "refused_or_empty_sessions": 256.0,
+    "session_checks": 1.0,
+    "launcher_belt_look": 57.0,
+    "launcher_flags_and_argv_check": 1.0,
+    "booking_and_film": 1.0,
+    "unit_spawn": 2.0,
+    "demo_import_and_prereqs": 10.0,
+    "demo_background_capture": 15.2,
+    "preview_spawn_import": 15.4,
+    "preview_prerequisites": 12.5,
+    "preview_look": 18.8,
+    "preview_preflight": 6.0,
+    "preview_other": 1.9,
+    "go_gate_and_powered_import": 4.0,
+    "powered_prerequisites": 15.0,
+    "powered_camera_and_models": 5.4,
+    "powered_look": 20.8,
+    "powered_preflight": 8.7,
+    "hand_off_from_arm_hold": 1.6,
+    "bus_open_configcheck": 26.0,
+    "first_cycle_approach": 6.4,
+    "first_cycle_look": 4.3,
+    "powered_other": 4.6
+   },
+   "evidence": {
+    "prev_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_152017",
+    "next_run": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_154013",
+    "prev_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_152017/profile.trace.json",
+    "next_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_154013/profile.trace.json",
+    "prev_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_151946/session.log",
+    "refused_sessions": [
+     {
+      "session": 20,
+      "seconds": 256.0,
+      "why": "run with 0 cycles (preview refused / nothing admissible)",
+      "run": "pick_loop_full_arm_repick_real_153213"
+     }
+    ],
+    "next_session_log": "/home/bam/.local/share/bam_rig_plans/pick_fast/runs/lift_drop_153901/session.log",
+    "unit_log": "/archive/datasets/bam_rig/full_arm/lift_drop_rated25_153901.log",
+    "background": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_background_154013/background.npz",
+    "preview_trace": "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_plan_154013/profile.trace.json"
+   },
+   "notes": []
+  }
+ ],
+ "cuts": [
+  {
+   "rank": 1,
+   "name": "one long-lived powered session instead of a restart per session",
+   "saving_s_per_restart": 130,
+   "saving_basis": "median per gap of teardown 26.6 + unit spawn 11 + demo import 7 + preview spawn 8.4 + powered import 3.5 + camera/models 5.2 + bus open/configcheck 15.4 + hand-off 1.5 + argv/booking/checks ~5 + loop back-off 8.5 (sum per gap: median 130.5, mean 169.6, p90 240.8 s)",
+   "owner": "robot_skills behaviour-tree pick loop (the long-lived tick loop holds the bus, camera, models and plan worker); the coordinator's launcher must stop wrapping each session in a new unit",
+   "why": "every restart re-pays process start, three live-config reads (configcheck x3 = 15 s), the arm-hold hand-off and a 10 s fixed sleep + 5 s poll in teardown; none of it is per-pick work"
+  },
+  {
+   "rank": 2,
+   "name": "recover in-session instead of a loop return-home",
+   "saving_s_per_restart": 171,
+   "saving_basis": "return-home ran in 31 of 42 gaps: median 171.5 s per gap (mean 318.7, p90 505) incl. keep-out look 28.8, runner admission 36.4, 60 s retry sleeps (1468 s total); the in-session trip recovery to the park takes ~11 s (attempts.jsonl trip_recovery, e.g. 032939)",
+   "owner": "robot_skills behaviour-tree pick loop (recover subtree: hold, checks, walk to park, next look); until then the launcher can feed return-home the session's last look and drop the 60 s retry sleep (~71 s median)",
+   "why": "the loop walks home through bam_robot_activity.runner with its own fresh belt look after most sessions, although the session already knows the belt and the arm's state"
+  },
+  {
+   "rank": 3,
+   "name": "no new session for an empty belt: step/unclump and re-look inside the session",
+   "saving_s_per_restart": 80,
+   "saving_basis": "refused or empty sessions sat inside 24 of 42 gaps: median 80.5 s, mean 389 s, p90 978 s per gap (16351 s of 46334 s restart overhead); mostly 'look: NONE' launches ~13 s each + 5 s back-off, and preview-refused / 0-cycle runs",
+   "owner": "robot_skills behaviour-tree pick loop (belt-step / unclump branch on an empty look; the session already has --session-belt-step-after); the launcher owns today's refuse-and-relaunch",
+   "why": "each refusal costs a whole launch (checks, look, back-off) where a tick of the tree would just step the belt and look again"
+  },
+  {
+   "rank": 4,
+   "name": "one belt look per belt position, not four",
+   "saving_s_per_restart": 50,
+   "saving_basis": "launcher look 31.0 + demo background 16.9 + preview hover_area look 9.6 + powered hover_area look 9.0 (per-gap median 63.8 s, mean 71.8, p90 109); keep one fresh look (~14 s)",
+   "owner": "split: launcher look + background capture = coordinator's launcher; preview/powered hover_area = pick code; in the robot_skills behaviour-tree pick loop a cached look keyed on belt position (belt-net pos unchanged -> reuse)",
+   "why": "the belt does not move between the launcher's look and the first attempt, yet the frame is captured and analysed four times"
+  },
+  {
+   "rank": 5,
+   "name": "drop the plan-only preview process and cache the surface verdict + preflight",
+   "saving_s_per_restart": 37,
+   "saving_basis": "preview prerequisites 9.0 + preflight 6.8 + other 3.0 + powered prerequisites 9.6 + powered preflight 7.3 (per-gap median 46.0 s, mean 56.9, p90 94.5); keep one preflight (~9 s)",
+   "owner": "coordinator's launcher (hover_one.sh's preview + plan gate) for the preview; robot_skills behaviour-tree pick loop for a cached real_prerequisites surface verdict and preflight per belt position",
+   "why": "--preflight-reuse already hands the powered step the preview's plan, yet both processes re-run real_prerequisites (two belt RANSAC fits each)"
+  }
+ ],
+ "cuts_note": "Savings overlap: cut 1 subsumes the fixed sleeps (teardown 10 s sleep + 5 s poll, back-off), and cuts 2-5 also shrink under cut 1. Medians are per restart over 42 gaps; planned PAUSE holds (median 12.5 s, sum 35024 s) and loop restarts are excluded from restart overhead and from every cut.",
+ "headline": {
+  "gaps": 42,
+  "total_gap_s": {
+   "median": 879.5,
+   "p90": 4372.2
+  },
+  "restart_overhead_excluding_planned_holds_s": {
+   "median": 777.6,
+   "p90": 1959.4
+  },
+  "clean_launch_session_start_to_first_attempt_s": {
+   "median": 269.6,
+   "p90": 583.0
+  },
+  "fixed_waits_s": {
+   "median": 84.2,
+   "p90": 232.0
+  },
+  "compute_s": {
+   "median": 403.1,
+   "p90": 1555.2
+  },
+  "motion_s": {
+   "median": 74.1,
+   "p90": 461.2
+  }
+ },
+ "caveats": [
+  "The first 10 gaps (2026-12-02 17:24Z-21:57Z) have no surviving lift_drop session folder or unit-log start: their pre-unit stages (look, checks, booking, demo import) are lumped into unit_spawn.",
+  "'Attempt' here is every cycle record in attempts.jsonl (wall_start); the fault census counts attempts with attempt_rate.classify (descended and closed), so a session's first attempt can differ by one cycle.",
+  "first_cycle_look includes in-session empty looks / belt steps before cycle 1 (p90 127 s).",
+  "return_home split: keep_out look dirs and return_home/run_* folders whose start lies inside the loop's return-home interval; runner admission = the rest.",
+  "Folder mtimes and unit-log starts are local -07:00, converted to UTC."
+ ]
+}

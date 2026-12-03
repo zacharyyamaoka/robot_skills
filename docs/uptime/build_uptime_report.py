@@ -19,6 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CENSUS = HERE / "fault_census.json"
 RECOVERIES = HERE / "recoveries.json"
+RESTARTS = HERE / "restart_overhead.json"
 OUT = Path("/home/bam/robot_skills/reports/uptime-living.html")
 GOAL_PCT = 99.9
 
@@ -41,6 +42,17 @@ def bars(kinds: list[dict], key: str) -> str:
                    f'<rect x="{left}" y="{y + 3}" width="{max(w, 2):.1f}" height="15" class="bar"/>'
                    f'<text x="{left + w + 6:.1f}" y="{y + 14}" class="lbl">{kind[key] / 60:.0f} min</text>')
     return "".join(out) + "</svg>"
+
+
+def restart_section() -> str:
+    """Where the time between two sessions goes (restart_overhead.json): at 99.9 % one restart is the whole day's budget."""
+    if not RESTARTS.exists():
+        return ""
+    data = json.loads(RESTARTS.read_text())
+    cuts = "".join(f"<tr><td>{esc(cut.get('rank'))}</td><td>{esc(cut.get('name'))}</td><td>{esc(cut.get('saving_s_per_restart'))} s</td>"
+                   f"<td>{esc(cut.get('owner', ''))}</td></tr>" for cut in data.get("cuts", []))
+    return (f"<h2>Restart overhead: the time between two sessions</h2><p>{esc(data.get('headline', ''))}</p>"
+            f"<table><tr><th>#</th><th>cut</th><th>saves per restart</th><th>owner</th></tr>{cuts}</table>")
 
 
 def main() -> None:
@@ -82,6 +94,7 @@ day's budget is about one and a half minutes, so each fault has to be recovered 
 <h2>Downtime by kind, last 24 h</h2>{bars(kinds, 'downtime_s_24h')}
 <h2>Every fault kind and its recovery</h2>
 <table><tr><th>kind</th><th>count 24 h</th><th>downtime 24 h</th><th>recovered today by</th><th>tree recovery</th><th>sim time to recover</th><th>branch</th></tr>{''.join(table)}</table>
+{restart_section()}
 <h2>What still ends a run on purpose</h2><p class="mut">The tree asks the cell to clear; these the cell refuses, and the run ends with its reason.</p><ul>{''.join(f"<li>{esc(item if isinstance(item, str) else (item.get('kind', '') + ': ' + item.get('why', item.get('when', ''))))}</li>" for item in stops)}</ul>
 <h2>What the census could not measure</h2><ul>{''.join(f'<li>{esc(gap)}</li>' for gap in census.get('gaps', []))}</ul>
 </body></html>
