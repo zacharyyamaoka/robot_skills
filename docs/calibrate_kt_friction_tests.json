@@ -1,5 +1,5 @@
 {
- "summary": "The frozen ruler on the final commit (robot_skills main merged in, 2026-12-02), one suite per process (the machine was short of memory): 10 of 10 acceptance tests pass and 2 strict xfails hold the one assertion not yet met (IdentifyMasses on the measured-mass plant); AskOperator 7 of 7; both tree engines 6 of 6; the new check and proposal tests 12 of 12. Two mutants of the wizard turn its tests red.",
+ "summary": "The frozen rulers on the final commit (robot_skills main merged in, 2026-12-02), one suite per process (the machine was short of memory): 12 of 12 wizard acceptance tests pass, IdentifyMasses included; the masses-and-COMs ruler 6 of 6; its final exam 2 of 2, run once after the prior froze; AskOperator 7 of 7; both tree engines 6 of 6; the check and proposal tests 12 of 12. Two mutants of the wizard turn its tests red.",
  "tests": [
   {
    "name": "test_calibrate_actuators_twin.py::test_the_answered_wizard_runs_every_step_in_order_and_passes_kt_and_friction",
@@ -8,9 +8,9 @@
   },
   {
    "name": "test_calibrate_actuators_twin.py::test_the_answered_wizard_passes_identify_masses",
-   "passed": false,
-   "note": "strict xfail: masses_outcome 'failed: some masses need more evidence (missing l2, c2)'. The bar is unchanged; strict means it goes red the day IdentifyMasses fits this plant.",
-   "outcome": "xfail (strict)"
+   "passed": true,
+   "note": "masses_outcome passed: l1 0.337, l2 0.593, c2 0.133 kg (all labelled prior); physical gravity 1.07-3.96 % at the ten unseen poses (gate 5 %)",
+   "outcome": "passed"
   },
   {
    "name": "test_calibrate_actuators_twin.py::test_kt_scale_is_recovered_within_3_percent_where_the_unit_prior_fails",
@@ -45,13 +45,13 @@
   {
    "name": "test_calibrate_actuators_twin.py::test_never_answered_skips_kt_after_5_min_on_the_simulated_clock_and_runs_the_rest",
    "passed": true,
-   "note": "kt 'skipped: no answer in 5 min'; prompt asked at 81.7 s and withdrawn at 381.7 s (300.0 s, simulated clock); wizard wall time under the wait; no loaded runs, no kt_result; friction passed; masses still ran"
+   "note": "kt 'skipped: no answer in 5 min'; prompt asked at 81.7 s and withdrawn at 381.7 s (300.0 s, simulated clock); wizard wall time under the wait; no loaded runs, no kt_result; friction passed; masses passed"
   },
   {
    "name": "test_calibrate_actuators_twin.py::test_never_answered_passes_identify_masses",
-   "passed": false,
-   "note": "strict xfail, same cause as above",
-   "outcome": "xfail (strict)"
+   "passed": true,
+   "note": "masses pass with no Kt: the fit is valid in the boards' units, physically 8.7-9.7 % off (the reason Kt goes first)",
+   "outcome": "passed"
   },
   {
    "name": "test_calibrate_actuators_twin.py::test_remove_unanswered_sets_payload_unknown_skips_masses_and_runs_friction_with_the_weight_on",
@@ -72,6 +72,21 @@
    "name": "test_calibration_trees_two_engines.py (3 scenarios x 2 tests)",
    "passed": true,
    "note": "6 passed: the scripted replay ticks what the real leaves ticked, and robot_bt's engine and BehaviorTree.CPP 4.9.1 agree on every tick, leaf and blackboard"
+  },
+  {
+   "name": "test_mass_id_measured_plant.py (6 tests)",
+   "passed": true,
+   "note": "on the measured 15c plant: gravity 0.18-0.60 % at the ten unseen poses (gate 2 %; CAD prior 34-69 %, best mass-only fit 5.48 %); l1, l2, c2 reported, physical, labelled; a torque sign flip fails the fit; in the answered wizard, physical gravity 1.07-3.96 % (gate 5 %; no Kt ~11.5 %)"
+  },
+  {
+   "name": "test_mass_id_final_exam.py (2 tests, run once after the prior froze)",
+   "passed": true,
+   "note": "fresh poses (seed 20261203): measured plant 0.26-0.75 % (CAD prior 34-66 %); a second hidden plant (masses x0.80-1.25, COMs +-20 mm, seed 7340211): 0.15-0.53 % (CAD prior 12-20 %)"
+  },
+  {
+   "name": "test_mass_id.py + test_identify_masses_tree.py (7 tests)",
+   "passed": true,
+   "note": "the old scaled-CAD worlds and the tree still pass (the mass-only path is unchanged for descriptions without the first-moment seam)"
   },
   {
    "name": "test_promote_calibration.py (3 tests)",
@@ -97,7 +112,7 @@
   }
  ],
  "notes": [
-  "<b>IdentifyMasses: a strict xfail, a ruler decision (the dispatcher's, not the builder's).</b> On the sealed twin mass_id returns l1 3.46 kg (the measured file says 0.294) and l2 and c2 non-positive, so the wizard records the step failed and moves on, as designed. The existing IdentifyMasses fits three mass columns at the CAD COMs, and the plant carries the measured 15c masses, whose COMs moved (the shoulder's by about 32 mm): its model cannot represent the plant. The plant was not swapped for scaled CAD masses (that would hide this from the real arm). Only the masses assertion is xfail; every other wizard assertion runs as an ordinary test. The fix is a masses-and-COMs fit with friction held fixed, step 4 of the identification ladder.",
+  "<b>IdentifyMasses now fits masses and centres of mass (ladder step 4), on the Kt the wizard found.</b> Every moving body's mass and first moment (m·c), a ridge toward the CAD prior (mass within 30 %, COM within 20 mm, correlated through m·c), the board's torque times each identified drive's Kt scale. <b>Torque prediction and identifiability are separate results:</b> gravity is predicted to under 1 % on the measured plant and on a second hidden plant, but <b>0 of 9 masses are identified by the runs</b>: every one is labelled <i>prior</i> (its posterior sd is more than half its prior's). The gravity rows pin down combinations of masses and first moments, not single masses, so the fitted masses below are prior-anchored values, not measurements; weighing the parts is what pins them.<table><tr><th>link</th><th>fitted kg</th><th>CAD kg</th><th>true 15c kg</th><th>source</th></tr><tr><td>l1</td><td>0.339</td><td>0.294</td><td>0.294</td><td>prior</td></tr><tr><td>l2</td><td>0.597</td><td>0.465</td><td>0.610</td><td>prior</td></tr><tr><td>c2</td><td>0.147</td><td>0.122</td><td>0.121</td><td>prior</td></tr></table>The prior's shape was chosen while looking at the measured plant and the ten scoring poses (development data, the Codex goal audit), so it was frozen (05170ad) and then scored once on fresh poses and on a second hidden plant it never saw: both under 1 %. Left: C1 never breaks away in the wizard's ±2° mass dither (its static friction is ~1.6 N·m), so C1's gravity comes only from bodies the other joints see; the fitted friction is not yet held fixed in the masses step.",
   "<b>Not wired into EnsureCalibrated:</b> the Calibrate stub stays. PreflightCheck runs EnsureCalibrated on mocks and drivers that have calibrate(), and tests/test_bt_trees.py's function-leaf test requires Calibrate in its run; CalibrateAll needs a CalibrationRig (robot_copy, run, operator) and its pose inputs, which no preflight driver hands it yet.",
   "<b>Found by the Codex goal audit and fixed before landing:</b> check_kt passed a drive with no held-out pose (held_out_poses 0), raised on a zero rise and skipped an infinite one; check_friction skipped a fitted drive whose recording was missing; the PROPOSED kt file dropped the unidentified drives silently. Each has a failing-first test."
  ]

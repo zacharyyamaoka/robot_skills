@@ -3,8 +3,8 @@
   "scenario": "answered",
   "status": "SUCCESS",
   "ticks": 66,
-  "sim_s": 536.2199999999999,
-  "wall_s": 187.42569735297002,
+  "sim_s": 500.03999999999996,
+  "wall_s": 88.23931237100624,
   "steps": [
    {
     "step": "CalibrateKt",
@@ -16,7 +16,7 @@
    },
    {
     "step": "IdentifyMasses",
-    "outcome": "failed: some masses need more evidence (missing l2, c2)"
+    "outcome": "passed"
    }
   ],
   "prompts": [
@@ -197,21 +197,24 @@
      "held_out_relative_error": [
       0.00283746823908451
      ],
-     "held_out_poses": 1
+     "held_out_poses": 1,
+     "unscorable": []
     },
     "revolute_7": {
      "plausible": true,
      "held_out_relative_error": [
       0.0017606048367320877
      ],
-     "held_out_poses": 1
+     "held_out_poses": 1,
+     "unscorable": []
     },
     "revolute_11": {
      "plausible": true,
      "held_out_relative_error": [
       0.007745899631230576
      ],
-     "held_out_poses": 1
+     "held_out_poses": 1,
+     "unscorable": []
     }
    },
    "failures": [],
@@ -392,32 +395,276 @@
   "mass_parameters": {
    "_type": "robot_models.results.mass_parameters/MassParameters",
    "ok": true,
-   "detail": "some masses need more evidence",
+   "detail": "masses and first moments fitted: 0 of 9 masses identified by the runs, the others anchored by the CAD prior (evidence mass_source)",
    "evidence": {
-    "first_round": {
-     "paired_sweeps": 8,
-     "rows": 9,
-     "rank": 3,
-     "rms_effort_error": 0.08906977192056395
+    "model": "first moments",
+    "first_moments_kg_m": {
+     "shoulder": [
+      -0.6613513044091194,
+      0.012507820227150135,
+      0.041867220909201315
+     ],
+     "l1": [
+      -0.00239248640244169,
+      -0.015597331946422769,
+      -0.03233713756164107
+     ],
+     "l2": [
+      -0.10526681786725138,
+      0.01385615815847034,
+      -0.0013428036710415553
+     ],
+     "hard_stop": [
+      -0.00011671475407899707,
+      0.013358937105044388,
+      -0.0005447975694592708
+     ],
+     "hard_stop_2": [
+      -0.013696343552766787,
+      0.0008961813231084938,
+      0.0007537373572681931
+     ],
+     "hard_stop_3": [
+      0.0015839531826859752,
+      0.01734972179476601,
+      -0.0007251548676526661
+     ],
+     "moving_finger": [
+      -0.0003430400501407879,
+      0.0015960609284664242,
+      0.0005834180311993811
+     ],
+     "c1": [
+      0.0024425787791215858,
+      -0.00022253841332618338,
+      -0.0022371900751139697
+     ],
+     "c2": [
+      -0.006426516346915385,
+      -0.00047262285823974643,
+      -0.01641205368319609
+     ]
     },
-    "follow_up": {
-     "paired_sweeps": 8,
-     "rows": 9,
-     "rank": 3,
-     "rms_effort_error": 0.09081441019945405
+    "com_m": {
+     "shoulder": [
+      -0.09311749999999663,
+      0.0017610866452319204,
+      0.005894856360033294
+     ],
+     "l1": [
+      -0.007099317181498544,
+      -0.04628256468240221,
+      -0.09595523554806724
+     ],
+     "l2": [
+      -0.17766692503133846,
+      0.023386106492435176,
+      -0.0022663532914579156
+     ],
+     "hard_stop": [
+      -0.00037786028480842824,
+      0.0432491317750059,
+      -0.0017637647132382878
+     ],
+     "hard_stop_2": [
+      -0.04431118528986144,
+      0.0028993765020994744,
+      0.0024385337275695377
+     ],
+     "hard_stop_3": [
+      0.004777109859053131,
+      0.052325742921934114,
+      -0.0021870245317034093
+     ],
+     "moving_finger": [
+      -0.009456222193249226,
+      0.04399692329612222,
+      0.01608246772441043
+     ],
+     "c1": [
+      0.03459791504038471,
+      -0.003152146077454337,
+      -0.03168868607620542
+     ],
+     "c2": [
+      -0.048309114066052164,
+      -0.003552778883054809,
+      -0.12337193755373335
+     ]
+    },
+    "mass_source": {
+     "shoulder": "prior",
+     "l1": "prior",
+     "l2": "prior",
+     "hard_stop": "prior",
+     "hard_stop_2": "prior",
+     "hard_stop_3": "prior",
+     "moving_finger": "prior",
+     "c1": "prior",
+     "c2": "prior"
+    },
+    "first_moment_source": {
+     "shoulder": [
+      "prior",
+      "data",
+      "prior"
+     ],
+     "l1": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "l2": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "hard_stop": [
+      "prior",
+      "prior",
+      "data"
+     ],
+     "hard_stop_2": [
+      "prior",
+      "prior",
+      "data"
+     ],
+     "hard_stop_3": [
+      "data",
+      "prior",
+      "data"
+     ],
+     "moving_finger": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "c1": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "c2": [
+      "prior",
+      "prior",
+      "prior"
+     ]
+    },
+    "posterior_over_prior": {
+     "shoulder": {
+      "m": 0.9053,
+      "hx": 0.9385,
+      "hy": 0.2152,
+      "hz": 0.9788
+     },
+     "l1": {
+      "m": 0.9456,
+      "hx": 0.7604,
+      "hy": 0.9822,
+      "hz": 0.9153
+     },
+     "l2": {
+      "m": 0.7021,
+      "hx": 0.7474,
+      "hy": 0.9687,
+      "hz": 0.7438
+     },
+     "hard_stop": {
+      "m": 0.8212,
+      "hx": 0.8116,
+      "hy": 0.9488,
+      "hz": 0.0976
+     },
+     "hard_stop_2": {
+      "m": 0.822,
+      "hx": 0.7264,
+      "hy": 0.7946,
+      "hz": 0.0475
+     },
+     "hard_stop_3": {
+      "m": 0.696,
+      "hx": 0.18,
+      "hy": 0.59,
+      "hz": 0.1712
+     },
+     "moving_finger": {
+      "m": 0.9921,
+      "hx": 0.9868,
+      "hy": 0.9903,
+      "hz": 0.9859
+     },
+     "c1": {
+      "m": 1.0,
+      "hx": 1.0,
+      "hy": 1.0,
+      "hz": 1.0
+     },
+     "c2": {
+      "m": 0.9748,
+      "hx": 0.9406,
+      "hy": 0.9999,
+      "hz": 0.975
+     }
+    },
+    "data_rule": "data when posterior sd <= 0.5 x prior sd (ridge around the CAD: mass sd 0.3 x m, COM sd 0.02 m per axis, through h = m c)",
+    "row_sigma_nm": {
+     "revolute_3": 0.013577131682992325,
+     "revolute_6": 0.023192679119935417,
+     "revolute_7": 0.125,
+     "revolute_11": 0.003426595569712979,
+     "revolute_14": 0.001450937971489893,
+     "revolute_17": 0.002027731791227395
+    },
+    "paired_sweeps": 8,
+    "rows": 33,
+    "effective_parameters": 9.451725400216407,
+    "rms_effort_error": 0.0059569855021256194,
+    "rms_effort_error_by_joint": {
+     "revolute_3": 0.00013794787528986774,
+     "revolute_6": 0.011521290024718389,
+     "revolute_11": 0.003000082584025251,
+     "revolute_14": 0.0012699216884943941,
+     "revolute_17": 0.0017385958364765164
+    },
+    "torque_scale": {
+     "revolute_3": 1.0,
+     "revolute_6": 1.1008232566341525,
+     "revolute_7": 0.8739672219183613,
+     "revolute_11": 1.0968836787923082,
+     "revolute_14": 1.0,
+     "revolute_17": 1.0
+    },
+    "kt": {
+     "applied": true,
+     "path": "/tmp/calibrate-answered-lnldzgvx/answered/kt-20261203T010237_853010Z/kt.proposed.json",
+     "kt_scale": {
+      "revolute_6": 1.1008232566341525,
+      "revolute_7": 0.8739672219183613,
+      "revolute_11": 1.0968836787923082
+     },
+     "not_identified": [
+      "revolute_14",
+      "revolute_17",
+      "revolute_3"
+     ]
     }
    },
    "masses_kg": {
-    "l1": 3.7246780421802885
+    "shoulder": 7.102330973330934,
+    "l1": 0.3370023258964572,
+    "l2": 0.5924952989909826,
+    "hard_stop": 0.3088833591976209,
+    "hard_stop_2": 0.30909449754440577,
+    "hard_stop_3": 0.3315714374213554,
+    "moving_finger": 0.036276648658455105,
+    "c1": 0.07059901662485918,
+    "c2": 0.1330290664848154
    },
-   "missing": [
-    "l2",
-    "c2"
-   ]
+   "missing": []
   },
   "run_dirs": {
-   "kt_run_dir": "/tmp/calibrate-answered-k3zu9v__/answered/kt-20261202T233024_430932Z",
-   "friction_run_dir": "/tmp/calibrate-answered-k3zu9v__/answered/friction-20261202T233128_045143Z"
+   "kt_run_dir": "/tmp/calibrate-answered-lnldzgvx/answered/kt-20261203T010237_853010Z",
+   "friction_run_dir": "/tmp/calibrate-answered-lnldzgvx/answered/friction-20261203T010309_594301Z"
   },
   "mutations": {
    "kt": {
@@ -448,8 +695,8 @@
   "scenario": "never_answered",
   "status": "SUCCESS",
   "ticks": 301,
-  "sim_s": 527.08,
-  "wall_s": 76.8848895279807,
+  "sim_s": 490.90000000000003,
+  "wall_s": 39.656629293982405,
   "steps": [
    {
     "step": "CalibrateKt",
@@ -461,7 +708,7 @@
    },
    {
     "step": "IdentifyMasses",
-    "outcome": "failed: some masses need more evidence (missing l2, c2)"
+    "outcome": "passed"
    }
   ],
   "prompts": [
@@ -630,32 +877,266 @@
   "mass_parameters": {
    "_type": "robot_models.results.mass_parameters/MassParameters",
    "ok": true,
-   "detail": "some masses need more evidence",
+   "detail": "masses and first moments fitted: 0 of 9 masses identified by the runs, the others anchored by the CAD prior (evidence mass_source)",
    "evidence": {
-    "first_round": {
-     "paired_sweeps": 8,
-     "rows": 8,
-     "rank": 3,
-     "rms_effort_error": 0.08381489278984752
+    "model": "first moments",
+    "first_moments_kg_m": {
+     "shoulder": [
+      -0.6651837156778088,
+      0.01948475590828791,
+      0.039843068926719134
+     ],
+     "l1": [
+      -0.0027449792011697556,
+      -0.015349356787177307,
+      -0.03160664253591654
+     ],
+     "l2": [
+      -0.09341886505478829,
+      0.012384701927586157,
+      -0.003317626258043323
+     ],
+     "hard_stop": [
+      0.00014508638106795806,
+      0.011933602543823318,
+      0.004268883306101761
+     ],
+     "hard_stop_2": [
+      -0.011860101814567602,
+      0.0024810950179525305,
+      0.0008509155867071235
+     ],
+     "hard_stop_3": [
+      0.0015595080970083352,
+      0.01830053569152234,
+      -0.0008640495146632445
+     ],
+     "moving_finger": [
+      -0.0003448082298689062,
+      0.0016441466216407371,
+      0.0005794839118629882
+     ],
+     "c1": [
+      0.0024443859594103657,
+      -0.00022221087528734285,
+      -0.0022395545031042097
+     ],
+     "c2": [
+      -0.006559179940228053,
+      -0.000474282653470476,
+      -0.01650856875310452
+     ]
     },
-    "follow_up": {
-     "paired_sweeps": 8,
-     "rows": 9,
-     "rank": 3,
-     "rms_effort_error": 0.08827168945010065
+    "com_m": {
+     "shoulder": [
+      -0.09311750000000192,
+      0.002727625038807856,
+      0.005577537277808044
+     ],
+     "l1": [
+      -0.008275456072256337,
+      -0.04627464127070451,
+      -0.09528647130951814
+     ],
+     "l2": [
+      -0.17573287005465282,
+      0.02329721318311555,
+      -0.006240880616058696
+     ],
+     "hard_stop": [
+      0.0005249599442783388,
+      0.04317885166293437,
+      0.015445920740501733
+     ],
+     "hard_stop_2": [
+      -0.04340128681901127,
+      0.009079409113260098,
+      0.003113871365933932
+     ],
+     "hard_stop_3": [
+      0.004923663666885546,
+      0.05777827177796891,
+      -0.0027279686523581856
+     ],
+     "moving_finger": [
+      -0.009493570320596447,
+      0.04526812360555253,
+      0.015954872274995226
+     ],
+     "c1": [
+      0.034615901985817904,
+      -0.0031468147857406843,
+      -0.03171520392387331
+     ],
+     "c2": [
+      -0.048987960818357705,
+      -0.0035422324523438193,
+      -0.12329607155374527
+     ]
+    },
+    "mass_source": {
+     "shoulder": "prior",
+     "l1": "prior",
+     "l2": "prior",
+     "hard_stop": "prior",
+     "hard_stop_2": "prior",
+     "hard_stop_3": "prior",
+     "moving_finger": "prior",
+     "c1": "prior",
+     "c2": "prior"
+    },
+    "first_moment_source": {
+     "shoulder": [
+      "prior",
+      "data",
+      "prior"
+     ],
+     "l1": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "l2": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "hard_stop": [
+      "prior",
+      "prior",
+      "data"
+     ],
+     "hard_stop_2": [
+      "prior",
+      "prior",
+      "data"
+     ],
+     "hard_stop_3": [
+      "data",
+      "prior",
+      "data"
+     ],
+     "moving_finger": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "c1": [
+      "prior",
+      "prior",
+      "prior"
+     ],
+     "c2": [
+      "prior",
+      "prior",
+      "prior"
+     ]
+    },
+    "posterior_over_prior": {
+     "shoulder": {
+      "m": 0.9053,
+      "hx": 0.9384,
+      "hy": 0.2134,
+      "hz": 0.9794
+     },
+     "l1": {
+      "m": 0.9481,
+      "hx": 0.7664,
+      "hy": 0.9829,
+      "hz": 0.9193
+     },
+     "l2": {
+      "m": 0.7062,
+      "hx": 0.7487,
+      "hy": 0.9691,
+      "hz": 0.7394
+     },
+     "hard_stop": {
+      "m": 0.8219,
+      "hx": 0.8125,
+      "hy": 0.949,
+      "hz": 0.1231
+     },
+     "hard_stop_2": {
+      "m": 0.8224,
+      "hx": 0.7274,
+      "hy": 0.7954,
+      "hz": 0.0684
+     },
+     "hard_stop_3": {
+      "m": 0.6966,
+      "hx": 0.2035,
+      "hy": 0.5914,
+      "hz": 0.1768
+     },
+     "moving_finger": {
+      "m": 0.9921,
+      "hx": 0.987,
+      "hy": 0.9903,
+      "hz": 0.986
+     },
+     "c1": {
+      "m": 0.9999,
+      "hx": 1.0,
+      "hy": 1.0,
+      "hz": 1.0
+     },
+     "c2": {
+      "m": 0.9754,
+      "hx": 0.9415,
+      "hy": 0.9999,
+      "hz": 0.9754
+     }
+    },
+    "data_rule": "data when posterior sd <= 0.5 x prior sd (ridge around the CAD: mass sd 0.3 x m, COM sd 0.02 m per axis, through h = m c)",
+    "row_sigma_nm": {
+     "revolute_3": 0.013346473239216538,
+     "revolute_6": 0.02150571942798832,
+     "revolute_7": 0.125,
+     "revolute_11": 0.0022086542515870468,
+     "revolute_14": 0.002665134829945517,
+     "revolute_17": 0.003253818976532568
+    },
+    "paired_sweeps": 8,
+    "rows": 31,
+    "effective_parameters": 9.399969001147952,
+    "rms_effort_error": 0.004748279568686451,
+    "rms_effort_error_by_joint": {
+     "revolute_3": 0.0001296925338818422,
+     "revolute_6": 0.009134515033161962,
+     "revolute_11": 0.0018548538184452324,
+     "revolute_14": 0.0018644555265034835,
+     "revolute_17": 0.002805031556121561
+    },
+    "torque_scale": {
+     "revolute_3": 1.0,
+     "revolute_6": 1.0,
+     "revolute_7": 1.0,
+     "revolute_11": 1.0,
+     "revolute_14": 1.0,
+     "revolute_17": 1.0
+    },
+    "kt": {
+     "applied": false,
+     "why": "no Kt result: the board's torque as it reads"
     }
    },
    "masses_kg": {
-    "l1": 3.7143150946052805
+    "shoulder": 7.143487697562703,
+    "l1": 0.3317012593870643,
+    "l2": 0.5315958535573628,
+    "hard_stop": 0.2763760981181297,
+    "hard_stop_2": 0.2732661329611191,
+    "hard_stop_3": 0.3167373327095673,
+    "moving_finger": 0.036320184948842635,
+    "c1": 0.07061453895992159,
+    "c2": 0.1338937124684331
    },
-   "missing": [
-    "l2",
-    "c2"
-   ]
+   "missing": []
   },
   "run_dirs": {
-   "kt_run_dir": "/tmp/calibrate-never_answered-8o6phutf/never_answered/kt-20261202T233337_527402Z",
-   "friction_run_dir": "/tmp/calibrate-never_answered-8o6phutf/never_answered/friction-20261202T233409_102431Z"
+   "kt_run_dir": "/tmp/calibrate-never_answered-4ozfmzz4/never_answered/kt-20261203T010409_121935Z",
+   "friction_run_dir": "/tmp/calibrate-never_answered-4ozfmzz4/never_answered/friction-20261203T010426_146723Z"
   }
  },
  "remove_unanswered": {
@@ -663,7 +1144,7 @@
   "status": "SUCCESS",
   "ticks": 341,
   "sim_s": 577.3599999999999,
-  "wall_s": 80.8963356379536,
+  "wall_s": 47.183100403053686,
   "steps": [
    {
     "step": "CalibrateKt",
@@ -856,21 +1337,24 @@
      "held_out_relative_error": [
       0.00283746823908451
      ],
-     "held_out_poses": 1
+     "held_out_poses": 1,
+     "unscorable": []
     },
     "revolute_7": {
      "plausible": true,
      "held_out_relative_error": [
       0.0017606048367320877
      ],
-     "held_out_poses": 1
+     "held_out_poses": 1,
+     "unscorable": []
     },
     "revolute_11": {
      "plausible": true,
      "held_out_relative_error": [
       0.007745899631230576
      ],
-     "held_out_poses": 1
+     "held_out_poses": 1,
+     "unscorable": []
     }
    },
    "failures": [],
@@ -954,9 +1438,9 @@
   },
   "mass_parameters": null,
   "run_dirs": {
-   "kt_run_dir": "/tmp/calibrate-remove_unanswered-yw456ba8/remove_unanswered/kt-20261202T233455_144095Z",
-   "friction_run_dir": "/tmp/calibrate-remove_unanswered-yw456ba8/remove_unanswered/friction-20261202T233543_482018Z"
+   "kt_run_dir": "/tmp/calibrate-remove_unanswered-bk2lsw7q/remove_unanswered/kt-20261203T010449_421609Z",
+   "friction_run_dir": "/tmp/calibrate-remove_unanswered-bk2lsw7q/remove_unanswered/friction-20261203T010521_127902Z"
   }
  },
- "built_utc": "2026-12-02T23:36:16Z"
+ "built_utc": "2026-12-03T01:05:36Z"
 }
