@@ -1083,3 +1083,41 @@ def test_the_tree_tick_cost_is_recorded_not_gated(tree_folder):
         out.mkdir(exist_ok=True)
         (out / "tree_tick_cost.json").write_text(json.dumps(cost, indent=2) + "\n")
     print("tree tick cost (us):", json.dumps(cost))
+
+
+# ------------------------------------------------------------------------------------------------ R27: {history} after a fault
+
+#: The R20 scenarios of the two-loop split that end by themselves (their own files, run by test_two_loops_parity.py),
+#: and one more: a ControlTree leaf raising mid-approach (R26: the in-flight trajectory runs out).
+SPLIT_SCENARIO_DIR = PACKAGE / "tasks" / "scenarios" / "pick_trees_two_loops"
+R20_ENDS_BY_ITSELF = sorted(name for path in sorted(SPLIT_SCENARIO_DIR.glob("*.json"))
+                            for name, scenario in json.loads(path.read_text()).items()
+                            if scenario["expect"].get("root") == "SUCCESS")
+CONTROL_TREE_RAISES = "control_tree_raises_mid_approach"
+
+
+@pytest.mark.parametrize("every_n", [1, 25], ids=["N1", "N25"])
+@pytest.mark.parametrize("name", [*R20_ENDS_BY_ITSELF, CONTROL_TREE_RAISES])
+def test_r27_history_counts_every_attempt_the_ledger_closes_including_fault_closed_ones(tree_folder, name, every_n):
+    """R27 (dispatcher, 2026-12-03, from stage 3's report): `{history}` counts every attempt the ledger closes,
+    including the one a fault closed (an abort, a trip, a control-tree exception) and one a fault caught before
+    PickAndTally's Tally ran. Recover tallies the attempt the fault interrupted, its outcome as the ledger scores it.
+    WHY (Zach, 2026-12-02, ruling R20: "you just deal with it, and then the behavior tree just keeps on ticking"): the
+    trees decide on `{history}` (max_attempts, the rank's memory of misses), so after a fault it must not under-count;
+    `history_check` stays as strict as it is."""
+    from test_two_loops_parity import SPLIT_SCENARIOS, TWO_OBJECTS, run_split  # the two-loop harness (one tree has no R20 path)
+
+    if name == CONTROL_TREE_RAISES:
+        run = run_split(tree_folder, {**TWO_OBJECTS, "events": []}, every_n=every_n,
+                        raise_at=("control", "PlanActive", 40))
+        assert run.raised_on is not None
+    else:
+        run = run_split(tree_folder, SPLIT_SCENARIOS[name], every_n=every_n)
+    assert run.status == "SUCCESS"
+    history, stats = run.board["history"], run.world.ledger.stats
+    closed = stats["attempts"] - stats["cancelled"]
+    assert (history.attempts, history.successes, history.failures) == (
+        closed, stats["successes"], stats["failures"]), (
+        f"{name} N={every_n}: history {history.attempts}/{history.successes}/{history.failures}, "
+        f"ledger {closed}/{stats['successes']}/{stats['failures']}")
+    assert history.successes == run.board["picks_done"]
