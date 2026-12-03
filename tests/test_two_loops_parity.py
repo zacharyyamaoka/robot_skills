@@ -695,3 +695,145 @@ def test_n1_one_period_split_reproduces_the_one_tree_attempt_by_attempt(tree_fol
         assert one.world.ledger.stats["attempts"] == split.world.ledger.stats["attempts"], E3_SCENARIOS[name]
         return
     assert parity.differences == [], "\n".join(parity.differences)
+
+
+# ------------------------------------------------------------------------------------------------ the tracer
+
+#: The tracer's scenario: a committed PickLoopSequential root whose every pick is held all the way (no fault, no stop).
+TRACER_SCENARIO = "sequential__picks_the_tray_empty_and_ends_by_itself"
+
+
+def test_tracer_the_real_planning_tree_hands_a_pick_down_and_the_real_control_tree_runs_it(tree_folder):
+    """The first transition a pick needs, end to end on the real trees (dispatcher order, 2026-12-03 00:22Z, from the
+    outside audit Zach asked for): `two_loops.planning_repo` hands an ExecuteGraspMotion request down,
+    `two_loops.control_repo`'s ControlTree takes it and commands the controller, the reaction table reacts on thread
+    control, the answer goes up and the planning tree sees it one period later, and the run picks on. Asserted in
+    that order, so the first failing line names the first missing transition.
+
+    WHY the decision at the bottom is checked as "no reaction" and the tree-issued submit at the top (the place):
+    PickLoopSequential plans no contingency (its file: "Nothing here plans a contingency"), so a held bottom submits
+    nothing and the jaw closes inside the primary (the scripted cell's pick legs: approach, descend, close, lift); the
+    first submit the reaction table itself issues on a held pick is the place at the top. Both are asserted on their
+    period relative to the primary's acceptance, against the committed unsplit run of the same scenario."""
+    import inspect
+
+    from test_bt_subtree_scenarios import run_scenario
+
+    scenario = SCENARIOS[TRACER_SCENARIO]
+    assert scenario["tree"] == "PickLoopSequential" and not scenario.get("events")
+    one = run_scenario(tree_folder, scenario)
+    run = SplitRun(tree_folder, scenario)
+    assert isinstance(run.planning, bt_loop.SameThreadPlanning) and run.planning.every_n == 1
+
+    handed_down: list[tuple[int, object]] = []  # (control period, the down record it took)
+    take_down = run.handoff.take_down
+
+    def taking_down():
+        down = take_down()
+        handed_down.append((run.memory.period, down))
+        return down
+
+    run.handoff.take_down = taking_down
+    went_up: list[tuple[int, object]] = []  # (control period, the ExecuteGraspMotion answer the up record carries)
+    publish_up = run.handoff.publish_up
+
+    def publishing_up(up):
+        went_up.append((up.period, up.answers.get(bt_loop.EXECUTE)))
+        return publish_up(up)
+
+    run.handoff.publish_up = publishing_up
+    callers: list[tuple[int, str, str | None, bool]] = []  # (period, name, the ticking leaf's path, inside planning)
+    submit = run.controller.submit
+
+    def submitting(trajectory, **options):
+        frames = [frame_info.frame for frame_info in inspect.stack()[1:]]
+        leaf = next((frame.f_locals["self"]._path for frame in frames
+                     if isinstance(frame.f_locals.get("self"), Recorder)), None)
+        inside_planning = any(frame.f_code.co_name == "run_planning_period" for frame in frames)
+        callers.append((run.memory.period, options.get("name", ""), leaf, inside_planning))
+        return submit(trajectory, **options)
+
+    run.controller.submit = submitting
+    seen: list[tuple[int, object]] = []  # (control period, what the planning side last saw ExecuteGraspMotion answer)
+    plan_run = run.planning.run
+
+    def planning_run(up, handoff, dt_s):
+        result = plan_run(up, handoff, dt_s)
+        seen.append((up.period, run.planning.memory.seen_answers.get(bt_loop.EXECUTE)))
+        return result
+
+    run.planning.run = planning_run
+    run.go()
+
+    # 1. the planning tree handed down exactly one ExecuteGraspMotion request for the first attempt, with its plan's id
+    plans = list(run.plans_seen.values())
+    assert plans, "the planning tree made no plan"
+    plan = plans[0]
+    requests = [(period, down.execute) for period, down in handed_down if down is not None and down.execute is not None]
+    assert requests, "the planning tree handed no ExecuteGraspMotion request down"
+    first_ids = []
+    for _, request in requests:
+        if request.id not in first_ids:
+            first_ids.append(request.id)
+    assert first_ids[0] == plan.id, (first_ids, plan.id)
+    first = [request for _, request in requests if request.id == plan.id]
+    assert all(request.subtree == bt_loop.EXECUTE and request.inputs["plan"].id == plan.id for request in first)
+    taken_on = requests[0][0]
+
+    # 2. the control period took it and ControlTree's ExecuteGraspMotion row submitted the primary to the controller
+    primary = next(((period, name, leaf, inside) for period, name, leaf, inside in callers
+                    if role(name) == "pick" and plan.id.split("-")[0] in name), None)
+    assert primary is not None, f"no primary submitted for {plan.id}: {callers}"
+    primary_period, primary_name, primary_leaf, primary_inside_planning = primary
+    assert primary_leaf is not None and primary_leaf.startswith("control:") and "ExecuteGraspMotion" in primary_leaf, \
+        f"the primary was submitted by {primary_leaf}, not ControlTree's ExecuteGraspMotion row"
+    assert not primary_inside_planning, "the primary was submitted from inside the planning period"
+    assert primary_period == taken_on, (primary_period, taken_on)
+    accepted = [(tick, name) for tick, name, _, answer in submitted(run) if name == primary_name]
+    assert accepted == [(primary_period, primary_name)] and dict(
+        (name, answer) for _, name, _, answer in submitted(run))[primary_name] == "accepted"
+
+    # 3. the decisions on the attempt, on thread control, on the unsplit run's period relative to the primary's acceptance
+    one_primary = next(tick for tick, name, _, _ in submitted(one) if name == primary_name)
+    for point in ("bottom", "top"):
+        split_tick, one_tick = run.decision_tick(point), one.decision_tick(point)
+        assert split_tick - primary_period == one_tick - one_primary, (point, split_tick - primary_period,
+                                                                      one_tick - one_primary)
+        recorded = [path for tick, path, what, _, _ in run.leaf_log
+                    if tick == split_tick and what == "tick" and f"/At{point.capitalize()}/" in path
+                    and path.endswith("RecordDecision")]
+        assert recorded and all(path.startswith("control:") for path in recorded), recorded
+    attempt_decisions = [decision for decision in run.world.ledger.decisions if decision[0] == plan.id]
+    assert attempt_decisions == [decision for decision in one.world.ledger.decisions if decision[0] == plan.id]
+    assert attempt_decisions[0][1:] == ("bottom", "held", None), attempt_decisions
+    reactions = [(period, name, leaf, inside) for period, name, leaf, inside in callers
+                 if period > primary_period and role(name) == "place" and plan.id.split("-")[0] in name]
+    assert reactions, f"the reaction table submitted no place for {plan.id}: {callers}"
+    reaction_period, reaction_name, reaction_leaf, reaction_inside_planning = reactions[0]
+    assert reaction_leaf.startswith("control:") and "ExecuteGraspMotion" in reaction_leaf and \
+        not reaction_inside_planning, reaction_leaf
+    one_reaction = next(tick for tick, name, _, _ in submitted(one) if name == reaction_name)
+    assert reaction_period - primary_period == one_reaction - one_primary
+    # the leaf log counts the harness's periods from 1 (`SplitRun.step`), the controller's submits from 0: the same
+    # control period
+    assert reaction_period + 1 == run.decision_tick("top")
+
+    # 4. the attempt's outcome and stage are the unsplit run's; its answer went up and the planning tree saw it one
+    # period later, counted as a late answer
+    assert scored(run)[0] == scored(one)[0] == ["a", "success", None]
+    assert one.attempts() == run.attempts()
+    answered = next(((period, answer) for period, answer in went_up
+                     if answer is not None and answer.id == plan.id and answer.status == "FAILURE"), None)
+    assert answered is not None, "the attempt's end never went up"
+    up_period, answer = answered
+    assert up_period == answer.period + 1, (up_period, answer.period)
+    seen_on = next(period for period, last in seen if last == (plan.id, "FAILURE"))
+    assert seen_on == up_period
+    assert run.late_answers[seen_on] > run.late_answers[seen_on - 1]
+
+    # 5. the next pick was attempted in the same run
+    assert len(first_ids) >= 2, f"no second ExecuteGraspMotion request was handed down: {first_ids}"
+    second = next(name for period, name, leaf, _ in callers
+                  if period > up_period and role(name) == "pick" and leaf.startswith("control:"))
+    assert second.split("-")[1] == first_ids[1].split("-")[0]
+    assert run.world.placed == one.world.placed == ["a", "b"]
