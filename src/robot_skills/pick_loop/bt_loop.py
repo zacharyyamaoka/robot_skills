@@ -359,7 +359,7 @@ def run_control_period(wiring: CellWiring, tree: Any, *, dt_s: float, memory: Co
     tick ControlTree -> keep answers -> `jtc.tick` -> `hw.write` (a refusal sets `writes_refused` and a fault) ->
     observe (at most 64 queued planning records).
 
-    WHY up before the small tree's tick (TWO_LOOPS.md 4.1): on one thread the planning tick must see this period's
+    WHY up before the small tree's tick (Zach, 2026-12-02, ruling R18; TWO_LOOPS.md 4.1): on one thread the planning tick must see this period's
     measured state and the controller as it stands before this period's tick, which is what the unsplit tree saw.
     R20 (Zach, 2026-12-02): an exception out of ControlTree's tick is recorded (first traceback per distinct error,
     then a count), the tree is halted and reset and ticked again next period, and a `control_tree_error` fault goes up;
@@ -390,7 +390,7 @@ def run_control_period(wiring: CellWiring, tree: Any, *, dt_s: float, memory: Co
     board["stop_requested"] = memory.stop_requested
     board["stop_reason"] = memory.stop_reason
     board["writes_refused"] = memory.writes_refused
-    # WHY the trip wins (TWO_LOOPS.md 4.3): a trip on an aborted controller is still a trip; the attempt is scored
+    # WHY the trip wins (Zach, 2026-12-02, ruling R20; TWO_LOOPS.md 4.3): a trip on an aborted controller is still a trip; the attempt is scored
     # where the plant stopped taking writes
     board["fault_point"] = "tripped" if memory.writes_refused else "aborted"
 
@@ -416,10 +416,12 @@ def run_control_period(wiring: CellWiring, tree: Any, *, dt_s: float, memory: Co
         try:
             memory.root_status = tree.tick_once()
         except Exception as error:  # noqa: BLE001 - whatever a tick raised, the arm still gets its command (R2, R20)
+            _fail_raised_rows(memory, due_ids, period)
             fault = _control_tree_error(wiring, memory, tree, error, None, now_s, stop_on_error)
         else:
             error_after = board.get("last_error")
             if error_after is not None and error_after != error_before:
+                _fail_raised_rows(memory, due_ids, period)
                 fault = _control_tree_error(wiring, memory, tree, None, str(error_after), now_s, stop_on_error)
             else:
                 _keep_answers(memory, board, due_ids, period, submission_before)
@@ -480,7 +482,7 @@ def _open_fault(memory: ControlMemory, kind: str, reason: str, detail: str, now_
 def _take_down(wiring: CellWiring, memory: ControlMemory, board: Any, down: Any, now_s: float) -> None:
     """Take the newest down record: liveness, the due rows and their handed-down ports, the camera trigger.
 
-    WHY a one-shot is marked run HERE, before the tick (TWO_LOOPS.md 3.3, critique 9): a row that submitted and then
+    WHY a one-shot is marked run HERE, before the tick (Zach, 2026-12-02, ruling R18; TWO_LOOPS.md 3.3, critique 9): a row that submitted and then
     raised is not run again. WHY a stalled planning loop takes nothing new (critique 2): a request planned from a
     record older than `down_max_age_s` was planned from an arm that is no longer there."""
     stalled = down is not None and now_s - float(down.stamp_s) > float(wiring.down_max_age_s)
@@ -501,7 +503,7 @@ def _take_down(wiring: CellWiring, memory: ControlMemory, board: Any, down: Any,
         for port, value in request.inputs.items():
             board[down_key(EXECUTE, port)] = value
     if memory.execute is not None:
-        # WHY OR (TWO_LOOPS.md 3.3): `stopping` reaches the open attempt from the period the planning tick saw a
+        # WHY OR (Zach, 2026-12-02, ruling R18; TWO_LOOPS.md 3.3): `stopping` reaches the open attempt from the period the planning tick saw a
         # stop, while WindDown's cancel round trip runs; a stalled planning loop forces it
         board[down_key(EXECUTE, "stopping")] = (truthy(memory.execute.inputs.get("stopping"))
                                                or bool(down.stopping) or stalled)
@@ -549,6 +551,17 @@ def _keep_answers(memory: ControlMemory, board: Any, due: Mapping[str, str], per
                                          submission=fresh)
         if subtree == EXECUTE and status == "FAILURE":
             memory.execute_over = True
+
+
+def _fail_raised_rows(memory: ControlMemory, due: Mapping[str, str], period: int) -> None:
+    """A tick that raised answers every one-shot row due in it FAILURE: the row runs once per id (it is never run
+    again), so without an answer its hand-down would wait for ever. ExecuteGraspMotion's open attempt is re-entered
+    next period on its bundle instead (TWO_LOOPS.md 4.3).
+    WHY (Zach, 2026-12-02, ruling R20: "You just deal with it, and then the behavior tree just keeps on ticking";
+    checker 2 of stage 2 r3, D1): a stop in WindDown, or Recover's own move, waited on an answer that never came."""
+    for subtree, request_id in due.items():
+        if subtree in ONE_SHOTS and (memory.answers.get(subtree) is None or memory.answers[subtree].id != request_id):
+            memory.answers[subtree] = Answer(subtree=subtree, id=request_id, status="FAILURE", period=period)
 
 
 def _control_tree_error(wiring: CellWiring, memory: ControlMemory, tree: Any, error: BaseException | None,
@@ -660,7 +673,7 @@ def _planning_tree_error(wiring: CellWiring, memory: PlanningMemory, tree: Any, 
         memory.root_finished = True
         memory.stop_requested, memory.stop_reason = True, memory.stop_reason or LEAF_ERROR
         return message
-    # WHY a fault and not a stop (TWO_LOOPS.md 4.3, critique 20): `down.stopping` is true and the next tick's loop
+    # WHY a fault and not a stop (Zach, 2026-12-02, ruling R20; TWO_LOOPS.md 4.3, critique 20): `down.stopping` is true and the next tick's loop
     # body goes through Recover
     memory.fault_count += 1
     memory.faults.append(LoopFault(kind=PLANNING_TREE_ERROR, reason=PLANNING_TREE_ERROR, detail=message,

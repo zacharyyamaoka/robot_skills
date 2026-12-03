@@ -28,6 +28,7 @@ Row and count rules are the hand-rolled loop's: `_enter` (loop.py:1386), `_close
 from __future__ import annotations
 
 import functools
+import re
 import traceback
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
@@ -290,13 +291,11 @@ class PickLedger:
     def error(self, side: str, error: BaseException | None, message: str, now_s: float) -> None:
         """An exception out of a tree tick on thread `side` (control | planning), caught by its period (R20). The
         first of each distinct error (type, file, line) goes out with its traceback; after that it is only counted.
-        WHY (TWO_LOOPS.md 4.3, critique 10): a tree that raises every period would otherwise write a traceback every
+        WHY (Zach, 2026-12-02, ruling R20; TWO_LOOPS.md 4.3, critique 10): a tree that raises every period would otherwise write a traceback every
         period."""
-        if error is not None and error.__traceback__ is not None:
-            frame = traceback.extract_tb(error.__traceback__)[-1]
-            key = f"{side} {type(error).__name__} {frame.filename}:{frame.lineno}"
-        else:
-            key = f"{side} {message}"
+        key = _error_key(side, error, message)
+        if key not in self.errors and len(self.errors) >= MAX_ERROR_KEYS:
+            key = f"{side} {OTHER_ERRORS}"  # bounded: past the cap, the rest are only counted together
         first = key not in self.errors
         self.errors[key] = self.errors.get(key, 0) + 1
         if first:
@@ -417,11 +416,32 @@ class PickLedger:
         self.stats["write_errors"] = self.write_errors
 
 
+#: The distinct errors a ledger keeps a count for; past it, the rest are counted under OTHER_ERRORS.
+MAX_ERROR_KEYS = 64
+OTHER_ERRORS = "other errors"
+_NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
+
+
+def _error_key(side: str, error: BaseException | None, message: str) -> str:
+    """The identity of an error (TWO_LOOPS.md 4.3: type, file, line). An exception is keyed by its innermost cause,
+    so two bugs an engine re-raises from one line stay two; an error known only as text (the engine's `last_error`)
+    is keyed by that text with its numbers taken out, so one error whose message carries a changing value is one.
+    WHY (Zach, 2026-12-02, ruling R20; checker 2 of stage 2 r3, D3): keyed by the raw text, such an error wrote a
+    record and grew the table every period."""
+    cause = error
+    while cause is not None and cause.__cause__ is not None:  # `raise ... from`: the engine's wrapping
+        cause = cause.__cause__
+    if cause is not None and cause.__traceback__ is not None:
+        frame = traceback.extract_tb(cause.__traceback__)[-1]
+        return f"{side} {type(cause).__name__} {frame.filename}:{frame.lineno}"
+    return f"{side} {_NUMBER.sub('#', message)}"
+
+
 class QueuedEvents:
     """The planning loop's `events` part when it runs on its own thread (the rig): every call is queued, and thread
     control hands at most `limit` of them to the real ledger per period (`drain`), the rest the next period.
 
-    WHY (TWO_LOOPS.md 6, critique 12): the ledger is written by one thread only, and a burst of planning records must
+    WHY (Zach, 2026-12-02, ruling R18; TWO_LOOPS.md 6, critique 12): the ledger is written by one thread only, and a burst of planning records must
     not stretch one control period. The queue only ever holds what the planning loop wrote and control has not
     drained yet."""
 

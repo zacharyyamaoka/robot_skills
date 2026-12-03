@@ -55,7 +55,7 @@
       "thread": "control",
       "call_sites": [
         "skills/trees/GoToReady.xml:30",
-        "skills/trees/Recover.xml:69"
+        "skills/trees/Recover.xml:76"
       ],
       "control_tree_row": "tasks/two_loops/ControlTree.xml:110",
       "ports": {
@@ -164,7 +164,7 @@
     "SettleHand": {
       "thread": "control",
       "call_sites": [
-        "skills/trees/Recover.xml:55"
+        "skills/trees/Recover.xml:62"
       ],
       "control_tree_row": "tasks/two_loops/ControlTree.xml:98",
       "ports": {
