@@ -1,29 +1,29 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-03T20:49:43Z",
+ "written_utc": "2026-12-03T21:09:11Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-02T20:49:43Z",
-   "2026-12-03T20:49:43Z"
+   "2026-12-02T21:09:11Z",
+   "2026-12-03T21:09:11Z"
   ],
   "last_7d": [
-   "2026-11-26T20:49:43Z",
-   "2026-12-03T20:49:43Z"
+   "2026-11-26T21:09:11Z",
+   "2026-12-03T21:09:11Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-03T20:49:43Z"
+   "2026-12-03T21:09:11Z"
   ]
  },
- "uptime_pct_24h": 14.54,
+ "uptime_pct_24h": 14.29,
  "uptime_pct_7d": 3.03,
- "uptime_pct_since_first_session": 10.77,
- "picking_s_24h": 12562,
- "downtime_s_24h": 73838,
+ "uptime_pct_since_first_session": 10.7,
+ "picking_s_24h": 12343,
+ "downtime_s_24h": 74057,
  "picking_s_7d": 18338,
  "downtime_s_7d": 586462,
- "attempts_24h": 584,
+ "attempts_24h": 582,
  "attempts_7d": 653,
  "definitions": {
   "attempt": "a cycle that descended and closed the claw, held or not: attempt_rate.classify (~/.local/share/bam_rig_plans/pick_fast/coordinator/attempt_rate.py), on attempts.jsonl of every pick_loop_*_real_* run folder (/home/bam/bam_rig_runs + /archive/datasets/bam_rig/rack_2026-11-10/fivebar_real, one copy per run)",
@@ -34,7 +34,7 @@
  "top5_by_downtime_24h": [
   {
    "id": "planned_hold",
-   "downtime_s": 23865,
+   "downtime_s": 24964,
    "count": null
   },
   {
@@ -61,12 +61,12 @@
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 434693,
+   "downtime_s": 433525,
    "count": 1
   },
   {
    "id": "planned_hold",
-   "downtime_s": 65290,
+   "downtime_s": 66459,
    "count": 42
   },
   {
@@ -88,7 +88,7 @@
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 434693,
+   "downtime_s": 433525,
    "downtime_s_24h": 0,
    "count_7d": 1
   },
@@ -166,7 +166,7 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 434693,
+   "downtime_s_7d": 433525,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
@@ -426,7 +426,7 @@
    "count_7d": 3,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 707,
+   "downtime_s_24h": 0,
    "downtime_s_7d": 2756,
    "recovered_by": "Next session; then coordinator PAUSE to diagnose (counted under planned_hold).",
    "recovery_observed_7d": {
@@ -536,11 +536,11 @@
    "detected_at": [
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/repick.py:2220"
    ],
-   "count_24h": 1,
+   "count_24h": 0,
    "count_7d": 1,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 966,
+   "downtime_s_24h": 794,
    "downtime_s_7d": 966,
    "recovered_by": "Launcher stock return-home (auto).",
    "recovery_observed_7d": {
@@ -742,15 +742,15 @@
    ],
    "count_24h": null,
    "count_7d": 42,
-   "downtime_s_24h": 23865,
-   "downtime_s_7d": 65290,
+   "downtime_s_24h": 24964,
+   "downtime_s_7d": 66459,
    "breakdown_s_24h": {
-    "calibration / experiments on the arm": 115,
     "rack slot yield (shared 24 V supply; retired 12-03)": 5290,
     "coordinator ends a session to switch chooser": 16,
     "pin switch / launcher reload / film review": 774,
+    "calibration / experiments on the arm": 45,
     "Zach's hardware work (arm moved on the rack; re-commission)": 16926,
-    "other coordinator hold": 744
+    "other coordinator hold": 1913
    },
    "breakdown_s_7d": {
     "pin switch / launcher reload / film review": 12222,
@@ -761,7 +761,7 @@
     "coordinator ends a session to switch chooser": 226,
     "rack slot yield (shared 24 V supply; retired 12-03)": 5290,
     "Zach's hardware work (arm moved on the rack; re-commission)": 16926,
-    "other coordinator hold": 744
+    "other coordinator hold": 1913
    },
    "recovered_by": "Manual (coordinator removes PAUSE). PAUSEs caused by a fault (braked inspection, return-home deadlock, 3 refused return-homes, the route_clearance hold) are NOT here: they stay on the fault that caused them.",
    "is_arm_fault": false,
@@ -1091,7 +1091,7 @@
   },
   {
    "from": "2026-12-03T20:37:19Z",
-   "to": "2026-12-03T20:49:43Z",
+   "to": "2026-12-03T21:09:11Z",
    "class": "other coordinator hold",
    "reason": "STOP file (Zach: save and stop all work (2026-12-03T20:36:53Z); coordinator stops the loop at the next boundary): loop ends"
   }
