@@ -78,6 +78,17 @@ ROWS = [
             "answers / 3 owner re-probes), then re-takes the boards; the adapter is reset, never the boards "
             "(fdcanusb-wedge-self-reset). Still silent after 2 ladder runs, or exit 1 / 2 / 4: the run ends. The sim "
             "ladder takes 3 s (an assumption, not measured), so recover_ms is mostly that."},
+    {"kind": "board_missing_reply", "reason": "board_missing_reply",
+     "signature": "PlantTrip: CAN [17] did not reply; J2 and C1 braked, J1 left as it was, CAN [14, 15, 16] braked with "
+                  "them (run 145431, 385 s) | CAN [13] did not reply; a controlled stop ... (a lost frame)",
+     "sim_test": LATCHED + "[missing_reply_claw-*] and [missing_reply_c1-*]",
+     "cases": ["missing_reply_claw/", "missing_reply_c1/"], "status": "sim_proven",
+     "why": "One board's reply missing past the plant's lost-reply tolerance (fivebar_plant.py:2643-2646 _judge -> "
+            "_lost_exchange 2918; lost_reply.py: 2 in a row or over 100 ms old). The probe asks each arm board alone: "
+            "all alive holds (a lost frame), else it brakes; 145431 braked at the held start with every arm board in mode "
+            "10 (the claw is not probed). Its own kind, not bus_timeout: the bus answers, so nothing is waited for. The "
+            "cell re-takes the boards at once (STOP + hold where measured, arm-hold's and MoteusClaw.retake's re-take); "
+            "the event's detail names the CAN id."},
 ]
 NOT_AUTO = [
     {"kind": "wrist_tracking_trip with a real board fault", "reason": "wrist_tracking", "case": "wrist_board_fault/",
@@ -92,6 +103,12 @@ NOT_AUTO = [
      "case": "boards_still_silent/", "why": "2 RobotDx ladder runs (exit 3, owner re-probe) and still silent"},
     {"kind": "the reset ladder pages", "reason": "boards_silent_at_start", "case": "boards_ladder_pages/",
      "why": "RobotDx recover exit 4: a human is needed (exit 1 / 2 the same)"},
+    {"kind": "one board missing its reply again and again", "reason": "board_missing_reply", "case": "missing_reply_repeats/",
+     "sim_test": TESTS + "test_one_board_missing_its_reply_again_and_again_ends_the_run_naming_it",
+     "why": "the same CAN id's 3rd missing-reply trip in 600 s (2 re-taken): its connector (the coordinator: every "
+            "single-missing-reply trip was CAN 13, C1); the reason names the CAN id"},
+    {"kind": "the board that missed its reply is silent alone", "reason": "board_missing_reply",
+     "case": "missing_reply_board_gone/", "why": "still silent alone past 2 s: the board is gone (power, connector)"},
     {"kind": "the same kind past the cap", "reason": "wrist_tracking",
      "case": None, "sim_test": TESTS + "test_a_wrist_trip_that_keeps_coming_back_ends_the_run_past_the_cap",
      "why": "a fourth recovery of one kind in 600 s (trip_recover.py's --session-trip-recover 3)"},

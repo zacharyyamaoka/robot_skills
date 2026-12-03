@@ -1,9 +1,9 @@
 {
  "schema": "robot_skills/uptime-recoveries/1",
- "written_utc": "2026-12-03T15:10:39Z",
+ "written_utc": "2026-12-03T16:01:57Z",
  "commits": {
-  "robot_skills": "522d7fa",
-  "pick_loop_agent": "925ea1e"
+  "robot_skills": "289370d",
+  "pick_loop_agent": "ecdff70"
  },
  "source": "fault_census.json (f76c599): the arm faults by downtime; kind 1 (watchdog) was done in d6aae11",
  "cell": "pick_loop_agent sim cell (ur5e_robotiq kinematic, 500 hz control), N1 = planning every control period, N25 = 20 hz planning; each case measured once (the sim is deterministic)",
@@ -187,6 +187,46 @@
     "boards_silent/N25/planning": 3108.0,
     "boards_silent/N25/start": 3108.0
    }
+  },
+  {
+   "kind": "board_missing_reply",
+   "reason": "board_missing_reply",
+   "signature": "PlantTrip: CAN [17] did not reply; J2 and C1 braked, J1 left as it was, CAN [14, 15, 16] braked with them (run 145431, 385 s) | CAN [13] did not reply; a controlled stop ... (a lost frame)",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_latched_rig_fault_is_cleared_first_logged_and_the_loop_picks_on[missing_reply_claw-*] and [missing_reply_c1-*]",
+   "status": "sim_proven",
+   "why": "One board's reply missing past the plant's lost-reply tolerance (fivebar_plant.py:2643-2646 _judge -> _lost_exchange 2918; lost_reply.py: 2 in a row or over 100 ms old). The probe asks each arm board alone: all alive holds (a lost frame), else it brakes; 145431 braked at the held start with every arm board in mode 10 (the claw is not probed). Its own kind, not bus_timeout: the bus answers, so nothing is waited for. The cell re-takes the boards at once (STOP + hold where measured, arm-hold's and MoteusClaw.retake's re-take); the event's detail names the CAN id.",
+   "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
+   "event": "missing_reply_retaken",
+   "recover_ms": {
+    "missing_reply_c1/N1/carry": 4.0,
+    "missing_reply_c1/N1/planning": 4.0,
+    "missing_reply_c1/N25/carry": 82.0,
+    "missing_reply_c1/N25/planning": 100.0,
+    "missing_reply_claw/N1/carry": 4.0,
+    "missing_reply_claw/N1/planning": 4.0,
+    "missing_reply_claw/N25/carry": 82.0,
+    "missing_reply_claw/N25/planning": 100.0
+   },
+   "back_at_ready_ms": {
+    "missing_reply_c1/N1/carry": 2858.0,
+    "missing_reply_c1/N1/planning": 4.0,
+    "missing_reply_c1/N25/carry": 2938.0,
+    "missing_reply_c1/N25/planning": 52.0,
+    "missing_reply_claw/N1/carry": 2858.0,
+    "missing_reply_claw/N1/planning": 4.0,
+    "missing_reply_claw/N25/carry": 2938.0,
+    "missing_reply_claw/N25/planning": 52.0
+   },
+   "bound_ms": {
+    "missing_reply_c1/N1/carry": 12.0,
+    "missing_reply_c1/N1/planning": 12.0,
+    "missing_reply_c1/N25/carry": 108.0,
+    "missing_reply_c1/N25/planning": 108.0,
+    "missing_reply_claw/N1/carry": 12.0,
+    "missing_reply_claw/N1/planning": 12.0,
+    "missing_reply_claw/N25/carry": 108.0,
+    "missing_reply_claw/N25/planning": 108.0
+   }
   }
  ],
  "not_auto_recoverable": [
@@ -289,6 +329,40 @@
     "boards_ladder_pages/N25/planning": {
      "ended": "boards_silent_at_start: RobotDx recover exit 4 (a human is needed) on ladder run 1: a human is needed",
      "ended_after_ms": 3052.0
+    }
+   }
+  },
+  {
+   "kind": "one board missing its reply again and again",
+   "reason": "board_missing_reply",
+   "status": "not_auto_recoverable",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_one_board_missing_its_reply_again_and_again_ends_the_run_naming_it",
+   "why": "the same CAN id's 3rd missing-reply trip in 600 s (2 re-taken): its connector (the coordinator: every single-missing-reply trip was CAN 13, C1); the reason names the CAN id",
+   "ended": {
+    "missing_reply_repeats/N1/planning": {
+     "ended": "board_missing_reply: CAN [13] missed its reply 3 times in 600 s: a hardware problem (its connector), not a lost frame",
+     "ended_after_ms": 316.0
+    },
+    "missing_reply_repeats/N25/planning": {
+     "ended": "board_missing_reply: CAN [13] missed its reply 3 times in 600 s: a hardware problem (its connector), not a lost frame",
+     "ended_after_ms": 502.0
+    }
+   }
+  },
+  {
+   "kind": "the board that missed its reply is silent alone",
+   "reason": "board_missing_reply",
+   "status": "not_auto_recoverable",
+   "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_fault_the_cell_must_not_clear_ends_the_run_with_its_reason",
+   "why": "still silent alone past 2 s: the board is gone (power, connector)",
+   "ended": {
+    "missing_reply_board_gone/N1/planning": {
+     "ended": "board_missing_reply: CAN [13] silent alone for 2.00 s, over the 2 s window: the board is gone (power, connector), not a lost frame",
+     "ended_after_ms": 2004.0
+    },
+    "missing_reply_board_gone/N25/planning": {
+     "ended": "board_missing_reply: CAN [13] silent alone for 2.05 s, over the 2 s window: the board is gone (power, connector), not a lost frame",
+     "ended_after_ms": 2052.0
     }
    }
   },
