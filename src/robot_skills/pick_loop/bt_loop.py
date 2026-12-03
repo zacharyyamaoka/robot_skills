@@ -656,7 +656,16 @@ def run_planning_period(wiring: CellWiring, tree: Any, *, memory: PlanningMemory
         # WHY a stop and not an end here (Zach, 2026-12-02, ruling R20: a recovery the robot cannot do ends the run "with that reason"):
         # the root's own guard then winds the run down to rest
         memory.stop_requested, memory.stop_reason = True, str(refused)
-    stopping = truthy(board.get("winding_down")) or truthy(board.get("recovering")) or bool(
+    if refused and up.writes_refused and not memory.root_finished:
+        # WHY the run ends here, where the plant holds the arm (the uptime brief, Zach 2026-12-03: "A fault that must not
+        # be auto-recovered ... end the run with a clear reason. Never relax the plant's own guards"): the cell refused
+        # to clear a stop its plant still latches (a real board fault, a bus gone, a board that will not cool, an arm a
+        # rotor turn off READY), so no write is taken and WindDown's move to ready would wait for one forever. Nothing
+        # moves until a human has looked. WindDown never runs, so the stop is recorded here, with the cell's reason
+        _halt(memory, tree)
+        memory.root_status, memory.root_finished = "FAILURE", True
+        wiring.events.loop("stop", {"reason": str(refused)}, up.stamp_s)
+    stopping =truthy(board.get("winding_down")) or truthy(board.get("recovering")) or bool(
         [fault for fault in (*up.faults, *memory.faults) if fault.id not in memory.cleared])
     down = handoff.publish_down(stopping=stopping, cleared_faults=memory.cleared)
     at_rest = up.jtc.status != "running" and up.jtc.pending is None

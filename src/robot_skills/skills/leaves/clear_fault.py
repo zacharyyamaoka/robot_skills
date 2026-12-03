@@ -4,7 +4,8 @@ A forward pass behind the `clear` part (the rig binds its in-session trip recove
 clears). SUCCESS when it cleared: the fault, if one was offered, goes to `cleared` and the planning period stops
 offering it. FAILURE with the cell's reason on `refused` when it would not (the run then ends with that reason).
 FAILURE with nothing written when the call itself failed (raised, timed out): Recover asks again on its next tick,
-and the error is in the ledger's call record.
+and the error is in the ledger's call record. RUNNING while the cell has not answered yet: a cell may take its time
+(a bus that is not answering yet, a board still cooling under its hold), and the plant holds meanwhile.
 
 WHY (Zach, 2026-12-02, ruling R20: "clear what the cell says is clearable ... What 'clear' means is the cell's hw:
 the plant's own trips and guards are not relaxed or bypassed by this rule"): the tree only asks; the cell decides.

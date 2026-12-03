@@ -1,0 +1,71 @@
+"""The rig's arm faults Recover tells apart: the reason a refused write carries, the plant's words that mean it, and the
+event Recover logs when it has recovered from it.
+
+A cell's `hw.write` answers a refusal (`bt_loop.WriteRefusal`) whose `reason` becomes the LoopFault's reason; Recover's
+`FaultIs` branches on it (Recover.xml, "ClearThenHold"). The rig's cell turns the plant's words (a `PlantTrip`'s text)
+into a reason with `reason_of`; a sim cell names the reason itself.
+
+WHY these five and in this order (robot_skills docs/uptime/fault_census.json, commit f76c599, 24 h: 15.8 % uptime, each
+arm trip ending the session at 10-20 min a restart): the arm faults ranked by downtime. Each is a stop the plant holds
+(or brakes) and LATCHES: it refuses every write until the cell acts (resets, re-takes, cools, re-readies), so Recover
+asks the cell to clear it FIRST and only then waits for the arm held and writes taken (the watchdog's order, Recover.xml).
+
+Every reason has its own event name, so the run's events say which fault cost how long (`no_command_s`: Zach,
+2026-12-03, Daily Note "Add auto recovery": "Its important to just log it as an even in this case basically").
+"""
+
+from __future__ import annotations
+
+import re
+
+#: a board's command watchdog latched (moteus mode 11, "timeout"): it refuses every write until one stop resets it
+WATCHDOG = "watchdog"
+#: the wrist lost track (an error step in one tick, or over 1.2 deg off its command): a controlled stop, every drive
+#: held where it was measured, until the recovery takes the hold over
+WRIST_TRACKING = "wrist_tracking"
+#: a bus exchange failed (TimeoutError): every board answering alone is a lost frame (held); a board timed out,
+#: silent or faulted brakes. Writes refused until the bus answers and the cell re-takes the boards
+BUS_TIMEOUT = "bus_timeout"
+#: the hand-off from arm-hold found the held arm off READY by over 3 deg (a sag after bus lapses)
+OFF_READY = "off_ready"
+#: a board at or above 60 degC: a controlled stop; the arm holds and cools until under the resume line
+OVER_TEMPERATURE = "over_temperature"
+
+#: reason -> the event Recover's RecordRecovery writes on the loop lane once it is recovered (Recover.xml names the same;
+#: tests/test_fault_kinds.py checks the two agree)
+EVENTS = {
+    WATCHDOG: "watchdog_reset",
+    WRIST_TRACKING: "wrist_trip_retaken",
+    BUS_TIMEOUT: "bus_trip_retaken",
+    OFF_READY: "off_ready_reready",
+    OVER_TEMPERATURE: "over_temperature_cooled",
+}
+
+#: reason -> the plant's words, as the live loop writes them (fault_census.json `signature`; the live runtime's
+#: hardware/ files at armhold-c4f6d30ef, file:line in each comment). Checked in this order: a bus failure's words name
+#: the boards' modes after the probe ("mode 11"), so bus is matched before the watchdog.
+SIGNATURES = (
+    # fivebar_plant.py:2267 (`what`), raised by _lost_exchange (2918-2972); the held start's own (fivebar_plant.py:1353)
+    (BUS_TIMEOUT, re.compile(r"bus exchange failed \(TimeoutError|held start: the hold exchange failed \(TimeoutError")),
+    # fivebar_plant.py:2648-2653 (_judge: mode in MODE_FAULT / MODE_TIMEOUT -> PlantTrip)
+    (WATCHDOG, re.compile(r"CAN \d+ mode 11 fault \d+")),
+    # full_arm.py:967 (the error rule) and 979 (the step rule)
+    (WRIST_TRACKING, re.compile(r"(W\d's error stepped [+-]?[\d.]+ deg in one tick)|(W\d is [+-]?[\d.]+ deg off its "
+                                r"commanded position .*the wrist lost track)")),
+    # repick.py:10981 (RealRefused) over full_arm_homed.py:971,975
+    (OFF_READY, re.compile(r"the hand-off from arm-hold: off READY by")),
+    # fivebar_plant.py:2790 (J1) and 2806 (J2 / C1)
+    (OVER_TEMPERATURE, re.compile(r"board temperature .* degC at or above")),
+)
+
+
+def reason_of(words: str) -> str | None:
+    """The fault reason the plant's `words` mean, or None when they are none of these (the cell names its own)."""
+    for reason, pattern in SIGNATURES:
+        if pattern.search(str(words)):
+            return reason
+    return None
+
+
+__all__ = ["BUS_TIMEOUT", "EVENTS", "OFF_READY", "OVER_TEMPERATURE", "SIGNATURES", "WATCHDOG", "WRIST_TRACKING",
+           "reason_of"]

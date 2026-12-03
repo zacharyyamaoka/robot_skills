@@ -7,15 +7,25 @@
      In order:
      - {recovering} is raised (copied from the cell's {always_true}: a bool is never a literal, dispatcher ruling C2,
        2026-12-02), so the hand-down tells the control loop to stop where it reacts;
-     - a board watchdog trip (FaultIs watchdog: a board got no command within its watchdog, latched, and refuses
-       every write until one stop resets it) is reset FIRST: ResetTrippedJoints asks the cell to clear it (the cell
-       sends the board's stop on the latched joints), then WaitHeld, then LogWatchdogReset writes one watchdog_reset
-       event with how long no command was taken. WHY reset before waiting (Zach, 2026-12-03, Daily Note "Add auto
-       recovery": "If error on joint is watch dog, then 'reset' joint to clear that away in a smart way and then
-       return the status of the joints to like good, so the rest of the behaviour tree can continue ... it can happen
-       basically like very fast. Its important to just log it as an even"): writes are never taken again until the
-       reset, so the wait-then-clear order below would wait forever (sim proof: pick_loop_agent
-       test_a_watchdog_trip_is_reset_logged_and_the_loop_picks_on, red on the old order);
+     - a LATCHED stop is cleared FIRST (ClearThenHold): AskTheCellToClear, then WaitHeld, then one event of its kind
+       with how long no command was taken (RecordRecovery: no_command_s). The kinds (robot_skills.pick_loop.fault_kinds,
+       the census' arm faults by downtime): watchdog (a board got no command within its watchdog, latched until one
+       stop resets it; event watchdog_reset), wrist_tracking (the wrist lost track: a controlled stop, every drive held
+       where measured until the recovery takes it over; wrist_trip_retaken), bus_timeout (an exchange failed: held on a
+       lost frame, braked when a board timed out, until the bus answers and the boards are re-taken;
+       bus_trip_retaken), off_ready (the held arm sagged off READY and the hand-off refuses it until it is re-readied;
+       off_ready_reready; ReadyFromHere below walks it back), over_temperature (a board at 60 degC: a controlled stop
+       that holds until the board has cooled under the cell's resume line; over_temperature_cooled). The cell may take
+       its time to answer (a bus not answering yet, a board still cooling): AskTheCellToClear stays RUNNING, the plant
+       holds, a stop still halts it. WHY clear before waiting (Zach, 2026-12-03, Daily Note "Add auto recovery": "If
+       error on joint is watch dog, then 'reset' joint to clear that away in a smart way and then return the status of
+       the joints to like good, so the rest of the behaviour tree can continue ... it can happen basically like very
+       fast. Its important to just log it as an even"; the uptime brief the same day: "each recovery must take seconds
+       and must never end the run"): each of these refuses every write until the cell acts, so the wait-then-clear
+       order below would wait forever (sim proof: pick_loop_agent test_a_watchdog_trip_is_reset_logged_and_the_loop_
+       picks_on and test_a_latched_rig_fault_is_cleared_first_logged_and_the_loop_picks_on, red on the old order).
+       What the cell refuses to clear (a real board fault code, a bus silent past its window, a board that will not
+       cool, an arm a whole rotor turn off READY, the same kind past the cell's cap) ends the run with its reason;
      - every other fault: WaitHeld: the control loop closed the open attempt (CloseOnFault), the arm is held (done, or
        the abort hold), and the plant takes writes again. RetryUntilSuccessful re-ticks it on the next tick, never
        twice in one; then ClearFault asks the cell to clear the fault (sim always clears; the rig's in-session trip
@@ -47,10 +57,11 @@
       <SetBlackboard name="Recovering" value="{always_true}" output_key="recovering"/>
       <Fallback name="RecoverOrLower">
         <Sequence name="RecoverSteps">
-          <Fallback name="ResetWatchdogOrWaitThenClear">
-            <Sequence name="ResetWatchdog">
-              <FaultIs name="IsWatchdogTrip" fault="{recover_fault}" reason="watchdog"/>
-              <ClearFault name="ResetTrippedJoints" fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}"
+          <Fallback name="ClearFirstOrWaitThenClear">
+            <Sequence name="ClearThenHold">
+              <FaultIs name="IsALatchedStop" fault="{recover_fault}"
+                       reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature"/>
+              <ClearFault name="AskTheCellToClear" fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}"
                           refused="{recover_refused}"/>
               <RetryUntilSuccessful name="UntilHeld" num_attempts="-1">
                 <ReactiveSequence name="WaitHeld">
@@ -63,11 +74,33 @@
                   </Inverter>
                 </ReactiveSequence>
               </RetryUntilSuccessful>
-              <RecordRecovery name="LogWatchdogReset" event="watchdog_reset" fault="{cleared_fault}"/>
+              <Fallback name="LogItsKind">
+                <Sequence name="LogWatchdog">
+                  <FaultIs fault="{cleared_fault}" reason="watchdog"/>
+                  <RecordRecovery event="watchdog_reset" fault="{cleared_fault}"/>
+                </Sequence>
+                <Sequence name="LogWristTrip">
+                  <FaultIs fault="{cleared_fault}" reason="wrist_tracking"/>
+                  <RecordRecovery event="wrist_trip_retaken" fault="{cleared_fault}"/>
+                </Sequence>
+                <Sequence name="LogBusTrip">
+                  <FaultIs fault="{cleared_fault}" reason="bus_timeout"/>
+                  <RecordRecovery event="bus_trip_retaken" fault="{cleared_fault}"/>
+                </Sequence>
+                <Sequence name="LogOffReady">
+                  <FaultIs fault="{cleared_fault}" reason="off_ready"/>
+                  <RecordRecovery event="off_ready_reready" fault="{cleared_fault}"/>
+                </Sequence>
+                <Sequence name="LogOverTemperature">
+                  <FaultIs fault="{cleared_fault}" reason="over_temperature"/>
+                  <RecordRecovery event="over_temperature_cooled" fault="{cleared_fault}"/>
+                </Sequence>
+              </Fallback>
             </Sequence>
             <Sequence name="WaitThenClear">
-              <Inverter name="NotAWatchdogTrip">
-                <FaultIs fault="{recover_fault}" reason="watchdog"/>
+              <Inverter name="NotALatchedStop">
+                <FaultIs fault="{recover_fault}"
+                         reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature"/>
               </Inverter>
               <RetryUntilSuccessful name="UntilHeld" num_attempts="-1">
                 <ReactiveSequence name="WaitHeld">
@@ -128,7 +161,7 @@
     </Action>
     <Condition ID="FaultIs" _mock_duration_ms="0">
       <input_port name="fault" type="LoopFault">the oldest fault not cleared yet; unset when there is none</input_port>
-      <input_port name="reason" type="string">one reason or kind, or a comma list: watchdog, trip, write_refused, ...</input_port>
+      <input_port name="reason" type="string">one reason or kind, or a comma list: watchdog, wrist_tracking, bus_timeout, off_ready, over_temperature, trip, write_refused, ...</input_port>
     </Condition>
     <Condition ID="IsTrue" _mock_duration_ms="0">
       <input_port name="value" type="">the flag: true, 1 or True pass; anything else, or no value, fails</input_port>
