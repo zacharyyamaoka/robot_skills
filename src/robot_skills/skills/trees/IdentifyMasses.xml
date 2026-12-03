@@ -2,13 +2,14 @@
 <root BTCPP_format="4">
   <BehaviorTree ID="IdentifyMasses">
     <Fallback name="FitMissingMasses">
-      <IdentifyMassesRound name="InitialMassRound"/>
-      <IdentifyMassesRound name="MoreMassEvidence" follow_up="true"/>
+      <IdentifyMassesRound name="InitialMassRound" kt="{kt_result}"/>
+      <IdentifyMassesRound name="MoreMassEvidence" follow_up="true" kt="{kt_result}"/>
     </Fallback>
   </BehaviorTree>
   <TreeNodesModel>
     <Action ID="IdentifyMassesRound" _mock_duration_ms="0">
       <input_port name="follow_up" type="bool" default="false">Only run if the first round left missing masses.</input_port>
+      <input_port name="kt" type="">CalibrateKt's current result (kt_result): its PROPOSED kt_scale per drive turns the board's torque into N.m; empty: the board's torque as it reads</input_port>
     </Action>
   </TreeNodesModel>
 </root>

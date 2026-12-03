@@ -1,0 +1,119 @@
+{
+ "summary": "The frozen rulers on the final commit (robot_skills main merged in, 2026-12-02), one suite per process (the machine was short of memory): 12 of 12 wizard acceptance tests pass, IdentifyMasses included; the masses-and-COMs ruler 6 of 6; its final exam 2 of 2, run once after the prior froze; AskOperator 7 of 7; both tree engines 6 of 6; the check and proposal tests 12 of 12. Two mutants of the wizard turn its tests red.",
+ "tests": [
+  {
+   "name": "test_calibrate_actuators_twin.py::test_the_answered_wizard_runs_every_step_in_order_and_passes_kt_and_friction",
+   "passed": true,
+   "note": "root SUCCESS; steps CalibrateKt, CalibrateFriction, IdentifyMasses in order; Kt passed, friction passed, payload_unknown false"
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_the_answered_wizard_passes_identify_masses",
+   "passed": true,
+   "note": "masses_outcome passed: l1 0.337, l2 0.593, c2 0.133 kg (all labelled prior); physical gravity 1.07-3.96 % at the ten unseen poses (gate 5 %)",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_kt_scale_is_recovered_within_3_percent_where_the_unit_prior_fails",
+   "passed": true,
+   "note": "J2 1.1008 vs 1.1100 (0.83 %), C1 0.8740 vs 0.8800 (0.69 %), W1 1.0969 vs 1.0900 (0.63 %); the unit prior misses by 9-14 %; check passed"
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_friction_is_recovered_on_the_boards_torque_where_todays_constants_fail",
+   "passed": true,
+   "note": "J2 Fc0 0.477 vs 0.450, Kl 0.074 vs 0.080, static 0.647 vs 0.586 (+10.4 %, limit 15 %), viscous 0.261 vs 0.225; C1 Fc0 1.180 vs 1.193, Kl 0.074 vs 0.070, static 1.523 vs 1.534, viscous 0.314 vs 0.250"
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_the_plain_odd_in_v_fit_misreads_coulomb_where_the_load_term_fit_does_not",
+   "passed": true,
+   "note": "plain Coulomb off 0.369 / 0.198 N.m (J2 / C1), load-term fit off 0.026 / 0.013 N.m; gravity shift 0.063 / 0.087 N.m"
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_the_fitted_feedforward_beats_todays_constants_on_held_out_sweeps",
+   "passed": true,
+   "note": "feedback share 0.017 fitted vs 0.171 today's constants"
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_a_sign_flip_of_the_boards_torque_turns_the_kt_check_red",
+   "passed": true,
+   "note": ""
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_a_sign_flip_of_the_boards_torque_turns_the_friction_check_red",
+   "passed": true,
+   "note": ""
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_never_answered_skips_kt_after_5_min_on_the_simulated_clock_and_runs_the_rest",
+   "passed": true,
+   "note": "kt 'skipped: no answer in 5 min'; prompt asked at 81.7 s and withdrawn at 381.7 s (300.0 s, simulated clock); wizard wall time under the wait; no loaded runs, no kt_result; friction passed; masses passed"
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_never_answered_passes_identify_masses",
+   "passed": true,
+   "note": "masses pass with no Kt: the fit is valid in the boards' units, physically 8.7-9.7 % off (the reason Kt goes first)",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_remove_unanswered_sets_payload_unknown_skips_masses_and_runs_friction_with_the_weight_on",
+   "passed": true,
+   "note": "kt 'passed; payload_unknown: ...', masses 'skipped: payload_unknown: ...', friction passed with 0.5 kg still in the claw"
+  },
+  {
+   "name": "test_calibrate_actuators_twin.py::test_every_routine_writes_its_report_and_a_proposed_result_only_on_a_pass",
+   "passed": true,
+   "note": ""
+  },
+  {
+   "name": "test_ask_operator.py (7 tests)",
+   "passed": true,
+   "note": "7 passed"
+  },
+  {
+   "name": "test_calibration_trees_two_engines.py (3 scenarios x 2 tests)",
+   "passed": true,
+   "note": "6 passed: the scripted replay ticks what the real leaves ticked, and robot_bt's engine and BehaviorTree.CPP 4.9.1 agree on every tick, leaf and blackboard"
+  },
+  {
+   "name": "test_mass_id_measured_plant.py (6 tests)",
+   "passed": true,
+   "note": "on the measured 15c plant: gravity 0.18-0.60 % at the ten unseen poses (gate 2 %; CAD prior 34-69 %, best mass-only fit 5.48 %); l1, l2, c2 reported, physical, labelled; a torque sign flip fails the fit; in the answered wizard, physical gravity 1.07-3.96 % (gate 5 %; no Kt ~11.5 %)"
+  },
+  {
+   "name": "test_mass_id_final_exam.py (2 tests, run once after the prior froze)",
+   "passed": true,
+   "note": "fresh poses (seed 20261203): measured plant 0.26-0.75 % (CAD prior 34-66 %); a second hidden plant (masses x0.80-1.25, COMs +-20 mm, seed 7340211): 0.15-0.53 % (CAD prior 12-20 %)"
+  },
+  {
+   "name": "test_mass_id.py + test_identify_masses_tree.py (7 tests)",
+   "passed": true,
+   "note": "the old scaled-CAD worlds and the tree still pass (the mass-only path is unchanged for descriptions without the first-moment seam)"
+  },
+  {
+   "name": "test_promote_calibration.py (3 tests)",
+   "passed": true,
+   "note": "the PROPOSED kt file names every drive it could not identify, with why (not_identified), and gives it no scale"
+  },
+  {
+   "name": "test_calibration_checks_need_held_out_evidence.py (9 tests)",
+   "passed": true,
+   "note": "a drive passes only on held-out evidence the check scored: no held-out pose, a zero or infinite rise, or a missing friction recording fails that drive by name"
+  },
+  {
+   "name": "mutant M1: AskOperator gives up at half its timeout",
+   "passed": true,
+   "note": "caught: the never-answered test goes red (withdrawn after 150 s, not 300)",
+   "outcome": "caught"
+  },
+  {
+   "name": "mutant M2: the wizard without Kt's ForceSuccess (no skip)",
+   "passed": true,
+   "note": "caught: the never-answered test goes red (friction never ran: no friction_outcome)",
+   "outcome": "caught"
+  }
+ ],
+ "notes": [
+  "<b>IdentifyMasses now fits masses and centres of mass (ladder step 4), on the Kt the wizard found.</b> Every moving body's mass and first moment (m·c), a ridge toward the CAD prior (mass within 30 %, COM within 20 mm, correlated through m·c), the board's torque times each identified drive's Kt scale. <b>Torque prediction and identifiability are separate results:</b> gravity is predicted to under 1 % on the measured plant and on a second hidden plant, but <b>0 of 9 masses are identified by the runs</b>: every one is labelled <i>prior</i> (its posterior sd is more than half its prior's). The gravity rows pin down combinations of masses and first moments, not single masses, so the fitted masses below are prior-anchored values, not measurements; weighing the parts is what pins them.<table><tr><th>link</th><th>fitted kg</th><th>CAD kg</th><th>true 15c kg</th><th>source</th></tr><tr><td>l1</td><td>0.339</td><td>0.294</td><td>0.294</td><td>prior</td></tr><tr><td>l2</td><td>0.597</td><td>0.465</td><td>0.610</td><td>prior</td></tr><tr><td>c2</td><td>0.147</td><td>0.122</td><td>0.121</td><td>prior</td></tr></table>The prior's shape was chosen while looking at the measured plant and the ten scoring poses (development data, the Codex goal audit), so it was frozen (05170ad) and then scored once on fresh poses and on a second hidden plant it never saw: both under 1 %. Left: C1 never breaks away in the wizard's ±2° mass dither (its static friction is ~1.6 N·m), so C1's gravity comes only from bodies the other joints see; the fitted friction is not yet held fixed in the masses step.",
+  "<b>Not wired into EnsureCalibrated:</b> the Calibrate stub stays. PreflightCheck runs EnsureCalibrated on mocks and drivers that have calibrate(), and tests/test_bt_trees.py's function-leaf test requires Calibrate in its run; CalibrateAll needs a CalibrationRig (robot_copy, run, operator) and its pose inputs, which no preflight driver hands it yet.",
+  "<b>Found by the Codex goal audit and fixed before landing:</b> check_kt passed a drive with no held-out pose (held_out_poses 0), raised on a zero rise and skipped an infinite one; check_friction skipped a fitted drive whose recording was missing; the PROPOSED kt file dropped the unidentified drives silently. Each has a failing-first test."
+ ]
+}

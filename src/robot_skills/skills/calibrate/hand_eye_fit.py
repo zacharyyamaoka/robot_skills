@@ -14,8 +14,9 @@ a refit costs compute, not arm time. The independent check that never enters the
 
 WHY a second pass that drops flagged stops (the box's sim proof, Dec 2, hand_eye_calibration_agent
 analysis/hand-eye-subtree-2026-12-02.md): over 8 hidden truths on the bam_fb_v2 twin, the worst belt pick place was
-0.64 mm off fitted on all 38 stops and 0.47 mm refitted without the stops whose left-out error was over 3x the median,
-better on all 8. The cause was one stop where the arm itself was 1.2 mm off: the arm's model is held fixed, so a stop it
+0.64 mm off fitted on all 38 stops and 0.47 mm refitted without the stops whose left-out error was over 3x the median
+(medians): better on 5 of 8, the same on the 3 where nothing was flagged, never worse. The cause was mostly one stop
+where the arm itself was 1.2 mm off: the arm's model is held fixed, so a stop it
 gets wrong moves the camera. So the first pass still fits on all and grades each stop left out; then, if a few stops
 (at most a quarter) are over `drop_over_median` x the median left-out error, it refits once without them. More than a
 quarter flagged means the model is wrong, not one stop: nothing is dropped and the gates judge it. The grade (each
