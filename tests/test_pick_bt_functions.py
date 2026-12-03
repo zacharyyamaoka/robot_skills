@@ -372,6 +372,26 @@ def test_tally_counts_an_outcome_once_and_keeps_tries_per_object_across_a_succes
     assert fn.tally(cancelled, after)[0].attempts == history.attempts
 
 
+
+def test_tally_counts_an_unplaced_stranded_attempt_once_with_no_verdict():
+    """R27 (dispatcher, 2026-12-03; independent check 1 of stage 4): a run that ends with the object in the hand and no
+    place leaves the ledger with an attempt it opened and gave no verdict. `unplaced=True` (only Recover's
+    NoPlaceForWhatIsHeld asks for it) counts that attempt once, neither a success nor a failure; a plain tally of a
+    stranded outcome counts nothing, so no Tally ticked before Recover settles the hand can count it early."""
+    from robot_skills.pick_loop.bt_types import PickOutcome
+
+    stranded = PickOutcome(bundle_id="980-a", result="stranded")
+    before = PickHistory(successes=2, failures=1, attempts=3, tallied="900-z", tallied_attempts=1)
+    counts = lambda history: (history.attempts, history.successes, history.failures, history.unplaced)  # noqa: E731
+    plain, picks_done = fn.tally(stranded, before)
+    assert (counts(plain), picks_done) == ((3, 2, 1, 0), 2)  # not asked: nothing counted
+    for earlier in (before, plain):  # asked, whether or not a plain tally saw the bundle first
+        history, picks_done = fn.tally(stranded, earlier, unplaced=True)
+        assert (counts(history), picks_done) == ((4, 2, 1, 1), 2)
+        assert counts(fn.tally(stranded, history, unplaced=True)[0]) == (4, 2, 1, 1)  # asked twice: counted once
+        assert counts(fn.tally(stranded, history)[0]) == (4, 2, 1, 1)
+
+
 # ------------------------------------------------------------------------------------------------ where the next plan starts
 
 

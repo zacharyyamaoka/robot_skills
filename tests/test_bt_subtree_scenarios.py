@@ -1168,3 +1168,32 @@ def test_concurrent_ranks_the_next_pick_with_the_miss_before_it_while_its_regras
     while_regrasping = [(now_s, failures, tries) for now_s, failures, tries in ranked_with if missed_s < now_s < released_b_s]
     assert while_regrasping, f"no rank between the miss ({missed_s}) and b's release ({released_b_s}): {ranked_with}"
     assert all(failures == 1 and tries.get("a") == 1 for _, failures, tries in while_regrasping), while_regrasping
+
+
+#: The R20 scenarios of the two-loop split that the run cannot recover from: the root answers FAILURE (a held object
+#: with no place, a cell that refuses to clear). Independent check 1 of stage 4 (2026-12-03): R27's test above ran only
+#: the scenarios that end by themselves, and "after R27, ledger and `{history}` must agree on every run".
+R20_ENDS_THE_RUN = sorted(name for path in sorted(SPLIT_SCENARIO_DIR.glob("*.json"))
+                          for name, scenario in json.loads(path.read_text()).items()
+                          if scenario["expect"].get("root") == "FAILURE")
+
+
+@pytest.mark.parametrize("every_n", [1, 25], ids=["N1", "N25"])
+@pytest.mark.parametrize("name", R20_ENDS_THE_RUN)
+def test_r27_history_agrees_with_the_ledger_on_a_run_recover_cannot_save(tree_folder, name, every_n):
+    """R27 (dispatcher, 2026-12-03): "after R27, ledger and `{history}` must agree on every run", the runs Recover
+    cannot save included. A held object with no place ends the run `object_in_hand`: the ledger opened that attempt
+    and gives it no verdict (neither a success nor a failure: the object is in the hand), so `{history}` counts it the
+    same way, once. WHY (Zach, 2026-12-02, ruling R20): the run that ends is still one the ledger and the trees must
+    tell the same story of."""
+    from test_two_loops_parity import SPLIT_SCENARIOS, run_split  # the two-loop harness
+
+    assert R20_ENDS_THE_RUN, "the split has R20 scenarios that end the run"
+    run = run_split(tree_folder, SPLIT_SCENARIOS[name], every_n=every_n)
+    assert run.status == "FAILURE"
+    history, stats = run.board.get("history"), run.world.ledger.stats
+    told = (0, 0, 0) if history is None else (history.attempts, history.successes, history.failures)
+    closed = stats["attempts"] - stats["cancelled"]
+    assert told == (closed, stats["successes"], stats["failures"]), (
+        f"{name} N={every_n}: history {told}, ledger {(closed, stats['successes'], stats['failures'])}")
+    assert closed >= 1, "each of these runs made an attempt before it ended"
