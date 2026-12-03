@@ -106,16 +106,25 @@ def test_s1_planning_repo_swaps_exactly_the_five_bodies_and_no_call_site(root_id
     assert all(everything_on_control.subtrees[name] is original.subtrees[name] for name in original.subtrees)
 
 
+#: The planning-only ports a hand-down body adds after its subtree's model (ruling R24, dispatcher 2026-12-03:
+#: ExecuteGraspMotion's body names the primary it handed down on {handed_down}, thread planning's only key).
+BODY_PLANNING_PORTS = {"ExecuteGraspMotion": {"handed_down": "output"}}
+
+
 def test_s2_each_hand_down_body_has_the_ports_of_its_subtree_s_model():
+    """Every port of the subtree's model, one for one; then the body's planning-only ports (R24), and no other."""
     original = repo()
     assert sorted(path.stem for path in HANDDOWN.glob("*.xml")) == sorted(ADDRESSED)
     for name in ADDRESSED:
         model = original.subtrees[name].ports
+        own = BODY_PLANNING_PORTS.get(name, {})
         body = two_loops.handdown_subtree(original, name)
         assert {port: spec["direction"] for port, spec in body.ports.items()} == {
-            port: spec["direction"] for port, spec in model.items()}, name
+            **{port: spec["direction"] for port, spec in model.items()}, **own}, name
         assert body.element.tag == f"HandDown{name}"
-        assert dict(body.element.attrib) == {port: "{" + port + "}" for port in model}, f"{name}: every port 1:1"
+        assert dict(body.element.attrib) == {port: "{" + port + "}" for port in [*model, *own]}, f"{name}: every port 1:1"
+        for port in own:  # unconnected at the call site: the caller's own entry, the root's blackboard
+            assert body.ports[port].get("default") == "{" + port + "}", (name, port)
 
 
 def plant_port(package: Path, subtree: str, port: str) -> None:
@@ -287,6 +296,16 @@ def test_s3_check_refuses_a_control_tree_that_reads_a_key_nobody_gives_it(tmp_pa
     plant(package / "tasks" / "two_loops" / "ControlTree.xml", marker,
           '<IsTrue value="{a_key_nobody_gives}"/>\n              ' + marker)
     with pytest.raises(two_loops.SplitRefused, match="ControlTree reads 'a_key_nobody_gives'"):
+        checked(package)
+
+
+def test_s3_check_refuses_a_control_tree_that_touches_a_key_of_thread_planning_only(tmp_path):
+    """TWO_LOOPS 2.4's "planning only" row (R24 adds {handed_down}): never on the control blackboard."""
+    package = copy_package(tmp_path)
+    marker = '<Inverter name="WritesTaken">'
+    plant(package / "tasks" / "two_loops" / "ControlTree.xml", marker,
+          '<IsTrue value="{handed_down}"/>\n              ' + marker)
+    with pytest.raises(two_loops.SplitRefused, match="ControlTree touches 'handed_down'.*thread planning's only"):
         checked(package)
 
 
@@ -494,6 +513,52 @@ def test_every_view_clears_at_a_root_reaches_reads_the_lead_the_planning_period_
     leads = view_clears_at_leads(root_id, 0.2)
     assert leads, f"{root_id} reaches no ViewClearsAt"
     assert {path: lead for path, lead in leads.items() if lead != 0.2} == {}, "these read another lead than the root's"
+
+
+def view_clears_at_reads(root_id: str, **root_keys) -> dict[str, dict]:
+    """{node path: the ports the engine gives it on a tick} for every ViewClearsAt the planning tree of `root_id`
+    reaches, over a root blackboard holding `root_keys`."""
+    from robot_bt.blackboard import Blackboard
+    from robot_bt.engine import resolve_params
+
+    board = Blackboard(root_keys)
+    found: dict[str, dict] = {}
+
+    def walk(node) -> None:
+        if node.leaf is not None and node.leaf.id == "ViewClearsAt":
+            found[node.path] = resolve_params(node, node.board, 0.0)
+        for child in node.children:
+            walk(child)
+
+    walk(TreeBuilder(two_loops.planning_repo(repo(), root_id), board).build(root_id))
+    return found
+
+
+def test_the_look_ahead_beside_the_hand_down_reads_the_primary_the_planning_tree_handed_down():
+    """Ruling R24 (dispatcher, 2026-12-03; TWO_LOOPS 2.4): the planning-side ExecuteGraspMotion body writes
+    {handed_down} on the root's blackboard, and the ViewClearsAt of the look-ahead beside it (Contingent's
+    PrepareProposals, in the same Parallel) reads that entry. PrepareProposals' port defaults to the caller's own
+    entry, so a ViewClearsAt reached through another subtree (GetGrasp's look) reads that subtree's unset one."""
+    original = repo()
+    port = original.subtrees["PrepareProposals"].ports.get("handed_down", {})
+    assert (port.get("direction"), port.get("default")) == ("input", "{handed_down}")
+    (view,) = original.subtrees["PrepareProposals"].element.iter("ViewClearsAt")
+    assert view.get("handed_down") == "{handed_down}"
+    reads = view_clears_at_reads("PickLoopContingent", handed_down="pick-680")
+    beside = {path: ports.get("handed_down") for path, ports in reads.items() if "LookAhead" in path}
+    assert beside and set(beside.values()) == {"pick-680"}, reads
+    body = two_loops.handdown_subtree(original, "ExecuteGraspMotion")
+    assert body.element.get("handed_down") == "{handed_down}"
+
+
+@pytest.mark.parametrize("root_id", ROOTS)
+def test_handed_down_is_written_and_read_on_thread_planning_only(root_id):
+    """TWO_LOOPS 2.4 (R24): {handed_down} is in the "planning only" row; check passes on every root with it, and
+    ControlTree neither reads nor writes it."""
+    assert "handed_down" in getattr(two_loops, "PLANNING_ONLY", ())
+    two_loops.check(repo(), root_id)
+    control = (PACKAGE / "tasks" / "two_loops" / "ControlTree.xml").read_text()
+    assert "handed_down" not in control
 
 
 # ------------------------------------------------------------------------------------------------ the planning folder

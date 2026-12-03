@@ -882,6 +882,21 @@ def test_view_clears_at_is_view_is_clear_at_zero_lead_and_arms_the_photo_ahead_w
                 within_s=1.0) == ("FAILURE", {})  # a switch is pending: the arm moves again
 
 
+def test_view_clears_at_treats_a_handed_down_primary_the_controller_does_not_name_as_pending():
+    """Ruling R24 (dispatcher, 2026-12-03; TWO_LOOPS 2.4): `handed_down` names a primary the planning tree handed down
+    that {executing} does not name yet; ViewClearsAt answers as for a pending switch (FAILURE: the arm moves into the
+    view). Empty or unset (the unsplit tree): today's answer. Named by {executing}: {executing} decides."""
+    place = bundle_for().place_segment  # clears the view 0.5 s in
+    flying = Executing(active=place)
+    jtc = status(clock_s=0.7, active=place.name)
+    clear = tick("ViewClearsAt", jtc=jtc, executing=flying)
+    assert clear[0] == "SUCCESS"
+    assert tick("ViewClearsAt", jtc=jtc, executing=flying, handed_down="") == clear
+    assert tick("ViewClearsAt", jtc=jtc, executing=flying, handed_down="pick-680") == ("FAILURE", {})
+    assert tick("ViewClearsAt", jtc=jtc, executing=flying, handed_down="pick-680", within_s=1.0) == ("FAILURE", {})
+    assert tick("ViewClearsAt", jtc=jtc, executing=flying, handed_down=place.name) == clear  # named: {executing} rules
+
+
 def test_trigger_camera_stamps_the_later_of_now_and_the_clear_time():
     camera = Camera()
     tick("TriggerCamera", wiring(camera=camera), now_s=4.15, at_s=4.2)
@@ -982,12 +997,18 @@ class Handoff:
 def test_the_hand_down_bodies_mirror_their_subtree_s_ports_and_name_what_they_hand_down():
     from robot_skills.pick_loop.bt_handoff import CONTROL_PORTS
 
+    # WHY one written port (ruling R24, dispatcher 2026-12-03): ExecuteGraspMotion's body names the primary it handed
+    # down on {handed_down}, thread planning's only key, after its subtree's ports; every other port is read only
+    planning_only = {"HandDownExecuteGraspMotion": ["handed_down"]}
     for leaf_id, subtree in HAND_DOWNS.items():
         leaf = PICK_LEAVES[leaf_id]
         declared = REPO.subtrees[subtree].ports
-        assert list(leaf.ports) == list(declared), f"{leaf_id}: one port per port of {subtree}, in its order"
-        assert all(port.get("direction", "input") == "input" for port in leaf.ports.values()), (
-            f"{leaf_id} writes nothing: the planning period writes what comes up")
+        own = planning_only.get(leaf_id, [])
+        assert list(leaf.ports) == [*declared, *own], f"{leaf_id}: one port per port of {subtree}, in its order"
+        assert all(port.get("direction", "input") == "input" for name, port in leaf.ports.items() if name not in own), (
+            f"{leaf_id} writes nothing of its subtree's: the planning period writes what comes up")
+        assert all(leaf.ports[name]["direction"] == "output" and not leaf.ports[name].get("hands_down")
+                   for name in own), leaf_id
         handed = {name for name, port in leaf.ports.items() if port.get("hands_down")}
         assert handed == set(declared) - set(CONTROL_PORTS), leaf_id
     assert {name for name, port in PICK_LEAVES["HandDownExecuteGraspMotion"].ports.items()
@@ -1003,20 +1024,35 @@ def test_hand_down_execute_grasp_motion_stages_the_plan_every_tick_and_mirrors_t
     handoff = Handoff()
     table = wiring(handoff=handoff)
     ports = {"plan": bundle, "stopping": "false", "decision_lead_ticks": 1, "jtc": status(), "executing": Executing()}
-    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("RUNNING", {})
-    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("RUNNING", {})
+    # R24: while staged and neither answered nor named by {executing}, the primary is on {handed_down}
+    waiting = {"handed_down": bundle.primary.name}
+    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("RUNNING", waiting)
+    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("RUNNING", waiting)
     first, second = handoff.staged
     assert first.subtree == "ExecuteGraspMotion" and first.id == second.id == bundle.id
     assert dict(first.inputs) == {"plan": bundle, "stopping": "false", "decision_lead_ticks": 1}
     handoff.answers["ExecuteGraspMotion"] = Answer("ExecuteGraspMotion", "another-plan", "FAILURE", 4)
-    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("RUNNING", {})
+    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("RUNNING", waiting)
     handoff.answers["ExecuteGraspMotion"] = Answer("ExecuteGraspMotion", bundle.id, "SUCCESS", 5)
-    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("SUCCESS", {})  # open: call me again
+    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("SUCCESS", {"handed_down": ""})  # open: call me again
     handoff.answers["ExecuteGraspMotion"] = Answer("ExecuteGraspMotion", bundle.id, "FAILURE", 6)
-    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("FAILURE", {})  # over: read {outcome}
+    assert tick("HandDownExecuteGraspMotion", table, **ports) == ("FAILURE", {"handed_down": ""})  # over: read {outcome}
     staged = len(handoff.staged)
-    assert tick("HandDownExecuteGraspMotion", table, **{**ports, "plan": None}) == ("FAILURE", {})
+    assert tick("HandDownExecuteGraspMotion", table, **{**ports, "plan": None}) == ("FAILURE", {"handed_down": ""})
     assert len(handoff.staged) == staged  # no plan: nothing handed down, as the unsplit table fails at once
+
+
+def test_hand_down_execute_grasp_motion_clears_handed_down_once_the_controller_names_the_primary():
+    """Ruling R24 (dispatcher, 2026-12-03): {handed_down} names the primary only until the up record's {executing}
+    names it as pending or active; from then {executing} itself holds the arm in the view."""
+    bundle = bundle_for()
+    table = wiring(handoff=Handoff())
+    ports = {"plan": bundle, "stopping": "false", "decision_lead_ticks": 1, "jtc": status()}
+    for executing in (Executing(pending=bundle.primary), Executing(active=bundle.primary)):
+        assert tick("HandDownExecuteGraspMotion", table, executing=executing, **ports) == ("RUNNING", {"handed_down": ""})
+    other = bundle.place_segment  # another segment named: the primary is still only handed down
+    assert tick("HandDownExecuteGraspMotion", table, executing=Executing(active=other), **ports) == (
+        "RUNNING", {"handed_down": bundle.primary.name})
 
 
 def test_a_one_shot_hand_down_keeps_its_id_until_answered_and_a_halt_forgets_it():
