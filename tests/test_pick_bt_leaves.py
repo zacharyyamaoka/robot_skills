@@ -1078,3 +1078,27 @@ def test_a_one_shot_hand_down_keeps_its_id_until_answered_and_a_halt_forgets_it(
     assert handoff.staged[-1].id == "TurnBack-3-3"
     with pytest.raises(LookupError, match="handoff"):  # the planning wiring binds a hand-off; a table without one is a mistake
         tick("HandDownCancelQueuedPick", wiring(), memory={}, plan=bundle_for())
+
+
+def test_plan_active_with_ran_answers_whether_the_controller_ran_the_bundle():
+    """Exposed by R27's tally (2026-12-03): ControlTree's CloseOnFault scores the open attempt at the fault only if the
+    controller ran it; a pick only queued behind another segment when the fault comes is `lost`. `ran="true"`:
+    FAILURE only when the controller names another active segment and not this bundle's (at most queued behind it);
+    with no active segment named it cannot tell, and answers SUCCESS (the fault is scored as before). The default
+    keeps the reaction table's rule (active or pending)."""
+    bundle = bundle_for()
+    place = bundle.place_segment
+    other = bundle_for(grasp=candidate(object_id="other"), start=rest_start(stamp_s=9.0)).place_segment
+    assert other.name not in (bundle.primary.name, place.name)
+    queued = Executing(active=other, pending=bundle.primary)
+    assert answer("PlanActive", plan=bundle, executing=queued) == "SUCCESS"
+    assert answer("PlanActive", plan=bundle, executing=queued, ran="true") == "FAILURE"
+    assert answer("PlanActive", plan=bundle, executing=queued, ran=True) == "FAILURE"
+    assert answer("PlanActive", plan=bundle, executing=Executing(active=other), ran="true") == "FAILURE"
+    assert answer("PlanActive", plan=bundle, executing=Executing(active=bundle.primary), ran="true") == "SUCCESS"
+    assert answer("PlanActive", plan=bundle, executing=Executing(active=place), ran="true") == "SUCCESS"
+    assert answer("PlanActive", plan=bundle, executing=Executing(active=bundle.primary, pending=place),
+                  ran="true") == "SUCCESS"
+    assert answer("PlanActive", plan=bundle, executing=Executing(), ran="true") == "SUCCESS"
+    assert answer("PlanActive", plan=bundle, executing=Executing(), ran="false") == "FAILURE"
+    assert answer("PlanActive", plan=None, executing=queued, ran="true") == "FAILURE"
