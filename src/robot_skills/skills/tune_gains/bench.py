@@ -142,6 +142,49 @@ def _document(tuning: Any, servo: Any, gains: Any) -> dict[str, Any]:
     return finite(document)
 
 
+def as_found_gates(servo: Any, gains: Any, objective: Any) -> dict[str, Any]:
+    """The as-found controller's own stability gates, the two every candidate must pass (contract §9's A1 gates; pidtuna's oracle
+    rules "damping floor/ceiling" and "gain margin"), judged on the GIVEN model (`servo.priors`) and the stated loop (`servo.loop`), the
+    way pidtuna judges a candidate before it plays: {damping, gain_margin, band, min_gain_margin, passes, failing}.
+
+    WHY reported, never acted on (coordinator, 2026-12-02; the keep-vs-replace policy is Zach's call, coupled to contract §12): a keep
+    (R3) changes nothing on the board, so when the as-found itself fails these gates the report must say the robot runs a controller no
+    candidate would have been allowed to be. The loop model is PD: an as-found integral is not in it."""
+    from pidtuna.analytic import gain_margin  # noqa: PLC0415
+    from pidtuna.gains import bandwidth_of  # noqa: PLC0415
+
+    model, loop = servo.priors, servo.loop
+    low, high = objective.damping_band
+    _, damping = bandwidth_of(gains, model)
+    margin = None if loop is None else gain_margin(model.inertia_kg_m2, model.viscous_nm_s_rad, gains, loop, model.stiffness_nm_rad)
+    failing = []
+    if not low - 1e-6 <= damping:
+        failing.append("damping floor")
+    if not damping <= high + 1e-6:
+        failing.append("damping ceiling")
+    if margin is not None and margin < objective.gain_margin:
+        failing.append("gain margin")
+    return finite({"damping": damping, "gain_margin": margin, "band": [low, high], "min_gain_margin": objective.gain_margin,
+                   "passes": not failing, "failing": failing, "judged_on": "the given model (targets priors) and the stated loop; PD terms only",
+                   "gain_margin_judged": margin is not None})
+
+
+def kept_failing_note(joint: str, gates: Mapping[str, Any], objective: Any) -> str | None:
+    """The plain words for a keep whose as-found fails its own gates (None when it passes)."""
+    if gates["passes"]:
+        return None
+    low, high = gates["band"]
+    reasons = []
+    if "damping floor" in gates["failing"]:
+        reasons.append(f"the damping band (zeta {gates['damping']:.2f} < {low:.2f})")
+    if "damping ceiling" in gates["failing"]:
+        reasons.append(f"the damping band (zeta {gates['damping']:.2f} > {high:.2f})")
+    if "gain margin" in gates["failing"]:
+        reasons.append(f"the gain margin ({gates['gain_margin']:.2f} < {gates['min_gain_margin']:.2f})")
+    return (f"{joint}: kept as found although it fails {' and '.join(reasons)}: no gated candidate beat it by "
+            f"{100 * objective.min_improvement:.0f} %")
+
+
 def as_found_won(tuning: Any, joint: str) -> bool:
     """Whether the board AS FOUND won the held-out comparison (contract §11 R3 and its clarification): pidtuna kept the as-found gains
     and the controller it delivered did not itself pass the held-out gate. WHY not pidtuna's `kept_as_found` alone: pidtuna also sets it
@@ -205,10 +248,14 @@ def tune_bench(robot: Any, targets: Mapping[str, Any], *, objective: Any, compar
             plant.restore_integral()
         changes, stale, stale_terms = model_drift(servo.priors, ff_fb.models.get(joint))
         source = f"bench: {plant.commands} commands over {plant.runs} tapes on {backend} ({kind})"
+        gates = as_found_gates(servo, found[joint], objective)
         if kept:
             # memory records the controller the board RUNS (§11): the as-found kp, kd, ki and ilimit
             entry = {"kp": float(gains.kp), "kd": float(gains.kd), "ki": float(gains.ki), "ilimit": gains.ilimit, "kept_as_found": True}
             notes.append(f"{joint}: the board as found won the held-out comparison: kept, nothing written")
+            failing = kept_failing_note(joint, gates, objective)
+            if failing:
+                notes.append(failing)
         else:
             # a written PD runs with no integral: ki 0, and ilimit 0 on a board that has an integral (§1, §11)
             integral = any(boards.integral_settings(robot, joint))
@@ -217,7 +264,7 @@ def tune_bench(robot: Any, targets: Mapping[str, Any], *, objective: Any, compar
         tuned[joint] = entry
         tuned_gains[joint] = gains
         report[joint] = {"as_found": gains_dict(found[joint]), "as_found_integral": {"ki": found[joint].ki, "ilimit": found[joint].ilimit},
-                         "seed": gains_dict(seed), "deployed": gains_dict(gains), "kept_as_found": kept,
+                         "as_found_gates": gates, "seed": gains_dict(seed), "deployed": gains_dict(gains), "kept_as_found": kept,
                          "before": score_dict(before), "after": score_dict(after),
                          "held_out_tapes": held_out_names(servo), "log_dir": str(log_dir), "comparison": comparison,
                          "model_stale": stale, "drift": {"terms": changes, "outside_95": stale_terms}, "proposal": None, "canary": None,
@@ -232,5 +279,5 @@ def held_out_names(servo: Any) -> list[str]:
     return [tape.name for tape in tape_math.evaluation(servo, seed=TUNE_HELD_OUT_SEED)]
 
 
-__all__ = ["COMPARISON_SEED", "REFERENCE", "as_found_won", "compare", "comparison_tapes", "ff_only_scored", "held_out_names", "holds_for",
+__all__ = ["COMPARISON_SEED", "REFERENCE", "as_found_gates", "as_found_won", "compare", "comparison_tapes", "ff_only_scored", "held_out_names", "holds_for", "kept_failing_note",
            "joints_in_scope", "model_drift", "seed_of", "tune_bench"]
