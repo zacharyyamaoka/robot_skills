@@ -17,7 +17,7 @@ from robot_msgs.manipulation.collision_scene import CollisionScene
 from ..touch_scene import _Face, _segment_hits
 from ._faces import faces_away, is_side_station, other_shapes, swipe_lines, tap_points
 from ._legs import SKIM_M
-from ._reach import holds_approach, reach_of_touch
+from ._reach import holds_approach, reach_along, reach_of_touch
 from .follow import Follow
 from .probe_swipe import ProbeSwipe
 from .probe_tap import ProbeTap
@@ -156,9 +156,7 @@ def _plan_swipes(setup: Setup, face: _Face, rest: CollisionScene | None, follow:
                    or _met(_in_the_way(setup, face, rest, start, end), "slide"))
         joints = None
         if not refusal and setup.robot is not None:
-            joints, refusal = _reach(setup, face, start, seed)
-            if not refusal:
-                joints, refusal = _reach(setup, face, end, joints)
+            joints, refusal = _reach_slide(setup, face, start, end, follow.spacing_m, seed)
         if refusal:
             refusals.append(refusal)
             continue
@@ -220,7 +218,42 @@ def _reach(setup: Setup, face: _Face, point: np.ndarray, seed: Mapping[str, floa
     """Ask the copy for a touch on `point`: (its joints at the start, "") or (None, "unreachable: <why>")."""
     start = point + face.normal * setup.start_m
     return reach_of_touch(setup.robot, point + face.normal * setup.top_m, start,
-                          start - face.normal * setup.max_travel_m, _record(-face.normal), seed)
+                          start - face.normal * setup.max_travel_m, _record(-face.normal), seed,
+                          touch_m=point + face.normal * setup.probe_radius_m, tolerance_m=setup.probe_radius_m)
+
+
+def _reach_slide(setup: Setup, face: _Face, start: np.ndarray, end: np.ndarray, spacing_m: float,
+                 seed: Mapping[str, float] | None) -> tuple[Mapping[str, float] | None, str]:
+    """Can the copy make one slide: come down on `start` like a tap, slide to `end` in contact, lift off `end` like
+    a tap, all on ONE posture: (its joints at the start, "") or (None, "unreachable: <why>").
+
+    WHY the whole line, not its two ends: the slide is one move in contact, so one posture must carry it from end to
+    end; two ends each reachable on a different IK branch are not a slide. It is asked first from `seed` (the
+    posture the arm arrives in), then from the copy's own default: the branch nearest the last probe is not always
+    one that carries the whole line, and the arm may change branch in free air before it comes down. The first
+    refusal is the one reported."""
+    first_refusal = ""
+    for arrival in (seed, None):
+        at_start, refusal = _reach(setup, face, start, arrival)
+        if not refusal:
+            along, refusal = reach_along(setup.robot, _slide_points(setup, face, start, end, spacing_m),
+                                         _record(-face.normal), at_start, setup.probe_radius_m)
+            if not refusal:
+                _, refusal = _reach(setup, face, end, along)
+        if not refusal:
+            return at_start, ""
+        first_refusal = first_refusal or refusal
+    return None, first_refusal
+
+
+def _slide_points(setup: Setup, face: _Face, start: np.ndarray, end: np.ndarray, spacing_m: float,
+                  ) -> list[np.ndarray]:
+    """The probe's centre resting on the nominal face every `spacing_m` from a slide's start to its end (both ends
+    included): where the executor will ask the arm, one station after the other."""
+    length = float(np.linalg.norm(end - start))
+    count = max(int(np.ceil(length / spacing_m)), 1) + 1
+    return [start + (end - start) * fraction + face.normal * setup.probe_radius_m
+            for fraction in np.linspace(0.0, 1.0, count)]
 
 
 def _record(vector: np.ndarray) -> tuple[float, float, float]:
