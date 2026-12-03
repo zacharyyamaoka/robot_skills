@@ -466,6 +466,34 @@ def test_p8_a_control_tree_exception_in_recover_s_own_move_is_recovered_from_and
     check_split(run, {"root": "SUCCESS", "placed": ["a", "b"], "stop_reason": "tray_empty", "arm_at": "ready"})
 
 
+@pytest.mark.parametrize("trip_to", [145, 160])
+def test_p8_a_stop_during_a_trip_still_ends_the_run(tree_folder, trip_to):
+    """R20, "a stop request ends the run" (checker 3 of stage 2 r3, D1): a stop at period 141 inside a trip (periods
+    140 to `trip_to`). WindDown's one-shot is handed down while the plant refuses writes, so ControlTree's trip guard
+    keeps every row from ticking; the request must still run once writes are taken, never be spent unrun. Without the
+    trip the run ends at period 207."""
+    events = [{"do": "stop", "at_tick": 141}, {"do": "trip", "from_tick": 140, "to_tick": trip_to}]
+    run = SplitRun(tree_folder, {**TWO_OBJECTS, "events": events}, events=events).go()
+    assert run.results[-1].finished and len(run.results) < 600, len(run.results)
+
+
+def test_p8_a_row_that_answered_keeps_its_answer_when_another_control_leaf_errs_in_the_same_period(tree_folder):
+    """R20 (checker 3 of stage 2 r3, D2): the engine turns a leaf's exception into FAILURE and goes on ticking, so a
+    one-shot row in the same period can still run and answer. Its answer, and its submit's, go up as given; only a row
+    that gave none is answered FAILURE."""
+    events = [{"do": "stop", "at_tick": 141}]
+    clean = SplitRun(tree_folder, {**TWO_OBJECTS, "events": events}, events=events).go()
+    turn = min(period for period, path, what, _, _ in clean.leaf_log
+               if what == "tick" and path.startswith("control:") and "/TurnBack/" in path)
+    run = SplitRun(tree_folder, {**TWO_OBJECTS, "events": events}, events=events,
+                   raise_at=("control", "PlanActive", turn)).go()
+    assert run.raised_on == turn
+    got = run.ups[run.raised_on].answers["TurnBack"]
+    expected = clean.ups[turn].answers["TurnBack"]
+    assert expected.submission is not None and expected.submission.accepted
+    assert (got.id, got.status, got.submission) == (expected.id, expected.status, expected.submission), (got, expected)
+
+
 def test_recover_whose_ready_move_is_refused_still_lowers_recovering_and_the_picks_after_it_react_normally(
         tree_folder):
     """TWO_LOOPS 3.3 and 4.4 (checker 2 of stage 2 r3, D2): Recover's ReadyFromHere refused (`start_tolerance`, the
