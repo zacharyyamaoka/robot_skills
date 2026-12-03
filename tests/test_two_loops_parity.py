@@ -586,6 +586,11 @@ def compare_runs(name: str, scenario: dict, one, split: SplitRun, r20: bool = Fa
     anchor = {"one": None, "split": None}
     previous_shift, previous_split_tick = 0, 0
     late = split.late_answers
+
+    def late_before(tick):
+        """The late answers counted before control tick `tick`; none before the first period (never `late[-1]`)."""
+        return late[tick - 1] if tick > 0 else 0
+
     for (tick_one, name_one, at_one, _), (tick_split, name_split, at_split, _) in zip(one_submits, split_submits):
         if role(name_one) == "pick":
             anchor = {"one": activation(one, name_one), "split": activation(split, name_split)}
@@ -607,11 +612,12 @@ def compare_runs(name: str, scenario: dict, one, split: SplitRun, r20: bool = Fa
                 parity.differ(f"the period of {name_split} relative to its attempt's activation", *relative)
         else:
             shift = tick_split - tick_one
-            answers_since = late[tick_split - 1] - (late[previous_split_tick - 1] if previous_split_tick else 0)
+            answers_since = late_before(tick_split) - late_before(previous_split_tick)
             parity.shifts.append(shift)
             parity.bounds.append(previous_shift + answers_since)
-            # E1, as a bound: a late answer delays the planning step after it by one period unless a wait on the
-            # controller absorbs it (TWO_LOOPS.md 7.1 states equality; stage 2 found it false, see the report)
+            # WHY a bound, not equality (ruling R25, dispatcher 2026-12-03; TWO_LOOPS.md 7.1 as amended): a late
+            # answer delays the planning step after it by one period unless a wait on the controller or the detector
+            # absorbs it, so 0 <= shift_i <= shift_(i-1) + k_i periods, k_i the late answers since the previous one
             if not 0 <= shift <= previous_shift + answers_since:
                 parity.differ(f"E1: {name_split} moved {shift} periods with {answers_since} late answers since the "
                               f"last planning-made submit (which moved {previous_shift})", tick_one, tick_split)
