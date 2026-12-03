@@ -17,13 +17,13 @@
     "expect": {"root": "SUCCESS", "placed": ["a", "b"], "tray": [], "in_jaw": null, "arm_at": "ready", "stop_reason": "tray_empty", "ledger_outcome": "succeeded", "scored": [["a", "fail", "fault"], ["b", "success", null]], "refused_submits": ["discontinuous_position"], "tries": {"a": 1, "b": 1}}
   },
   "contingent__an_abort_mid_carry_is_settled_by_recover_and_the_run_picks_on": {
-    "why": "Was (one tree): the root fails, stop_reason aborted, a still in the jaw. Now: the attempt is stranded, Recover places a and the run picks on to an empty tray. Only the first row and the end state are pinned: what is placed after it differs from the one tree by the hand-down finding of stage 2 (report, N1). Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
+    "why": "Was (one tree): the root fails, stop_reason aborted, a still in the jaw. Now: the attempt is stranded, Recover places a and the run picks on to an empty tray. Every row and what is placed are pinned: with the look-ahead's view check reading {handed_down} (ruling R24, dispatcher 2026-12-03) the run after Recover picks b once. Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",
     "tree": "PickLoopContingent",
     "ticks": 3000,
     "world": {"tray": ["a", "b"]},
     "cell": {"latency_s": {"detect": 0.35}},
     "events": [{"do": "abort", "after": "place", "nth": 1, "plus_ticks": 20}],
-    "expect": {"root": "SUCCESS", "scored_prefix": [["a", "fail", "fault"]], "tray": [], "in_jaw": null, "arm_at": "ready", "stop_reason": "tray_empty"}
+    "expect": {"root": "SUCCESS", "scored": [["a", "fail", "fault"], ["b", "success", null]], "placed": ["a", "b"], "tray": [], "in_jaw": null, "arm_at": "ready", "stop_reason": "tray_empty"}
   },
   "concurrent__a_controller_abort_is_scored_and_recover_picks_on": {
     "why": "Was (one tree): the root fails, stop_reason aborted, nothing placed. Now: scored aborted, recovered, a and b placed. Zach, 2026-12-02 (ruling R20): \"if things trip, it shouldn't just, like, stop ... You just deal with it, and then the behavior tree just keeps on ticking\".",

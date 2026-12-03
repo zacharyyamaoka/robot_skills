@@ -122,7 +122,7 @@ def test_p12_queued_events_hand_the_ledger_at_most_64_per_control_period():
         bt_loop.run_period(wiring, FakeTree(log), dt_s=DT, memory=memory, handoff=handoff)
         drained.append(len([event for event in events if event.state.startswith("note-")]))
     assert drained == [64, 128, 150]
-    assert [event.state for event in events if event.state.startswith("note-")] == [f"note-{n}" for n in range(150)]
+    assert [event.state for event in events if event.state.startswith("note-")] == [f"note-{number}" for number in range(150)]
 
 
 def test_p12_queued_events_forward_every_part_of_the_events_protocol():

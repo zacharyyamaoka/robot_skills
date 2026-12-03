@@ -571,9 +571,8 @@ def compare_runs(name: str, scenario: dict, one, split: SplitRun, r20: bool = Fa
 
     one_submits = [submit for submit in submitted(one) if before(one, submit[0])]
     split_submits = [submit for submit in submitted(split) if before(split, submit[0])]
-    if fault is not None and len(split_submits) > len(one_submits):
-        # E4: the one tree cannot close the faulted attempt; compare what both submitted before the fault
-        split_submits = split_submits[:len(one_submits)]
+    # E4 starts at the fault: both runs' submits before it are compared whole, an extra split submit included
+    # (checker 1 of stage 2 r3: cutting it silently widened E4 to before the fault)
     if [(role(name), "@" in name, answer) for _, name, _, answer in one_submits] != [
             (role(name), "@" in name, answer) for _, name, _, answer in split_submits]:
         parity.differ("the submits (role, reaction, answer)", [submit[1:] for submit in one_submits],
@@ -719,6 +718,107 @@ def test_e1_bound_at_the_first_attempt_counts_no_late_answer_before_the_run_bega
     first_tick = next(tick for tick, submit_name, _, _ in submitted(split) if not made_by_control(submit_name))
     assert first_tick == 0 and split.late_answers[-1] > 0  # the case the hole hides: a first submit at tick 0
     assert parity.bounds[0] == 0, (parity.bounds, split.late_answers[-1])
+
+
+def stepped(run: SplitRun) -> tuple[SplitRun, list]:
+    """`SplitRun.go`, also keeping each period's up record (the control period's publish, in period order)."""
+    ups = []
+    for _ in range(int(run.scenario["ticks"])):
+        run.step()
+        ups.append(run.handoff.up)
+        if run.results[-1].finished:
+            break
+    return run, ups
+
+
+def test_late_answers_count_each_answer_once_the_first_planning_tick_that_sees_it(tree_folder):
+    """E1's bound (R25) rests on `late_answers`: one per control answer, counted on the first planning tick whose up
+    record carries it (TWO_LOOPS 7.1). At N = 1 every up record is read, so the count is the number of distinct
+    (subtree, id, status) answers the up records carried, never one per tick an answer stays up."""
+    scenario = PARITY_SCENARIOS["contingent__regrasps_on_a_miss_and_takes_the_next_photo_en_route"]
+    run, ups = stepped(SplitRun(tree_folder, scenario))
+    carried = {(subtree, answer.id, answer.status) for up in ups if up is not None
+               for subtree, answer in up.answers.items()}
+    assert len(ups) > 100 and run.late_answers[-1] == len(carried) > 0, (run.late_answers[-1], len(carried))
+
+
+def test_a_fault_the_planning_tree_cleared_is_gone_from_the_next_up_records(tree_folder):
+    """TWO_LOOPS 4.2: ClearFault's id goes down in `cleared_faults`; the control side drops that fault, so no up
+    record from the period after the down record that first carried it names it again."""
+    scenario = SPLIT_SCENARIOS["sequential__a_trip_at_rest_holds_the_arm_then_the_run_picks_on"]
+    run, ups = stepped(SplitRun(tree_folder, scenario))
+    cleared = [(period, down.cleared_faults) for period, down in
+               enumerate((result.planning.down if result.planning else None for result in run.results), start=1)
+               if down is not None and down.cleared_faults]
+    assert cleared, "the scenario clears a fault"
+    first_period, ids = cleared[0]
+    named = [period for period, up in enumerate(ups, start=1) if up is not None
+             and any(fault.id in ids for fault in up.faults)]
+    assert named and max(named) <= first_period + 1, (first_period, ids, named[-3:])
+
+
+def test_recover_raises_stopping_while_it_works_and_lowers_it_for_the_picks_after_it(tree_folder):
+    """TWO_LOOPS 3.3 and 4.4: `down.stopping` is true while Recover settles a fault ({recovering}), so its moves
+    never re-attempt; once Recover is done it is false again, and every pick after it reacts with stopping off."""
+    scenario = SPLIT_SCENARIOS["sequential__a_controller_abort_is_scored_and_recover_picks_on"]
+    run = run_split(tree_folder, scenario)
+    stopping = {period: result.planning.down.stopping for period, result in enumerate(run.results, start=1)
+                if result.planning is not None and result.planning.down is not None}
+    fault = first_fault_tick(run)
+    after = [(tick, name) for tick, name, _, _ in submitted(run) if tick >= fault]
+    recover_ready = next(tick for tick, name in after if role(name) == "ready")
+    picks = [tick for tick, name in after if role(name) in ("pick", "place")]
+    assert stopping[recover_ready + 1] is True, "Recover's own move is made with stopping on"
+    assert picks and all(stopping[tick + 1] is False for tick in picks), [(tick, stopping[tick + 1]) for tick in picks]
+    assert not run.board.get("recovering")
+
+
+#: P7's determinism scenarios: one per root, each with a hand-over, a reaction and a photo.
+DETERMINISM_SCENARIOS = ("sequential__picks_the_tray_empty_and_ends_by_itself",
+                         "contingent__regrasps_on_a_miss_and_takes_the_next_photo_en_route",
+                         "concurrent__hands_the_next_pick_over_at_the_end_of_the_release")
+
+
+def _busy(seconds: float) -> None:
+    import time
+
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        pass
+
+
+def run_digest(run: SplitRun) -> str:
+    """Every observable of a split run, as one hash: submits with their periods, the ledger, the decisions, the photos,
+    the late answers and the leaf log."""
+    import hashlib
+
+    from robot_bt.blackboard import json_value
+
+    record = {"submits": submitted(run), "picks": run.world.ledger.picks, "decisions": run.world.ledger.decisions,
+              "photos": run.camera.triggers, "placed": run.world.placed, "late": run.late_answers,
+              "leaf_log": run.leaf_log}
+    return hashlib.sha256(json.dumps(json_value(record), sort_keys=True, default=str).encode()).hexdigest()
+
+
+@pytest.mark.parametrize("name", DETERMINISM_SCENARIOS)
+def test_p7_two_n5_runs_are_identical_and_host_load_changes_nothing(tree_folder, name):
+    """P7 and "FAIL looks like: two N = 5 runs differ" (STAGE_2_LOOPS.md): the sim's planning loop runs on the loop's
+    own clock, never the wall, so a second N = 5 run of the same scenario, made while four processes load every core,
+    is the same run to the byte."""
+    import multiprocessing
+
+    scenario = PARITY_SCENARIOS[name]
+    first = run_digest(run_split(tree_folder, scenario, every_n=5))
+    load = [multiprocessing.Process(target=_busy, args=(120.0,), daemon=True) for _ in range(4)]
+    for process in load:
+        process.start()
+    try:
+        second = run_digest(run_split(tree_folder, scenario, every_n=5))
+    finally:
+        for process in load:
+            process.terminate()
+            process.join()
+    assert first == second
 
 
 # ------------------------------------------------------------------------------------------------ the tracer
