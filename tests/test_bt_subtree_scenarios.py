@@ -1139,3 +1139,32 @@ def test_r27_a_pick_only_queued_when_the_fault_comes_is_lost_not_an_attempt(tree
     at_a_fault = [bundle_id for bundle_id, point, _, _ in run.world.ledger.decisions if point in ("aborted", "tripped")]
     never_ran = [bundle_id for bundle_id in at_a_fault if bundle_id.split("-")[0] not in ran]
     assert never_ran == [], f"{name} N={every_n}: scored at the fault, never ran: {never_ran}"
+
+
+# ------------------------------------------------------------------------------------------------ the rank's memory of a miss
+
+
+def test_concurrent_ranks_the_next_pick_with_the_miss_before_it_while_its_regrasp_still_runs(tree_folder, monkeypatch):
+    """Exposed by stage 4's PickLoopConcurrent parity run (2026-12-03, ur5e kinematic seed 0, the 7th pick): a misses at
+    the bottom, the bundle switches to its regrasp of b, and while b is still carried the next pick is ranked. v1
+    counts a's miss the moment it is decided (loop.py `_close_attempt`: `_failed`, `_attempts_by_object`), so its
+    rank already avoids a; the trees tallied a bundle only once it closed (at b's release), so that rank saw no miss
+    and chose differently. Every rank made after a's bottom verdict must see it in `{history}`."""
+    ranked_with: list[tuple[float, int, dict]] = []
+    rank = World.rank
+
+    def recording(self, proposals, start, history):
+        ranked_with.append((self.clock.now, int(history.failures), dict(history.attempts_by_object)))
+        return rank(self, proposals, start, history)
+
+    monkeypatch.setattr(World, "rank", recording)
+    scenario = {"tree": "PickLoopConcurrent", "ticks": 3000, "world": {"tray": ["a", "b", "c"], "miss": {"a": ["bottom"]}},
+                "cell": {"latency_s": {"detect": 0.35}}, "blackboard": {"max_attempts": 2}}
+    run = run_scenario(tree_folder, scenario)
+    check_always(run)
+    assert run.status == "SUCCESS" and sorted(run.world.placed) == ["a", "b", "c"]
+    missed_s = next(event.t_s for event in run.world.ledger.events if event.lane == "gripper" and event.state == "empty")
+    released_b_s = [event.t_s for event in run.world.ledger.events if event.lane == "gripper" and event.state == "open"][0]
+    while_regrasping = [(now_s, failures, tries) for now_s, failures, tries in ranked_with if missed_s < now_s < released_b_s]
+    assert while_regrasping, f"no rank between the miss ({missed_s}) and b's release ({released_b_s}): {ranked_with}"
+    assert all(failures == 1 and tries.get("a") == 1 for _, failures, tries in while_regrasping), while_regrasping
