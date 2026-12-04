@@ -1,29 +1,29 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-04T01:51:36Z",
+ "written_utc": "2026-12-04T02:10:33Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-03T01:51:36Z",
-   "2026-12-04T01:51:36Z"
+   "2026-12-03T02:10:33Z",
+   "2026-12-04T02:10:33Z"
   ],
   "last_7d": [
-   "2026-11-27T01:51:36Z",
-   "2026-12-04T01:51:36Z"
+   "2026-11-27T02:10:33Z",
+   "2026-12-04T02:10:33Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-04T01:51:36Z"
+   "2026-12-04T02:10:33Z"
   ]
  },
- "uptime_pct_24h": 11.01,
+ "uptime_pct_24h": 10.29,
  "uptime_pct_7d": 3.03,
- "uptime_pct_since_first_session": 9.73,
- "picking_s_24h": 9516,
- "downtime_s_24h": 76884,
+ "uptime_pct_since_first_session": 9.68,
+ "picking_s_24h": 8887,
+ "downtime_s_24h": 77513,
  "picking_s_7d": 18338,
  "downtime_s_7d": 586462,
- "attempts_24h": 440,
+ "attempts_24h": 433,
  "attempts_7d": 653,
  "definitions": {
   "attempt": "a cycle that descended and closed the claw, held or not: attempt_rate.classify (~/.local/share/bam_rig_plans/pick_fast/coordinator/attempt_rate.py), on attempts.jsonl of every pick_loop_*_real_* run folder (/home/bam/bam_rig_runs + /archive/datasets/bam_rig/rack_2026-11-10/fivebar_real, one copy per run)",
@@ -34,7 +34,7 @@
  "top5_by_downtime_24h": [
   {
    "id": "planned_hold",
-   "downtime_s": 35928,
+   "downtime_s": 36866,
    "count": null
   },
   {
@@ -61,12 +61,12 @@
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 416581,
+   "downtime_s": 415443,
    "count": 1
   },
   {
    "id": "planned_hold",
-   "downtime_s": 82719,
+   "downtime_s": 83667,
    "count": 43
   },
   {
@@ -88,7 +88,7 @@
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 416581,
+   "downtime_s": 415443,
    "downtime_s_24h": 0,
    "count_7d": 1
   },
@@ -166,7 +166,7 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 416581,
+   "downtime_s_7d": 415443,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
@@ -255,7 +255,7 @@
    "count_7d": 35,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 1149,
+   "downtime_s_24h": 1079,
    "downtime_s_7d": 11892,
    "recovered_by": "Next session after the launcher back-off (LOOP_BACKOFF_MAX_S 5). Not a fault of the arm: a planning/perception stall.",
    "recovery_observed_7d": {
@@ -339,11 +339,11 @@
    "detected_at": [
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/pick_session.py:215-218 (STOP_FILE_FLAG)"
    ],
-   "count_24h": 4,
+   "count_24h": 3,
    "count_7d": 13,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 1321,
+   "downtime_s_24h": 894,
    "downtime_s_7d": 5534,
    "recovered_by": "Coordinator removes PAUSE (manual). Time after the end that falls inside a logged PAUSE is counted under planned_hold.",
    "recovery_observed_7d": {
@@ -370,17 +370,17 @@
    "detected_at": [
     "/home/bam/bam_rig_plans_live/pick_fast/lift_drop_session.sh:174"
    ],
-   "count_24h": 30,
-   "count_7d": 62,
+   "count_24h": 32,
+   "count_7d": 64,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 1935,
-   "downtime_s_7d": 3003,
+   "downtime_s_24h": 2125,
+   "downtime_s_7d": 3192,
    "recovered_by": "Next session after back-off; belt step after 2 empty (session rules). No item-feed recovery.",
    "recovery_observed_7d": {
     "no recovery step logged (next session/attempt)": 58,
     "manual (coordinator one-off / inspection)": 1,
-    "not recovered yet": 3
+    "not recovered yet": 5
    },
    "is_arm_fault": false,
    "evidence": [
@@ -743,14 +743,13 @@
    ],
    "count_24h": null,
    "count_7d": 43,
-   "downtime_s_24h": 35928,
-   "downtime_s_7d": 82719,
+   "downtime_s_24h": 36866,
+   "downtime_s_7d": 83667,
    "breakdown_s_24h": {
-    "coordinator ends a session to switch chooser": 10,
     "pin switch / launcher reload / film review": 774,
     "calibration / experiments on the arm": 45,
     "Zach's hardware work (arm moved on the rack; re-commission)": 16926,
-    "other coordinator hold": 18173
+    "other coordinator hold": 19121
    },
    "breakdown_s_7d": {
     "pin switch / launcher reload / film review": 12222,
@@ -761,7 +760,7 @@
     "coordinator ends a session to switch chooser": 226,
     "rack slot yield (shared 24 V supply; retired 12-03)": 5290,
     "Zach's hardware work (arm moved on the rack; re-commission)": 16926,
-    "other coordinator hold": 18173
+    "other coordinator hold": 19121
    },
    "recovered_by": "Manual (coordinator removes PAUSE). PAUSEs caused by a fault (braked inspection, return-home deadlock, 3 refused return-homes, the route_clearance hold) are NOT here: they stay on the fault that caused them.",
    "is_arm_fault": false,
@@ -776,8 +775,8 @@
    "detected_at": [
     "arm_hold.py (alarm kind watchdog_lapse)"
    ],
-   "count_24h": 446,
-   "count_7d": 463,
+   "count_24h": 447,
+   "count_7d": 464,
    "downtime_s_24h": null,
    "downtime_s_7d": null,
    "recovered_by": "arm-hold re-takes the boards itself (lapses); return_home_failed -> launcher retries 3x then PAUSE for manual one-off",
@@ -794,8 +793,8 @@
    "detected_at": [
     "arm_hold.py (alarm kind lapse)"
    ],
-   "count_24h": 10,
-   "count_7d": 63,
+   "count_24h": 11,
+   "count_7d": 64,
    "downtime_s_24h": null,
    "downtime_s_7d": null,
    "recovered_by": "arm-hold re-takes the boards itself (lapses); return_home_failed -> launcher retries 3x then PAUSE for manual one-off",
@@ -1097,7 +1096,7 @@
   },
   {
    "from": "2026-12-04T01:28:39Z",
-   "to": "2026-12-04T01:51:36Z",
+   "to": "2026-12-04T02:07:24Z",
    "class": "other coordinator hold",
    "reason": "PAUSE (camera: overhead D435 042222070792 not on USB since the 12-04 reboot (only the D405 218622276036 enumerates); every look refuses; held at READY so the be"
   }
