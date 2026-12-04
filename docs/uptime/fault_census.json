@@ -1,24 +1,24 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-04T12:23:19Z",
+ "written_utc": "2026-12-04T13:23:02Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-03T12:23:19Z",
-   "2026-12-04T12:23:19Z"
+   "2026-12-03T13:23:02Z",
+   "2026-12-04T13:23:02Z"
   ],
   "last_7d": [
-   "2026-11-27T12:23:19Z",
-   "2026-12-04T12:23:19Z"
+   "2026-11-27T13:23:02Z",
+   "2026-12-04T13:23:02Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-04T12:23:19Z"
+   "2026-12-04T13:23:02Z"
   ]
  },
  "uptime_pct_24h": 11.3,
  "uptime_pct_7d": 4.61,
- "uptime_pct_since_first_session": 12.31,
+ "uptime_pct_since_first_session": 12.12,
  "picking_s_24h": 9766,
  "downtime_s_24h": 76634,
  "picking_s_7d": 27861,
@@ -39,8 +39,8 @@
   },
   {
    "id": "bus_exchange_timeout",
-   "downtime_s": 11114,
-   "count": 31
+   "downtime_s": 9964,
+   "count": 29
   },
   {
    "id": "wrist_tracking_trip",
@@ -48,20 +48,20 @@
    "count": 38
   },
   {
-   "id": "board_watchdog_mode11",
-   "downtime_s": 6652,
-   "count": 8
+   "id": "other:Terminated: SIGTERM",
+   "downtime_s": 6868,
+   "count": 2
   },
   {
-   "id": "other:Terminated: SIGTERM",
-   "downtime_s": 3285,
-   "count": 2
+   "id": "board_watchdog_mode11",
+   "downtime_s": 4219,
+   "count": 5
   }
  ],
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 378678,
+   "downtime_s": 375094,
    "count": 1
   },
   {
@@ -88,14 +88,14 @@
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 378678,
+   "downtime_s": 375094,
    "downtime_s_24h": 0,
    "count_7d": 1
   },
   {
    "id": "bus_exchange_timeout",
    "downtime_s": 19007,
-   "downtime_s_24h": 11114,
+   "downtime_s_24h": 9964,
    "count_7d": 48
   },
   {
@@ -107,7 +107,7 @@
   {
    "id": "board_watchdog_mode11",
    "downtime_s": 14267,
-   "downtime_s_24h": 6652,
+   "downtime_s_24h": 4219,
    "count_7d": 15
   },
   {
@@ -120,7 +120,7 @@
  "start_trips_cross_cut": {
   "note": "PlantTrips with 0 cycles (tripped on the READY->park start route) - the route_clearance feed-starvation family spans two signatures (mode 11 and bus exchange timeout) plus wrist steps; lift_drop_loop.log 13:15Z: 5 of 9 start trips were inside route_clearance; fix c4f6d30ef pinned 13:44Z, first session after it (134550) made 6 attempts then a CAN 11 mode 11 trip.",
   "count_7d": 31,
-  "count_24h": 17,
+  "count_24h": 12,
   "runs": [
    "pick_loop_full_arm_repick_real_002039 : PlantTrip: bus exchange failed (TimeoutError: ) after 0.234 s; J2 and ",
    "pick_loop_full_arm_repick_real_081822 : PlantTrip: bus exchange failed (TimeoutError: ) after 0.152 s; a contr",
@@ -172,7 +172,7 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 378678,
+   "downtime_s_7d": 375094,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
@@ -189,11 +189,11 @@
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:2918-2972 (_lost_exchange -> PlantTrip)",
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:1353,1404 (held start)"
    ],
-   "count_24h": 31,
+   "count_24h": 29,
    "count_7d": 48,
    "in_session_recovered_24h": 8,
    "in_session_recovered_7d": 8,
-   "downtime_s_24h": 11114,
+   "downtime_s_24h": 9964,
    "downtime_s_7d": 19007,
    "recovered_by": "Held ('a lost frame') trips mid-session: none recovered in-session in 7 d (trip_recover only took wrist trips that ended as held + recovered; 6 bus trips were 'recovered': false or ended the session). Session-ending: launcher stock return-home (auto) or, since 12-03 ~11:48Z, braked hand-back -> PAUSE -> coordinator inspection + deliberate --keep-out none return-home (manual).",
    "recovery_observed_7d": {
@@ -259,11 +259,11 @@
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:2648-2653 (_judge: mode in (MODE_FAULT, MODE_TIMEOUT) -> PlantTrip)",
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:351 (fault 96-105 = limiter flags, 104 flux braking)"
    ],
-   "count_24h": 8,
+   "count_24h": 5,
    "count_7d": 15,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 6652,
+   "downtime_s_24h": 4219,
    "downtime_s_7d": 14267,
    "recovered_by": "Braked, never in-session. Launcher stock return-home (auto) before 12-03 11:54Z; since then braked hand-back -> PAUSE -> coordinator inspection (manual). The 12:56-13:44Z hold for the route_clearance fix (c4f6d30ef) is counted here. Sim-only tree recovery: robot_skills Recover.xml ResetWatchdog branch (not live). Peer lane claude/watchdog-reset-1203 (STOP + held re-take for mode-11 trips in fivebar_plant/fivebar_homed/trip_recover): branch has no commits past c4f6d30ef yet; not live. Current state: the 13:50Z trip (run 134550) is not recovered - stock return-home still refusing at the census time.",
    "recovery_observed_7d": {
@@ -336,6 +336,28 @@
     "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_063626/summary.json",
     "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_114510/summary.json",
     "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_171631/summary.json",
+    "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
+   ]
+  },
+  {
+   "id": "other:Terminated: SIGTERM",
+   "name": "other:Terminated: SIGTERM",
+   "signature": "?",
+   "detected_at": [],
+   "count_24h": 2,
+   "count_7d": 2,
+   "in_session_recovered_24h": 0,
+   "in_session_recovered_7d": 0,
+   "downtime_s_24h": 6868,
+   "downtime_s_7d": 6868,
+   "recovered_by": "?",
+   "recovery_observed_7d": {
+    "launcher stock return-home (auto)": 2
+   },
+   "is_arm_fault": false,
+   "evidence": [
+    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_112524/summary.json",
+    "/home/bam/bam_rig_runs/pick_loop_full_arm_repick_real_114452/summary.json",
     "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
    ]
   },
@@ -421,29 +443,6 @@
    },
    "is_arm_fault": false,
    "evidence": [
-    "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
-   ]
-  },
-  {
-   "id": "other:Terminated: SIGTERM",
-   "name": "other:Terminated: SIGTERM",
-   "signature": "?",
-   "detected_at": [],
-   "count_24h": 2,
-   "count_7d": 2,
-   "in_session_recovered_24h": 0,
-   "in_session_recovered_7d": 0,
-   "downtime_s_24h": 3285,
-   "downtime_s_7d": 3285,
-   "recovered_by": "?",
-   "recovery_observed_7d": {
-    "launcher stock return-home (auto)": 1,
-    "not recovered yet": 1
-   },
-   "is_arm_fault": false,
-   "evidence": [
-    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_112524/summary.json",
-    "/home/bam/bam_rig_runs/pick_loop_full_arm_repick_real_114452/summary.json",
     "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
    ]
   },
@@ -923,7 +922,7 @@
    "detected_at": [
     "arm_hold.py (alarm kind watchdog_lapse)"
    ],
-   "count_24h": 287,
+   "count_24h": 253,
    "count_7d": 546,
    "downtime_s_24h": null,
    "downtime_s_7d": null,
@@ -977,7 +976,7 @@
    "detected_at": [
     "fullarm_return_home (alarm kind return_home_failed)"
    ],
-   "count_24h": 5,
+   "count_24h": 4,
    "count_7d": 9,
    "downtime_s_24h": null,
    "downtime_s_7d": null,
