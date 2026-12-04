@@ -99,7 +99,7 @@
           <Fallback name="ClearFirstOrWaitThenClear">
             <Sequence name="ClearThenHold">
               <FaultIs name="IsALatchedStop" fault="{recover_fault}"
-                       reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply,collision"
+                       reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply,collision,held_stop"
                 />
               <Fallback name="ClearOrCountThenRefuse">
                 <ClearFault name="AskTheCellToClear" fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}"
@@ -164,12 +164,16 @@
                   <RecordRecovery event="collision_released_readied" fault="{cleared_fault}"/>
                   <SetBlackboard name="Collided" value="{always_true}" output_key="collided"/>
                 </Sequence>
+                <Sequence name="LogHeldStop">
+                  <FaultIs fault="{cleared_fault}" reason="held_stop"/>
+                  <RecordRecovery event="held_stop_retaken" fault="{cleared_fault}"/>
+                </Sequence>
               </Fallback>
             </Sequence>
             <Sequence name="WaitThenClear">
               <Inverter name="NotALatchedStop">
                 <FaultIs fault="{recover_fault}"
-                         reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply,collision"
+                         reason="watchdog,wrist_tracking,bus_timeout,off_ready,over_temperature,boards_silent_at_start,board_missing_reply,collision,held_stop"
                 />
               </Inverter>
               <RetryUntilSuccessful name="UntilHeld" num_attempts="-1">
