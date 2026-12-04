@@ -52,6 +52,11 @@ BOARD_MISSING_REPLY = "board_missing_reply"
 #: the last 0.5 s; then it holds stiff at the MEASURED pose and resets the watch. `await_clear` waits 15 s at most, then
 #: its refusal stands and the run ends (arm_plant.py:1223, collision_follow.py:81-85, 285)
 COLLISION = "collision"
+#: any other held stop of the pilot deployment's stock bus (bam_rack_twin hardware/fivebar_backend.py: after a trip the backend
+#: holds the arm and refuses every write, "close and hand it back"; the pose guard's belt clearance, a runaway ceiling): latched
+#: until the cell resets it (the five-bar's pick20 cell closes and reopens the deployment's HardwareInterface where the arm stopped,
+#: the backend's own take-over at open). Matched LAST, so a held stop whose words name a known cause keeps that cause
+HELD_STOP = "held_stop"
 
 #: the plant's words for a collision (`str.format` with joint, residual, line, dwell_ms), the one place they are written
 #: here: bam_ws origin/main 790d6139e, bam_rack_twin hardware/collision_follow.py:105 `collision_message` (the controller,
@@ -73,6 +78,7 @@ EVENTS = {
     BOARDS_SILENT: "boards_silent_reset",
     BOARD_MISSING_REPLY: "missing_reply_retaken",
     COLLISION: "collision_released_readied",
+    HELD_STOP: "held_stop_retaken",
 }
 
 #: reason -> the plant's words, as the live loop writes them (fault_census.json `signature`; the live runtime's
@@ -99,6 +105,8 @@ SIGNATURES = (
     (OVER_TEMPERATURE, re.compile(r"board temperature .* degC at or above")),
     # fivebar_plant.py:1833 (_check_layout: a rider queried alone at open did not answer; run 143136, 235 s)
     (BOARDS_SILENT, re.compile(r"the one-bus layout puts CAN \[[\d, ]+\] on fdcanusb .* did not answer there")),
+    # fivebar_backend.py:726 (write after a trip) and fullarm_tview_home.py:940 (the trip itself, "the stock bus tripped: ...")
+    (HELD_STOP, re.compile(r"the stock bus (tripped|holds the arm after a trip)")),
 )
 
 
@@ -119,5 +127,5 @@ def reason_of(words: str) -> str | None:
     return None
 
 
-__all__ = ["BOARDS_SILENT", "BOARD_MISSING_REPLY", "BUS_TIMEOUT", "COLLISION", "COLLISION_HELD", "COLLISION_JOINTS", "COLLISION_WORDS", "EVENTS", "OFF_READY", "OVER_TEMPERATURE", "SIGNATURES",
+__all__ = ["BOARDS_SILENT", "BOARD_MISSING_REPLY", "BUS_TIMEOUT", "COLLISION", "COLLISION_HELD", "COLLISION_JOINTS", "COLLISION_WORDS", "EVENTS", "HELD_STOP", "OFF_READY", "OVER_TEMPERATURE", "SIGNATURES",
            "WATCHDOG", "WRIST_TRACKING", "missing_boards", "reason_of"]

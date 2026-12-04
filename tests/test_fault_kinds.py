@@ -140,3 +140,18 @@ def test_after_a_collision_recover_goes_to_ready_before_it_places():
     log = next(node for node in root.iter("Sequence") if node.get("name") == "LogCollision")
     marks = [node for node in log if node.tag == "SetBlackboard"]
     assert [(node.get("output_key"), node.get("value")) for node in marks] == [("collided", "{always_true}")]
+
+
+def test_a_held_stop_of_the_deployment_bus_is_its_own_latched_kind():
+    """The pilot deployment's HardwareInterface (bam_rack_twin fivebar_backend) holds the arm after any stock-bus trip and
+    refuses every write ("close and hand it back"): the pose guard's belt clearance, a runaway ceiling. That is a latched
+    stop Recover must ask the cell to clear FIRST; waited on, writes are never taken again (the five-bar's pick20 cell,
+    2026-12-04: 15,296 refused writes after one belt-guard trip)."""
+    words = ("BackendTripped: the stock bus tripped: the claw 39.7 mm over the belt (under 40); "
+             "J1/J2/C1 hold where they were")
+    held = "BackendTripped: the stock bus holds the arm after a trip (the claw 39.7 mm over the belt (under 40)): close and hand it back"
+    assert fault_kinds.reason_of(words) == fault_kinds.HELD_STOP
+    assert fault_kinds.reason_of(held) == fault_kinds.HELD_STOP
+    assert fault_kinds.EVENTS[fault_kinds.HELD_STOP] == "held_stop_retaken"
+    # a held stop whose words name a known cause stays that cause
+    assert fault_kinds.reason_of("the stock bus tripped: W2's error stepped 4.1 deg in one tick") == fault_kinds.WRIST_TRACKING
