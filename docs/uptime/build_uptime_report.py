@@ -46,6 +46,15 @@ def bars(kinds: list[dict], key: str) -> str:
     return "".join(out) + "</svg>"
 
 
+def live_cell(live) -> str:
+    """The real-arm proof for a recovery: its time and run, or why it did not recover (red-free: amber only)."""
+    if not live:
+        return "<span class='mut'>not seen yet</span>"
+    took = live.get("recover_ms")
+    head = (f"{took / 1000:.1f} s" if took >= 1000 else f"{took:g} ms") if took is not None else "<span class='warn'>not recovered</span>"
+    return f"{head}<br><span class='mut'>{esc(live.get('run', ''))[-6:]} · {esc(live.get('what', ''))}</span>"
+
+
 def restart_section() -> str:
     """Where the time between two sessions goes (restart_overhead.json): at 99.9 % one restart is the whole day's budget."""
     if not RESTARTS.exists():
@@ -76,7 +85,7 @@ def main() -> None:
                    else esc(times or ""))
         table.append(f"<tr><td>{esc(kind['id'])}</td><td>{kind.get('count_24h') if kind.get('count_24h') is not None else ''}</td>"
                      f"<td>{(kind.get('downtime_s_24h') or 0) / 60:.0f} min</td><td>{esc(kind.get('recovered_by') or '')}</td>"
-                     f"<td class='{cls}'>{esc(status)}</td><td>{recover}</td><td>{esc(row.get('tree_branch', ''))}</td></tr>")
+                     f"<td class='{cls}'>{esc(status)}</td><td>{recover}</td><td>{live_cell(row.get('live'))}</td><td>{esc(row.get('tree_branch', ''))}</td></tr>")
     page = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Arm uptime</title><style>
 :root{{--bg:#fff;--fg:#1d1d1f;--mut:#6e6e73;--line:#e3e3e8;--bar:#2f6fdf;--ok:#1f8a4c;--warn:#b26a00}}
@@ -98,7 +107,7 @@ svg{{width:100%}} .lbl{{fill:var(--fg);font-size:12px}} .bar{{fill:var(--bar)}} 
 day's budget is about one and a half minutes, so each fault has to be recovered inside the running session in seconds.</p>
 <h2>Downtime by kind, last 24 h</h2>{bars(kinds, 'downtime_s_24h')}
 <h2>Every fault kind and its recovery</h2>
-<table><tr><th>kind</th><th>count 24 h</th><th>downtime 24 h</th><th>recovered today by</th><th>tree recovery</th><th>sim time to recover</th><th>branch</th></tr>{''.join(table)}</table>
+<table><tr><th>kind</th><th>count 24 h</th><th>downtime 24 h</th><th>recovered today by</th><th>tree recovery</th><th>sim time to recover</th><th>real arm</th><th>branch</th></tr>{''.join(table)}</table>
 {restart_section()}
 <h2>What still ends a run on purpose</h2><p class="mut">The tree asks the cell to clear; these the cell refuses, and the run ends with its reason.</p><ul>{''.join(f"<li>{esc(item if isinstance(item, str) else (item.get('kind', '') + ': ' + item.get('why', item.get('when', ''))))}</li>" for item in stops)}</ul>
 <h2>What the census could not measure</h2><ul>{''.join(f'<li>{esc(gap)}</li>' for gap in census.get('gaps', []))}</ul>

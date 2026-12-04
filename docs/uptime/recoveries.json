@@ -13,7 +13,7 @@
    "reason": "watchdog",
    "signature": "PlantTrip: CAN 11|12 mode 11 fault 104|0; J2 and C1 braked",
    "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_watchdog_trip_is_reset_logged_and_the_loop_picks_on",
-   "status": "sim_proven",
+   "status": "live",
    "why": "A board that got no command within its watchdog latches in mode 11 and takes only a STOP. The cell resets it (STOP + hold) first, then the tree waits for writes taken and logs watchdog_reset. A real fault code with the latch, or a fourth in 10 min, ends the run (the cell refuses).",
    "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
    "event": "watchdog_reset",
@@ -34,6 +34,13 @@
     "watchdog/N1/planning": 12.0,
     "watchdog/N25/carry": 108.0,
     "watchdog/N25/planning": 108.0
+   },
+   "live": {
+    "run": "pick_loop_full_arm_repick_real_045317",
+    "utc": "2026-12-04T04:5xZ",
+    "pin": "armhold-next6 42ae5c354",
+    "recover_ms": 24.9,
+    "what": "watchdog_reset: CAN [11] after 0.369 s without a command - held where measured in 24.9 ms; session picked on"
    }
   },
   {
@@ -41,7 +48,7 @@
    "reason": "wrist_tracking",
    "signature": "PlantTrip: W1's|W3's error stepped -0.62 deg in one tick (over 0.45 + 0.10 for a reply 22.6 ms late) | W1 is +1.22 deg off its commanded position (over 1.2): the wrist lost track",
    "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_latched_rig_fault_is_cleared_first_logged_and_the_loop_picks_on[wrist-*]",
-   "status": "sim_proven",
+   "status": "live",
    "why": "A controlled stop: every drive held where measured, writes refused until take_over (full_arm.py:1351 _hold_all; fivebar_plant.py:2139). The cell takes the hold over (trip_recover.py's step 1), the tree settles the hand and walks to READY from the hold. A real board fault code or a fourth trip in 10 min (trip_recover's N = 3) ends the run.",
    "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
    "event": "wrist_trip_retaken",
@@ -62,6 +69,13 @@
     "wrist/N1/planning": 12.0,
     "wrist/N25/carry": 108.0,
     "wrist/N25/planning": 108.0
+   },
+   "live": {
+    "run": "pick_loop_full_arm_repick_real_045317",
+    "utc": "2026-12-04T04:5xZ",
+    "pin": "armhold-next6 42ae5c354",
+    "recover_ms": 17330,
+    "what": "W1 +1.53 deg off command, held; [trip recovery] at the park in 17.33 s, next look followed"
    }
   },
   {
@@ -102,6 +116,13 @@
     "bus_held/N1/planning": 62.0,
     "bus_held/N25/carry": 158.0,
     "bus_held/N25/planning": 158.0
+   },
+   "live": {
+    "run": "pick_loop_full_arm_repick_real_045317",
+    "utc": "2026-12-04T05:00Z",
+    "pin": "armhold-next6 42ae5c354",
+    "recover_ms": null,
+    "what": "NOT recovered live: held bus-exchange timeout raised inside a LOOK (plan_worker.collect -> _lost_exchange, CAN 11/13 fault 104) ended the session; lane dispatched 05:05Z"
    }
   },
   {
