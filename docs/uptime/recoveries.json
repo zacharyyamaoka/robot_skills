@@ -36,11 +36,11 @@
     "watchdog/N25/planning": 108.0
    },
    "live": {
-    "run": "pick_loop_full_arm_repick_real_045317",
-    "utc": "2026-12-04T04:5xZ",
-    "pin": "armhold-next6 42ae5c354",
-    "recover_ms": 24.9,
-    "what": "watchdog_reset: CAN [11] after 0.369 s without a command - held where measured in 24.9 ms; session picked on"
+    "run": "pick_loop_full_arm_repick_real_072409",
+    "utc": "2026-12-04T07:3xZ",
+    "pin": "armhold-next11 3aa21af64",
+    "recover_ms": 33.8,
+    "what": "watchdog_reset: CAN [11] held where measured in 33.8 ms; an all-board watchdog trip was also recovered by the session"
    }
   },
   {
@@ -71,11 +71,11 @@
     "wrist/N25/planning": 108.0
    },
    "live": {
-    "run": "pick_loop_full_arm_repick_real_045317",
-    "utc": "2026-12-04T04:5xZ",
-    "pin": "armhold-next6 42ae5c354",
-    "recover_ms": 17330,
-    "what": "W1 +1.53 deg off command, held; [trip recovery] at the park in 17.33 s, next look followed"
+    "run": "pick_loop_full_arm_repick_real_072409",
+    "utc": "2026-12-04T07:3xZ",
+    "pin": "armhold-next11 3aa21af64",
+    "recover_ms": 2297,
+    "what": "W1 tracking trips x3 recovered in-session, at the park in 2.2-13.9 s"
    }
   },
   {
@@ -83,7 +83,7 @@
    "reason": "bus_timeout",
    "signature": "PlantTrip: bus exchange failed (TimeoutError) after 0.151 s; a controlled stop: J2 and C1 held | ...; J2 and C1 braked | held start: the hold exchange failed (TimeoutError)",
    "sim_test": "pick_loop_agent tests/test_bt_trees_stop.py::test_a_latched_rig_fault_is_cleared_first_logged_and_the_loop_picks_on[bus_held-*] and [bus_braked-*]",
-   "status": "sim_proven",
+   "status": "live",
    "why": "The plant holds on a lost frame (every board answers alone) and brakes when a board timed out during the stall (fivebar_plant.py _lost_exchange 2918-2972). The cell waits while the bus is silent (AskTheCellToClear RUNNING, the plant holding), then re-takes the boards. Silent past 2 s (BRAKE_BUS_GONE_S) or a real fault code ends the run: the adapter needs its own reset (RobotDx).",
    "tree_branch": "Recover.xml ClearFirstOrWaitThenClear > ClearThenHold (IsALatchedStop -> AskTheCellToClear -> WaitHeld -> LogItsKind)",
    "event": "bus_trip_retaken",
@@ -118,11 +118,11 @@
     "bus_held/N25/planning": 158.0
    },
    "live": {
-    "run": "pick_loop_full_arm_repick_real_045317",
-    "utc": "2026-12-04T05:00Z",
-    "pin": "armhold-next6 42ae5c354",
-    "recover_ms": null,
-    "what": "NOT recovered live: held bus-exchange timeout raised inside a LOOK (plan_worker.collect -> _lost_exchange, CAN 11/13 fault 104) ended the session; lane dispatched 05:05Z"
+    "run": "pick_loop_full_arm_repick_real_072409",
+    "utc": "2026-12-04T07:3xZ",
+    "pin": "armhold-next11 3aa21af64",
+    "recover_ms": 2242,
+    "what": "bus exchange failed, held; [trip recovery] back at the park in 2.2-13.9 s, session picked on (91 cycles, 5 in-session recoveries)"
    }
   },
   {

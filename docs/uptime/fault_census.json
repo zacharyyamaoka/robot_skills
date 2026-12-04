@@ -1,30 +1,30 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-04T07:24:16Z",
+ "written_utc": "2026-12-04T07:45:37Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-03T07:24:16Z",
-   "2026-12-04T07:24:16Z"
+   "2026-12-03T07:45:37Z",
+   "2026-12-04T07:45:37Z"
   ],
   "last_7d": [
-   "2026-11-27T07:24:16Z",
-   "2026-12-04T07:24:16Z"
+   "2026-11-27T07:45:37Z",
+   "2026-12-04T07:45:37Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-04T07:24:16Z"
+   "2026-12-04T07:45:37Z"
   ]
  },
- "uptime_pct_24h": 4.3,
- "uptime_pct_7d": 3.36,
- "uptime_pct_since_first_session": 9.77,
- "picking_s_24h": 3714,
- "downtime_s_24h": 82686,
- "picking_s_7d": 20346,
- "downtime_s_7d": 584454,
- "attempts_24h": 267,
- "attempts_7d": 835,
+ "uptime_pct_24h": 5.29,
+ "uptime_pct_7d": 3.53,
+ "uptime_pct_since_first_session": 10.18,
+ "picking_s_24h": 4574,
+ "downtime_s_24h": 81826,
+ "picking_s_7d": 21346,
+ "downtime_s_7d": 583454,
+ "attempts_24h": 336,
+ "attempts_7d": 913,
  "definitions": {
   "attempt": "a cycle that descended and closed the claw, held or not: attempt_rate.classify (~/.local/share/bam_rig_plans/pick_fast/coordinator/attempt_rate.py), on attempts.jsonl of every pick_loop_*_real_* run folder (/home/bam/bam_rig_runs + /archive/datasets/bam_rig/rack_2026-11-10/fivebar_real, one copy per run)",
   "picking_time": "union over runs of [attempt_k start, attempt_k+1 start] within one run (cut at an in-session trip), plus the last attempt's own duration. Refused/hover cycles between attempts inside a run count as picking.",
@@ -39,7 +39,7 @@
   },
   {
    "id": "bus_exchange_timeout",
-   "downtime_s": 12739,
+   "downtime_s": 12842,
    "count": 25
   },
   {
@@ -49,8 +49,8 @@
   },
   {
    "id": "board_watchdog_mode11",
-   "downtime_s": 11269,
-   "count": 11
+   "downtime_s": 10129,
+   "count": 10
   },
   {
    "id": "handoff_off_ready",
@@ -61,7 +61,7 @@
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 396620,
+   "downtime_s": 395340,
    "count": 1
   },
   {
@@ -71,7 +71,7 @@
   },
   {
    "id": "bus_exchange_timeout",
-   "downtime_s": 17409,
+   "downtime_s": 17512,
    "count": 36
   },
   {
@@ -88,14 +88,14 @@
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 396620,
+   "downtime_s": 395340,
    "downtime_s_24h": 0,
    "count_7d": 1
   },
   {
    "id": "bus_exchange_timeout",
-   "downtime_s": 17409,
-   "downtime_s_24h": 12739,
+   "downtime_s": 17512,
+   "downtime_s_24h": 12842,
    "count_7d": 36
   },
   {
@@ -107,7 +107,7 @@
   {
    "id": "board_watchdog_mode11",
    "downtime_s": 14267,
-   "downtime_s_24h": 11269,
+   "downtime_s_24h": 10129,
    "count_7d": 15
   },
   {
@@ -169,7 +169,7 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 396620,
+   "downtime_s_7d": 395340,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
@@ -190,8 +190,8 @@
    "count_7d": 36,
    "in_session_recovered_24h": 1,
    "in_session_recovered_7d": 1,
-   "downtime_s_24h": 12739,
-   "downtime_s_7d": 17409,
+   "downtime_s_24h": 12842,
+   "downtime_s_7d": 17512,
    "recovered_by": "Held ('a lost frame') trips mid-session: none recovered in-session in 7 d (trip_recover only took wrist trips that ended as held + recovered; 6 bus trips were 'recovered': false or ended the session). Session-ending: launcher stock return-home (auto) or, since 12-03 ~11:48Z, braked hand-back -> PAUSE -> coordinator inspection + deliberate --keep-out none return-home (manual).",
    "recovery_observed_7d": {
     "no recovery step logged (next session/attempt)": 6,
@@ -256,11 +256,11 @@
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:2648-2653 (_judge: mode in (MODE_FAULT, MODE_TIMEOUT) -> PlantTrip)",
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:351 (fault 96-105 = limiter flags, 104 flux braking)"
    ],
-   "count_24h": 11,
+   "count_24h": 10,
    "count_7d": 15,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 11269,
+   "downtime_s_24h": 10129,
    "downtime_s_7d": 14267,
    "recovered_by": "Braked, never in-session. Launcher stock return-home (auto) before 12-03 11:54Z; since then braked hand-back -> PAUSE -> coordinator inspection (manual). The 12:56-13:44Z hold for the route_clearance fix (c4f6d30ef) is counted here. Sim-only tree recovery: robot_skills Recover.xml ResetWatchdog branch (not live). Peer lane claude/watchdog-reset-1203 (STOP + held re-take for mode-11 trips in fivebar_plant/fivebar_homed/trip_recover): branch has no commits past c4f6d30ef yet; not live. Current state: the 13:50Z trip (run 134550) is not recovered - stock return-home still refusing at the census time.",
    "recovery_observed_7d": {
@@ -499,15 +499,16 @@
    "detected_at": [
     "/home/bam/bam_rig_plans_live/pick_fast/lift_drop_loop.sh:106-107"
    ],
-   "count_24h": 0,
-   "count_7d": 12,
+   "count_24h": 1,
+   "count_7d": 13,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 0,
-   "downtime_s_7d": 2190,
+   "downtime_s_24h": 101,
+   "downtime_s_7d": 2291,
    "recovered_by": "Automatic: retries every 60 s.",
    "recovery_observed_7d": {
-    "no recovery step logged (next session/attempt)": 12
+    "no recovery step logged (next session/attempt)": 12,
+    "not recovered yet": 1
    },
    "is_arm_fault": false,
    "evidence": [
@@ -821,6 +822,27 @@
    "is_arm_fault": false,
    "evidence": [
     "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_155145/summary.json",
+    "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
+   ]
+  },
+  {
+   "id": "other:NO_SUMMARY",
+   "name": "other:NO_SUMMARY",
+   "signature": "?",
+   "detected_at": [],
+   "count_24h": 1,
+   "count_7d": 1,
+   "in_session_recovered_24h": 0,
+   "in_session_recovered_7d": 0,
+   "downtime_s_24h": 77,
+   "downtime_s_7d": 77,
+   "recovered_by": "?",
+   "recovery_observed_7d": {
+    "not recovered yet": 1
+   },
+   "is_arm_fault": false,
+   "evidence": [
+    "/home/bam/bam_rig_runs/pick_loop_full_arm_repick_real_072409/summary.json",
     "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
    ]
   },
