@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Search the belt when nothing is in view: an expanding zigzag around where the belt stands, looking as it goes.
+     Zach, 2026-12-04: "if there's no items in view, it should run the conveyor belt forward ... slowly until you maybe
+     detect an item ... Actually, let's do it slightly different. First, go forward. We'll kind of go backwards and
+     forward in increasing amounts. So first go forward 100, and then go backwards 200. Go forwards 200, backwards 400,
+     forwards 300, backwards, like that. So you kind of, ideally you don't push anything off, but you can kind of check
+     both sides." Read as offsets from the start +100, -100, +200, -200, ... out to +/-500 mm (his first version's range);
+     the reading, its WHY and the sign ("forward" = belt-net +N, the feed) are in skills/belt_search.py.
+     1. PlanBeltSearch: the legs from where the belt stands; the look port cleared.
+     2. Until an item is seen or the legs run out: look with the belt still (LookHere: SUCCESS ends the search);
+        else, legs left: one leg, ONE continuous slow move (MoveBelt) beside a watch (WatchForItems, looks while it
+        moves when look_while_moving is on); an item seen halts the move, which stops the belt; then look again.
+        A belt that refuses or loses a move ends the legs (BeltSearchOver).
+     3. Seen: SUCCESS, the find on {look}, the belt stopped there. Not seen: the belt back to the start (unless
+        keep_position is on: then it stays where the last leg ended), and FAILURE with why: "belt searched +/-500 mm,
+        nothing in view". WHY back to the start: repeated searches never drift items towards one end.
+     Parts: `belt` (skills/belt_search.Belt) and `look` + `events` (the stock look in robot_bt's call shape). Unset
+     settings read as the leaves' defaults: 100 mm, 500 mm, 20 mm/s, watching on, back to the start. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="SearchBelt">
+    <Sequence name="SearchBelt">
+      <PlanBeltSearch step_mm="{step_mm}" cap_mm="{cap_mm}" speed_mm_s="{speed_mm_s}" search="{search}" look="{look}"/>
+      <RetryUntilSuccessful name="UntilSeenOrSearched" num_attempts="-1">
+        <Fallback name="SeenSearchedOrNextLeg">
+          <LookForItems name="LookHere" look="{look}"/>
+          <BeltSearchOver search="{search}"/>
+          <ForceFailure name="ThenLookAgain">
+            <Sequence name="OneLeg">
+              <NextBeltLeg search="{search}" target_mm="{target_mm}"/>
+              <Parallel name="MoveWhileWatching" success_count="1" failure_count="1">
+                <MoveBelt search="{search}" target_mm="{target_mm}" speed_mm_s="{speed_mm_s}"/>
+                <WatchForItems enabled="{look_while_moving}" seen="{seen}"/>
+              </Parallel>
+            </Sequence>
+          </ForceFailure>
+        </Fallback>
+      </RetryUntilSuccessful>
+      <Fallback name="SeenOrGiveUp">
+        <ItemInView look="{look}"/>
+        <Sequence name="GiveUp">
+          <ForceSuccess name="BackToStartUnlessKept">
+            <Sequence name="BackToStart">
+              <Inverter name="KeepPositionNotSet">
+                <IsTrue value="{keep_position}"/>
+              </Inverter>
+              <MoveBelt name="ReturnToStart" search="{search}" target_mm="0" speed_mm_s="{speed_mm_s}"/>
+            </Sequence>
+          </ForceSuccess>
+          <GiveUpBeltSearch search="{search}" why="{why}"/>
+        </Sequence>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Condition ID="BeltSearchOver" _mock_duration_ms="0">
+      <input_port name="search" type="BeltSearch">the search</input_port>
+    </Condition>
+    <Action ID="GiveUpBeltSearch" _mock_duration_ms="0">
+      <input_port name="search" type="BeltSearch">the search</input_port>
+      <output_port name="why" type="string">why the search found nothing</output_port>
+    </Action>
+    <Condition ID="IsTrue" _mock_duration_ms="0">
+      <input_port name="value" type="">the flag: true, 1 or True pass; anything else, or no value, fails</input_port>
+    </Condition>
+    <Condition ID="ItemInView" _mock_duration_ms="0">
+      <input_port name="look" type="ItemsInView">a look's answer</input_port>
+    </Condition>
+    <Action ID="LookForItems" _mock_duration_ms="0">
+      <output_port name="look" type="ItemsInView">what the look saw</output_port>
+    </Action>
+    <Action ID="MoveBelt" _mock_duration_ms="0">
+      <inout_port name="search" type="BeltSearch">the search: start, cap, speed; readings counted</inout_port>
+      <input_port name="target_mm" type="double">where to, mm from the search's start</input_port>
+      <input_port name="speed_mm_s" type="double">unset: the search's own speed</input_port>
+    </Action>
+    <Action ID="NextBeltLeg" _mock_duration_ms="0">
+      <inout_port name="search" type="BeltSearch">the search; its next leg is begun</inout_port>
+      <output_port name="target_mm" type="double">this leg's turnaround, mm from the start</output_port>
+    </Action>
+    <Action ID="PlanBeltSearch" _mock_duration_ms="0">
+      <input_port name="step_mm" type="double" default="100">each turn reaches this much further out, mm</input_port>
+      <input_port name="cap_mm" type="double" default="500">never further than this from the start, mm</input_port>
+      <input_port name="speed_mm_s" type="double" default="20">the belt's speed on every leg, mm/s (slow)</input_port>
+      <output_port name="search" type="BeltSearch">the search: its legs, where it stands</output_port>
+      <output_port name="look" type="ItemsInView">cleared: no look of this search yet</output_port>
+    </Action>
+    <Action ID="WatchForItems" _mock_duration_ms="0">
+      <input_port name="enabled" type="bool" default="true">false: no looks while the belt moves</input_port>
+      <output_port name="seen" type="ItemsInView">the look that saw an item</output_port>
+    </Action>
+    <SubTree ID="SearchBelt">
+      <input_port name="step_mm" type="double">each turn reaches this much further out, mm (unset: 100)</input_port>
+      <input_port name="cap_mm" type="double">never further than this from the start, mm (unset: 500)</input_port>
+      <input_port name="speed_mm_s" type="double">the belt's speed on every leg, mm/s (unset: 20)</input_port>
+      <input_port name="look_while_moving" type="bool">false: look at the turnarounds only (a slow look); unset: on</input_port>
+      <input_port name="keep_position" type="bool">true: a search that found nothing leaves the belt where it ended; unset: back to the start</input_port>
+      <output_port name="look" type="ItemsInView">the look that found an item (SUCCESS), or the last look (FAILURE)</output_port>
+      <output_port name="why" type="string">why the search found nothing</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>

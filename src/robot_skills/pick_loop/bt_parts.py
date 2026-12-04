@@ -121,6 +121,10 @@ class CellWiring:
     clear: Any = None  # clear(fault, jtc) -> ClearVerdict: what the cell can clear by itself
     plan_place: Any = None  # plan_place(start, plan) -> (ReadyMotion | None, PlanResult): place what the hand holds
     down_max_age_s: float = math.inf  # a down record older than this: planning is stalled (the rig sets 3 * T_p)
+    # SearchBelt's parts (skills/belt_search.py; Zach, 2026-12-04: search the belt when nothing is in view): the conveyor
+    # and the stock look. None until a cell binds them; GetGrasp searches only when `belt_search_after_looks` is set.
+    belt: Any = None  # skills.belt_search.Belt
+    look: Any = None  # skills.belt_search.Look: robot_bt's call shape, answering ItemsInView
 
     def clock_s(self) -> float:
         return self.clock.now_s()
