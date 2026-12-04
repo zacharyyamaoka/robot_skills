@@ -2,9 +2,9 @@
 
 A skill leaf (robot_bt.skill_leaf) over `skills.calibrate.hand_eye_stops.hand_eye_stop_sequence` (the plan as one
 robot_msgs HwCommandSequence: per stop a settled move then a capture tagged with the stop's name, hand_eye_sequence's
-step pair) and `hand_eye_fit.views_from_recording` (per stop the measured joints, base-from-tool on the model at them,
-and marker #20's corners when the camera saw it). The driver runs the sequence (`robot.run`). Writes `views` (one per
-stop, seen or not) and `belt_look` (the parked camera's belt points, camera frame, thinned to `max_belt_points`).
+step pair) and `hand_eye_fit.observations_from_recording` (per stop the measured joints, base-from-tool on the model at
+them, and marker #20's corners when the camera saw it; the same function an offline refit calls on a saved
+recording). The driver runs the sequence (`robot.run`). Writes `views` (one per stop, seen or not) and `belt_look` (the parked camera's belt points, camera frame, thinned to `max_belt_points`).
 """
 
 ID = "CollectHandEye"
@@ -27,7 +27,7 @@ MOCK_DURATION_S = 150.0
 
 def tick(blackboard, params):
     from robot_bt.skill_leaf import skill_leaf
-    from robot_skills.skills.calibrate.hand_eye_fit import thin_points, views_from_recording
+    from robot_skills.skills.calibrate.hand_eye_fit import observations_from_recording
     from robot_skills.skills.calibrate.hand_eye_stops import HandEyeStopPlan, hand_eye_stop_sequence
 
     robot = params.get("robot")
@@ -44,11 +44,8 @@ def tick(blackboard, params):
                                       park=getattr(rd, "hand_eye_park", None))
 
     def identify(rd, recording):
-        views, belt = views_from_recording(rd, recording, marker_id=marker_id)
-        stamp = max((capture.stamp for capture in recording.captures.values()), default=None)
-        look = None if belt is None else {"points_camera_m": thin_points(belt, limit).tolist(),
-                                          "stamp": None if stamp is None else float(stamp)}
-        return {"views": [view.to_dict() for view in views], "belt_look": look}
+        # WHY one shared function: the BT and an offline refit must read a recording identically (measured joints)
+        return observations_from_recording(rd, recording, marker_id=marker_id, max_belt_points=limit).to_dict()
 
     collect = skill_leaf(stops, identify, writes={"result": None})
     staged = {"plan": params["plan"]}
