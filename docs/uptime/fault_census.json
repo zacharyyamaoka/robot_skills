@@ -1,30 +1,30 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-04T06:06:06Z",
+ "written_utc": "2026-12-04T06:24:07Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-03T06:06:06Z",
-   "2026-12-04T06:06:06Z"
+   "2026-12-03T06:24:07Z",
+   "2026-12-04T06:24:07Z"
   ],
   "last_7d": [
-   "2026-11-27T06:06:06Z",
-   "2026-12-04T06:06:06Z"
+   "2026-11-27T06:24:07Z",
+   "2026-12-04T06:24:07Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-04T06:06:06Z"
+   "2026-12-04T06:24:07Z"
   ]
  },
- "uptime_pct_24h": 4.62,
- "uptime_pct_7d": 3.27,
- "uptime_pct_since_first_session": 9.72,
- "picking_s_24h": 3989,
- "downtime_s_24h": 82411,
- "picking_s_7d": 19787,
- "downtime_s_7d": 585013,
- "attempts_24h": 268,
- "attempts_7d": 787,
+ "uptime_pct_24h": 4.68,
+ "uptime_pct_7d": 3.28,
+ "uptime_pct_since_first_session": 9.69,
+ "picking_s_24h": 4046,
+ "downtime_s_24h": 82354,
+ "picking_s_7d": 19844,
+ "downtime_s_7d": 584956,
+ "attempts_24h": 274,
+ "attempts_7d": 793,
  "definitions": {
   "attempt": "a cycle that descended and closed the claw, held or not: attempt_rate.classify (~/.local/share/bam_rig_plans/pick_fast/coordinator/attempt_rate.py), on attempts.jsonl of every pick_loop_*_real_* run folder (/home/bam/bam_rig_runs + /archive/datasets/bam_rig/rack_2026-11-10/fivebar_real, one copy per run)",
   "picking_time": "union over runs of [attempt_k start, attempt_k+1 start] within one run (cut at an in-session trip), plus the last attempt's own duration. Refused/hover cycles between attempts inside a run count as picking.",
@@ -44,8 +44,8 @@
   },
   {
    "id": "bus_exchange_timeout",
-   "downtime_s": 10934,
-   "count": 21
+   "downtime_s": 11957,
+   "count": 23
   },
   {
    "id": "wrist_tracking_trip",
@@ -61,7 +61,7 @@
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 401310,
+   "downtime_s": 400230,
    "count": 1
   },
   {
@@ -70,14 +70,14 @@
    "count": 49
   },
   {
+   "id": "bus_exchange_timeout",
+   "downtime_s": 16627,
+   "count": 34
+  },
+  {
    "id": "wrist_tracking_trip",
    "downtime_s": 16023,
    "count": 36
-  },
-  {
-   "id": "bus_exchange_timeout",
-   "downtime_s": 15604,
-   "count": 32
   },
   {
    "id": "board_watchdog_mode11",
@@ -88,21 +88,21 @@
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 401310,
+   "downtime_s": 400230,
    "downtime_s_24h": 0,
    "count_7d": 1
+  },
+  {
+   "id": "bus_exchange_timeout",
+   "downtime_s": 16627,
+   "downtime_s_24h": 11957,
+   "count_7d": 34
   },
   {
    "id": "wrist_tracking_trip",
    "downtime_s": 16023,
    "downtime_s_24h": 10738,
    "count_7d": 36
-  },
-  {
-   "id": "bus_exchange_timeout",
-   "downtime_s": 15604,
-   "downtime_s_24h": 10934,
-   "count_7d": 32
   },
   {
    "id": "board_watchdog_mode11",
@@ -168,11 +168,46 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 401310,
+   "downtime_s_7d": 400230,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
    "evidence": [
+    "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
+   ]
+  },
+  {
+   "id": "bus_exchange_timeout",
+   "name": "Bus exchange timeout (fdcanusb OUT stall / one board's reply lost, feed starved)",
+   "signature": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.15-1.2 s; ... (a lost frame) | PlantTrip: held start: the hold exchange failed (TimeoutError: )",
+   "detected_at": [
+    "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:2267 (what = 'bus exchange failed ...')",
+    "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:2918-2972 (_lost_exchange -> PlantTrip)",
+    "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:1353,1404 (held start)"
+   ],
+   "count_24h": 23,
+   "count_7d": 34,
+   "in_session_recovered_24h": 1,
+   "in_session_recovered_7d": 1,
+   "downtime_s_24h": 11957,
+   "downtime_s_7d": 16627,
+   "recovered_by": "Held ('a lost frame') trips mid-session: none recovered in-session in 7 d (trip_recover only took wrist trips that ended as held + recovered; 6 bus trips were 'recovered': false or ended the session). Session-ending: launcher stock return-home (auto) or, since 12-03 ~11:48Z, braked hand-back -> PAUSE -> coordinator inspection + deliberate --keep-out none return-home (manual).",
+   "recovery_observed_7d": {
+    "no recovery step logged (next session/attempt)": 5,
+    "launcher stock return-home (auto)": 14,
+    "manual (coordinator one-off / inspection)": 14,
+    "in-session trip_recover (auto)": 1
+   },
+   "is_arm_fault": true,
+   "evidence": [
+    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_002039/summary.json",
+    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_013334/summary.json",
+    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_081822/summary.json",
+    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_005509/summary.json",
+    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_024527/summary.json",
+    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_032939/summary.json",
+    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_035655/summary.json",
+    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_041713/summary.json",
     "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
    ]
   },
@@ -209,40 +244,6 @@
     "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_192142/summary.json",
     "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_193545/summary.json",
     "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_221646/summary.json",
-    "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
-   ]
-  },
-  {
-   "id": "bus_exchange_timeout",
-   "name": "Bus exchange timeout (fdcanusb OUT stall / one board's reply lost, feed starved)",
-   "signature": "PlantTrip: bus exchange failed (TimeoutError: ) after 0.15-1.2 s; ... (a lost frame) | PlantTrip: held start: the hold exchange failed (TimeoutError: )",
-   "detected_at": [
-    "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:2267 (what = 'bus exchange failed ...')",
-    "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:2918-2972 (_lost_exchange -> PlantTrip)",
-    "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:1353,1404 (held start)"
-   ],
-   "count_24h": 21,
-   "count_7d": 32,
-   "in_session_recovered_24h": 0,
-   "in_session_recovered_7d": 0,
-   "downtime_s_24h": 10934,
-   "downtime_s_7d": 15604,
-   "recovered_by": "Held ('a lost frame') trips mid-session: none recovered in-session in 7 d (trip_recover only took wrist trips that ended as held + recovered; 6 bus trips were 'recovered': false or ended the session). Session-ending: launcher stock return-home (auto) or, since 12-03 ~11:48Z, braked hand-back -> PAUSE -> coordinator inspection + deliberate --keep-out none return-home (manual).",
-   "recovery_observed_7d": {
-    "no recovery step logged (next session/attempt)": 5,
-    "launcher stock return-home (auto)": 14,
-    "manual (coordinator one-off / inspection)": 13
-   },
-   "is_arm_fault": true,
-   "evidence": [
-    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_002039/summary.json",
-    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_013334/summary.json",
-    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_081822/summary.json",
-    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_005509/summary.json",
-    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_024527/summary.json",
-    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_032939/summary.json",
-    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_035655/summary.json",
-    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_041713/summary.json",
     "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
    ]
   },
@@ -479,7 +480,7 @@
    "count_7d": 1,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 995,
+   "downtime_s_24h": 0,
    "downtime_s_7d": 2322,
    "recovered_by": "Manual: coordinator return-home --keep-out none, loop restarted 06:22Z.",
    "recovery_observed_7d": {
@@ -497,11 +498,11 @@
    "detected_at": [
     "/home/bam/bam_rig_plans_live/pick_fast/lift_drop_loop.sh:106-107"
    ],
-   "count_24h": 8,
+   "count_24h": 6,
    "count_7d": 12,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 609,
+   "downtime_s_24h": 524,
    "downtime_s_7d": 2190,
    "recovered_by": "Automatic: retries every 60 s.",
    "recovery_observed_7d": {
@@ -588,7 +589,7 @@
    "detected_at": [
     "/home/bam/bam_rig_plans_live/pick_fast/lift_drop_session.sh:42,51"
    ],
-   "count_24h": 8,
+   "count_24h": 6,
    "count_7d": 17,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
