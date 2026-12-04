@@ -5,7 +5,7 @@
   of this ... I just want a sub tree for hand eye calibration."
 
   Steps:
-    IsHandEyeFresh     the installed camera_pose is younger than 24 h and its own last check passed -> skip all
+    IsHandEyeFresh     the installed camera_pose is younger than 30 days and its own last check passed -> skip all
     EnsureBeltFelt     IsBeltFeltFresh (>= 3 touches, not in a line, < 24 h old, since the current homing)
                        else TouchBelt (four guarded touch-offs at the box's corners)
     PlanHandEyeStops   face-on stops: a grid over the workspace box at each height + N random, the hand turned so
@@ -30,7 +30,7 @@
 <root BTCPP_format="4">
   <BehaviorTree ID="HandEyeCalibration">
     <Fallback name="HandEyeCalibration">
-      <IsHandEyeFresh camera_pose="{camera_pose}" check="{camera_pose_check}" max_age_s="86400"/>
+      <IsHandEyeFresh camera_pose="{camera_pose}" check="{camera_pose_check}" max_age_s="2592000"/>
       <Sequence name="Recalibrate">
         <Fallback name="EnsureBeltFelt">
           <IsBeltFeltFresh touches="{belt_touches}" homed_at_s="{homed_at_s}" max_age_s="86400"/>
@@ -79,7 +79,7 @@
     <Condition ID="IsHandEyeFresh" _mock_duration_ms="0">
       <input_port name="camera_pose" type="PoseStamped" default="{camera_pose}">the installed camera pose, base from camera, stamped</input_port>
       <input_port name="check" type="HandEyeCheck" default="{camera_pose_check}">the last check of that pose: passed, camera_pose_stamp, stamp</input_port>
-      <input_port name="max_age_s" type="double" default="86400">younger than this, s (24 h)</input_port>
+      <input_port name="max_age_s" type="double" default="2592000">younger than this, s (30 days; Zach 2026-12-04: age is yellow, not a reason to refit daily)</input_port>
     </Condition>
     <Action ID="PlanHandEyeStops" _mock_duration_ms="2000">
       <input_port name="camera_pose" type="PoseStamped" default="{camera_pose}">the installed camera pose, if any: the stops face it (else the description's prior)</input_port>

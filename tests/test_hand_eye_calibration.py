@@ -492,9 +492,9 @@ def test_a_recent_passed_calibration_skips_everything():
 
 def test_a_stale_calibration_is_redone_and_promoted_without_touching_a_fresh_belt():
     driver = ToyDriver()
-    old = _pose_dict(NOW_S - 2 * DAY_S)
-    tree, board = _tick(driver, camera_pose=old, camera_pose_check={"passed": True, "camera_pose_stamp": NOW_S - 2 * DAY_S,
-                                                                    "stamp": NOW_S - 2 * DAY_S}, **_fresh_belt())
+    old = _pose_dict(NOW_S - 31 * DAY_S)
+    tree, board = _tick(driver, camera_pose=old, camera_pose_check={"passed": True, "camera_pose_stamp": NOW_S - 31 * DAY_S,
+                                                                    "stamp": NOW_S - 31 * DAY_S}, **_fresh_belt())
     assert tree.result == "SUCCESS", board.get("last_error")
     assert [call[0] for call in driver.calls] == ["run"], "the belt was felt within the day, on this homing"
     assert tree.ran == ("PlanHandEyeStops", "CollectHandEye", "FitHandEye", "CheckHandEye", "PromoteHandEye")

@@ -7,7 +7,9 @@ MOCK_DURATION_S = 0.0
 INPUTS = ("camera", "camera_pose")
 OUTPUTS = ("camera_pose",)
 
-_MAX_AGE_S = 24 * 60 * 60
+# WHY 30 days (Zach, 2026-12-04: "Increase the freshness gate here to like 1 month"): a 24 h expiry forced a refit that found the
+# camera unmoved (bam_ws bfc921f41); evidence of a move (robot_moved, bam_hand_eye_health) is what should force one sooner.
+_MAX_AGE_S = 30 * 24 * 60 * 60
 
 
 def _fresh(pose, now_s):
