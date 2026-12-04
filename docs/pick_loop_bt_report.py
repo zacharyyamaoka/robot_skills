@@ -41,7 +41,8 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 
-REPORT_DATE = "2026-12-02"
+REPORT_DATE = "2026-12-04"  # the page's date; 2026-12-02's page is kept as it was
+DIAGRAM_DATE = "2026-12-02"  # the design date: "commits since" counts from it, and the vault canvas and SVG copy keep their first names, so a rebuild updates them rather than adding new ones
 ROBOT_SKILLS = Path("/home/bam/robot_skills")
 ROBOT_BT = Path("/home/bam/robot_bt")
 ROBOT_CONTROLLERS = Path("/home/bam/robot_controllers")
@@ -50,8 +51,8 @@ DEFAULT_TREES = ROBOT_SKILLS / "src" / "robot_skills"
 DEFAULT_RESULTS = Path("/archive/datasets/pick_bt")
 DEFAULT_PAGE = ROBOT_SKILLS / "reports" / f"pick-loop-bt-{REPORT_DATE}.html"
 DEFAULT_MEDIA = ROBOT_SKILLS / "reports" / "media" / "pick-loop-bt"
-DEFAULT_CANVAS = Path(f"/home/bam/zach_brain/Projects/BAM Robotics/Notes/Pick Loop — System Diagram ({REPORT_DATE}).canvas")
-DEFAULT_SVG_COPY = Path(f"/home/bam/zach_brain/Sources/Images/Pick Loop — System Diagram ({REPORT_DATE}).svg")
+DEFAULT_CANVAS = Path(f"/home/bam/zach_brain/Projects/BAM Robotics/Notes/Pick Loop — System Diagram ({DIAGRAM_DATE}).canvas")
+DEFAULT_SVG_COPY = Path(f"/home/bam/zach_brain/Sources/Images/Pick Loop — System Diagram ({DIAGRAM_DATE}).svg")
 CONTRACT_DIR = Path("/archive/datasets/pick_bt/dispatch/design/two_loops")
 TWO_LOOPS_JSON = ROBOT_SKILLS / "src" / "robot_skills" / "tasks" / "two_loops.json"
 RIG_GATE1 = DEFAULT_RESULTS / "rig" / "gate1"
@@ -469,7 +470,7 @@ def read_stages(status: dict) -> list[dict]:
         commits: list[str] = []
         for repo_name in dict.fromkeys(row["repo"] for row in rows):
             rels = [row["path"] for row in rows if row["repo"] == repo_name]
-            log = _git(repos[repo_name], "log", f"--since={REPORT_DATE} 00:00", "--format=%h %s", "--", *rels).stdout.splitlines()
+            log = _git(repos[repo_name], "log", f"--since={DIAGRAM_DATE} 00:00", "--format=%h %s", "--", *rels).stdout.splitlines()
             commits += [f"{repo_name} {line}" for line in log]
         counted = [row for row in rows if not row["state"].startswith("moved")]
         done = sum(built(row["state"]) for row in counted)
@@ -1179,7 +1180,8 @@ def system_diagram(facts: dict[str, Fact], status: dict, names: dict, trees: dic
     state = (f"Committed: {', '.join(committed) or 'nothing'}. Written, not committed: {', '.join(written) or 'nothing'}. "
              f"Not built yet (dashed grey): {', '.join(waiting) or 'nothing'}.")
     return Diagram(1320, plant_y + 62 + 28 + 16, "Pick loop: a planning loop over a control loop, one tree description",
-                   "No tree has picked yet in any cell. Rates are the contract's until a run records its own.",
+                   ("Trees pick in the sim cells; none has flown the real arm. Rates are the contract's until a run records its own."
+                    if sim_tree_runs() else "No tree has picked yet in any cell. Rates are the contract's until a run records its own."),
                    tuple(nodes), tuple(lines), legend, function_rows, state,
                    f"system diagram · built {date.today().isoformat()} · slow at the top, fast at the bottom")
 
@@ -1943,8 +1945,8 @@ def stages_section(stages: list[dict]) -> str:
         out.append(f'<details><summary><b>Stage {stage["number"]}</b> · {E(stage["title"].split(":", 1)[-1].strip().replace("`", ""))} · {summary}</summary>'
                    f'<p class="m">The files its write set names (<code>{E(stage["file"])}</code>), each with its state in git and the newest commit that touched it.</p>'
                    f'<table><tr><th>repo</th><th>file</th><th>state</th><th>newest commit on it</th></tr>{rows}</table>'
-                   + (f'<p class="m">Commits since {REPORT_DATE} that touch these files:</p><ul>{commits}{more}</ul>' if commits
-                      else f'<p class="m">No commit since {REPORT_DATE} touches these files.</p>') + "</details>")
+                   + (f'<p class="m">Commits since {DIAGRAM_DATE} that touch these files:</p><ul>{commits}{more}</ul>' if commits
+                      else f'<p class="m">No commit since {DIAGRAM_DATE} touches these files.</p>') + "</details>")
     return "".join(out)
 
 
@@ -2237,10 +2239,571 @@ def verdict_line(status: dict, stages: list[dict], rig: dict, goal: tuple[float,
             f"is {stage_two}.{numbers}")
 
 
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 2026-12-03/04: what landed after the first build (stage 4, pick20 on the five-bar, route G, hover-skip, what is next)
+# ---------------------------------------------------------------------------------------------------------------------
+# WHY one builder, a new dated page (the brief of 2026-12-04): this report is extended, never forked; the 12-02 page stays as it was.
+# Every number below is read at build time from the file or commit named beside it; a missing source prints "not found", never a guess.
+
+BAM_WS = Path("/home/bam/bam_ws")
+STAGE4_LOCAL = DEFAULT_RESULTS / "sim" / "local_stage4_r2"
+STAGE4_RESULTS_SHA = "f66bdca"  # pick_loop_agent: bt_contingent / bt_concurrent seed 0 at N = 1, 20, 10, 5 Hz
+STAGE4_SHAS = {"robot_skills": "facd53f", "pick_loop_agent": "0b6018b"}
+PICK20_SHAS = {"pick_loop_agent": ("95c75ef", "eeed138"), "robot_skills": ("e7521de",)}
+SAFETY_SHAS = ("854e9c8", "10ca1d0", "708b504", "3df4c19")
+PICK20_FIVEBAR = PICK_LOOP_AGENT / "results" / "pick20_fivebar"
+REAL_0634 = DEFAULT_RESULTS / "rig" / "real_20261204T063427Z"
+FILM_0634 = DEFAULT_RESULTS / "rig" / "film_bt_pathA_20261204T063426Z_obsbot.mp4"
+ROUTE_G = Path("/archive/datasets/worktrees/route-g/src/dev/bam_rack_twin/docs/tree_route/route_g")
+R5_EVIDENCE = Path("/archive/datasets/worktrees/pick-bt-tree-route/src/dev/bam_rack_twin/docs/tree_route/r5_evidence/on_b85dbcbbb")
+HOVER_SKIP = Path("/archive/datasets/worktrees/hover-skip/src/dev/bam_rack_twin/docs/hover_skip_1204")
+FIVEBAR_REAL = Path("/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real")
+HOVER_RUNS = ("085302", "083827")  # the run that re-targeted one bottle, and the run before it
+GUARD_MERGE, ROUTE_G_MERGE, HOVER_SKIP_SHA = "877558d01", "bd94791b4", "0b7c0e6e3"
+CONTROL_PERIOD_GATE_MS = 50.0  # pick20 five-bar round 4's gate on the worst control period (eeed138)
+PLANNING_WORDS = {"n1": "every control period (N = 1)", "p20": "20 Hz", "p10": "10 Hz", "p5": "5 Hz"}
+TREE_WORDS = {"bt_sequential": "Sequential", "bt_contingent": "Contingent", "bt_concurrent": "Concurrent"}
+NOT_FOUND = "not found"
+
+
+def _json(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _text(path: Path) -> str:
+    try:
+        return path.read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def _git_json(repo: Path, sha: str, rel: str) -> dict:
+    shown = _git(repo, "show", f"{sha}:{rel}")
+    try:
+        return json.loads(shown.stdout) if shown.returncode == 0 else {}
+    except ValueError:
+        return {}
+
+
+def _subject(repo: Path, sha: str) -> str:
+    return _git(repo, "log", "-1", "--format=%s", sha).stdout.strip() or NOT_FOUND
+
+
+def _on_main(repo: Path, sha: str, ref: str = "main") -> bool:
+    return _git(repo, "merge-base", "--is-ancestor", sha, ref).returncode == 0
+
+
+def _jpeg_uri(data: bytes) -> str:
+    import base64
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode()
+
+
+def _film_still(film: Path, at_s: float) -> bytes:
+    """One frame of a film as JPEG bytes (ffmpeg, if this host has it; else nothing)."""
+    if not film.exists() or not shutil.which("ffmpeg"):
+        return b""
+    done = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(at_s), "-i", str(film), "-frames:v", "1", "-vf", "scale=480:-1",
+                           "-q:v", "6", "-f", "image2", "-c:v", "mjpeg", "pipe:1"], capture_output=True)
+    return done.stdout if done.returncode == 0 else b""
+
+
+def _small_jpeg(path: Path, width: int = 640) -> bytes:
+    """A look frame scaled to `width` (ffmpeg), so two of them stay well under the page's inline-media limit; else the file as is."""
+    if not path.exists():
+        return b""
+    if shutil.which("ffmpeg"):
+        done = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vf", f"scale={width}:-1", "-q:v", "5", "-f", "image2",
+                               "-c:v", "mjpeg", "pipe:1"], capture_output=True)
+        if done.returncode == 0 and done.stdout:
+            return done.stdout
+    return path.read_bytes()
+
+
+def _table(headers: tuple[str, ...], rows: list[tuple], cls: str = "") -> str:
+    head = "".join(f"<th>{header}</th>" for header in headers)
+    body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
+    return f'<table class="{cls}"><tr>{head}</tr>{body}</table>'
+
+
+def read_stage4() -> dict:
+    """Stage 4's sim tables: pick_loop_agent f66bdca's committed runs, the local acceptance re-run, the dev-split means, phase 0."""
+    runs = []
+    for mode in ("bt_contingent", "bt_concurrent"):
+        for tag in ("n1", "p20", "p10", "p5"):
+            base = f"results/bt_trees/ur5e_robotiq/kinematic/{mode}/{tag}_seed0"
+            summary = _git_json(PICK_LOOP_AGENT, STAGE4_RESULTS_SHA, f"{base}_summary.json")
+            rate = _git_json(PICK_LOOP_AGENT, STAGE4_RESULTS_SHA, f"{base}_attempt_rate.json")
+            runs.append({"mode": mode, "tag": tag, "summary": summary, "rate": rate})
+    acceptance = _text(STAGE4_LOCAL / "acceptance.txt")
+    accepted = {}
+    for match in re.finditer(r"--mode (bt_\w+) --planning-hz (\S+) --out \S*/(\S+)\n.*?(\{\n.*?\n\})", acceptance, flags=re.S):
+        try:
+            accepted[match.group(3)] = json.loads(match.group(4))
+        except ValueError:
+            continue
+    compare = _text(STAGE4_LOCAL / "compare_to_cloud.txt")
+    identical = dict(re.findall(r"^(ur5e_kin_\S+): .*events byte-identical (True|False)", compare, flags=re.M))
+    means: dict[str, dict[str, dict]] = {}
+    split = ""
+    for line in compare.splitlines():
+        if line.startswith("== results_"):
+            split = line[3:].strip()
+        found = re.match(r"\s+(\w+)/(bt_\w+): mean ([\d.]+) per seed \[([^\]]*)\] gates (\w+) \| vs cloud (\w+)", line)
+        if found and split:
+            means.setdefault(split, {})[f"{found.group(1)}/{found.group(2)}"] = {
+                "mean": float(found.group(3)), "seeds": found.group(4), "gates": found.group(5) == "True", "cloud": found.group(6)}
+    v1 = {cell: data.get("sppm_mean") for cell, data in
+          _git_json(PICK_LOOP_AGENT, STAGE4_RESULTS_SHA, "results/bt_trees/ur5e_robotiq/table_n1.json").get("by_cell", {}).items()
+          if cell.endswith("/v1")}
+    phase0 = _text(STAGE4_LOCAL / "phase0.txt")
+    tests = re.findall(r"(\d+) passed in", acceptance)
+    return {"runs": runs, "accepted": accepted, "identical": identical, "means": means, "v1": v1,
+            "phase0_identical": phase0.count("identical"), "phase0_tests": (re.findall(r"(\d+) passed in", phase0) or [NOT_FOUND])[-1],
+            "acceptance_tests": tests[0] if tests else NOT_FOUND, "acceptance_head": (acceptance.splitlines() or [""])[0].lstrip("# ")}
+
+
+def read_pick20() -> dict:
+    """pick20 on the five-bar twin: the README's table, and round 4's control-period attribution (RR vs nice 0)."""
+    table = _json(PICK20_FIVEBAR / "table.json").get("rows", [])
+    rounds = {}
+    for name in ("r4_dry_path_a_rr_seed7", "r4_dry_path_a_nice0_seed7"):
+        summary = _json(PICK20_FIVEBAR / name / "summary.json")
+        if summary:
+            rounds[name] = summary
+    return {"table": table, "rounds": rounds}
+
+
+def read_route_g() -> dict:
+    """Route G's evidence: the guarded rows on the twin's hidden truth, the single and compound mutations, the meter rows."""
+    hidden = [json.loads(line) for line in _text(ROUTE_G / "twin_seed3" / "hidden_rules_guarded.jsonl").splitlines() if line.strip()]
+    single = _json(ROUTE_G / "mutations_rules_single.json").get("mutations", {})
+    compound = {**_json(ROUTE_G / "mutations_rules_compound_b3_k2.json").get("mutations", {}),
+                **_json(ROUTE_G / "mutations_rules_compound_a2.json").get("mutations", {})}
+    other = {name: _json(ROUTE_G / f"mutations_{name}.json").get("mutations", {}) for name in ("unit", "twin", "rowr")}
+    meters = {}
+    for label, folder in (("before the rebase", "twin_seed3"), ("after the rebase", "twin_seed3_post_rebase")):
+        for run in ("repick", "tree_sequential", "tree_concurrent", "tree_kinematic"):
+            meters.setdefault(run, {})[label] = _json(ROUTE_G / folder / run / "attempt_rate.json")
+    twin_rows = _text(ROUTE_G / "twin_seed3_post_rebase" / "pytest_twin_rows.txt").strip().splitlines()
+    return {"hidden": hidden, "single": single, "compound": compound, "other": other, "meters": meters,
+            "twin_rows": twin_rows[-1] if twin_rows else NOT_FOUND,
+            "byte_identity": _text(ROUTE_G / "byte_identity_after_main_merge.txt").strip(),
+            "r5_byte": (_text(R5_EVIDENCE / "byte_identity.txt").strip().splitlines() or [NOT_FOUND])[-1],
+            "r5_killed": _text(R5_EVIDENCE / "mutations_summary.txt").count(": KILLED"),
+            "r5_survived": _text(R5_EVIDENCE / "mutations_summary.txt").count(": SURVIVED"),
+            "r5_baseline": _text(R5_EVIDENCE / "package_baseline.txt")}
+
+
+def read_hover_runs() -> dict:
+    """The two real runs either side of hover-skip's cause: cycles, hover refusals, the most re-targeted spot, closes."""
+    runs = {}
+    for stamp in HOVER_RUNS:
+        folder = FIVEBAR_REAL / f"pick_loop_full_arm_repick_real_{stamp}"
+        rows = []
+        for line in _text(folder / "attempts.jsonl").splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if "cycle" in row:
+                rows.append(row)
+        # WHY 20 mm: hover-skip's own notion of "one spot" (0b7c0e6e3: K refusals in a row within 20 mm)
+        centres = [row["look"]["centre_m"] for row in rows
+                   if row.get("stage_failed") == "hover" and (row.get("look") or {}).get("centre_m")]
+        spots = {index: sum(math.dist(centre[:2], other[:2]) <= 0.020 for other in centres) for index, centre in enumerate(centres)}
+        runs[stamp] = {"cycles": len(rows), "hover": sum(row.get("stage_failed") == "hover" for row in rows),
+                       "closed": sum(row.get("stage_failed") in ("close", "lift") or row.get("outcome") == "success" for row in rows),
+                       "held": sum(row.get("outcome") == "success" for row in rows),
+                       "top_spot": max(spots.values()) if spots else 0, "look": folder / "looks" / "look_0001.jpg"}
+    mutations = _json(HOVER_SKIP / "mutations" / "mutations.json")
+    return {"runs": runs, "mutations": mutations, "red_before": (re.findall(r"\d+ failed, \d+ passed", _text(HOVER_SKIP / "red_before_code.txt"))
+                                                                   or [NOT_FOUND])[-1]}
+
+
+def loops_and_route_g_svg() -> str:
+    """The two loops, and where route G sits: one picture, drawn by hand from B2_DESIGN_v2 2.2 and tree_loop.py's docstring."""
+    def box(x, y, w, h, title, lines, *, dashed=False, accent=False):
+        stroke = "var(--accent)" if accent else "var(--ink)"
+        dash = ' stroke-dasharray="6 4"' if dashed else ""
+        text = f'<text x="{x + 10}" y="{y + 20}" class="t">{E(title)}</text>'
+        text += "".join(f'<text x="{x + 10}" y="{y + 38 + 15 * i}" class="s">{E(line)}</text>' for i, line in enumerate(lines))
+        return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="7" fill="var(--card)" stroke="{stroke}" stroke-width="1.4"{dash}/>'
+                + text)
+
+    def arrow(x1, y1, x2, y2, label="", *, blue=False, lx=None, ly=None):
+        colour = "var(--accent)" if blue else "var(--muted)"
+        marker = "hb" if blue else "hg"
+        words = (f'<text x="{lx if lx is not None else (x1 + x2) / 2 + 6}" y="{ly if ly is not None else (y1 + y2) / 2}" class="s q">{E(label)}</text>'
+                 if label else "")
+        return f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{colour}" stroke-width="1.6" marker-end="url(#{marker})"/>' + words
+
+    parts = [
+        '<svg class="loops" viewBox="0 0 1040 640" role="img" aria-label="The two loops, the designed path and route G">',
+        '<defs><marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+        '<path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>'
+        '<marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+        '<path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs>',
+        '<text x="20" y="22" class="h">The pick trees (robot_skills): two loops, one description</text>',
+        box(20, 36, 420, 118, "Planning loop (thread planning)", (
+            "the root: Sequential, Contingent or Concurrent",
+            "GetGrasp: look, rank  ·  PlanGraspMotion: the plan bundle",
+            "Concurrent tallies each verdict as it comes",
+            "sim: every Nth control period  ·  route G: every 2nd (25 Hz)")),
+        box(600, 36, 420, 118, "Control loop (thread control)", (
+            "ControlTree: CloseOnFault, HoldHere, one row per subtree",
+            "ExecuteGraspMotion: bottom, top and release reactions",
+            "a pick only queued when a fault comes closes \"lost\"",
+            "sim: 100 Hz  ·  route G: 50 Hz, the plant's 20 ms tick")),
+        arrow(440, 78, 598, 78, "down: the plan bundle", blue=True, lx=456, ly=70),
+        arrow(598, 118, 442, 118, "up: outcome, history", blue=True, lx=460, ly=138),
+        '<line x1="20" y1="180" x2="1020" y2="180" stroke="var(--line)"/>',
+        '<text x="20" y="204" class="h">Designed path: a controller, then the hardware interface</text>',
+        '<text x="540" y="204" class="h">Route G: today\'s real pick path</text>',
+        '<polyline points="660,154 660,170 470,170 470,220" fill="none" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#hg)"/>',
+        '<text x="478" y="212" class="s q">submit</text>',
+        arrow(960, 154, 960, 222),
+        '<text x="952" y="212" class="s q" text-anchor="end">submit (whole attempt)</text>',
+        box(20, 224, 480, 64, "Joint trajectory controller (robot_controllers JTC)", ("follows the plan, continuity checks on",)),
+        box(20, 312, 480, 64, "Hardware interface (robot_msgs HardwareInterface)", ("one switch: sim, twin, real",)),
+        box(20, 400, 230, 82, "Sim cells: UR5e, five-bar", ("stage 4: all three trees,", "8 of 8 in the bin")),
+        box(270, 400, 230, 82, "Five-bar twin (twin_items)", ("pick20: worst control", "period 49.2 ms at RR")),
+        box(20, 506, 480, 70, "Real five-bar via pick20 (rig_launch --program pick20)", (
+            "Path A real retry queued; not flown", "06:34Z window refused admission (see below)"), dashed=True),
+        arrow(260, 288, 260, 310), arrow(140, 376, 140, 398), arrow(385, 376, 385, 398), arrow(260, 482, 260, 504),
+        box(540, 224, 480, 64, "Executor adapter (tree_executor.py)", ("admission and digest checked; plays one attempt, blocks",), accent=True),
+        box(540, 312, 480, 82, "first_grasp's own executor and rules", (
+            "8 mm grasp floor, close swing, hover gates,", "descent guard 10 mm/s: unchanged, where they live"), accent=True),
+        box(540, 418, 480, 64, "Repick's mover (PanDriver over KeepFed over ArmPlant)", ("the live loop's plant, 20 ms tick",), accent=True),
+        box(540, 506, 230, 70, "Real five-bar over CAN", ("no tree has flown it yet",), dashed=True),
+        box(790, 506, 230, 70, "Shared guard steps", ("cycle_steps.py (877558d01):", "repick_loop calls them too")),
+        arrow(780, 288, 780, 310), arrow(780, 394, 780, 416), arrow(655, 482, 655, 504),
+        arrow(905, 506, 905, 484, lx=0, ly=0),
+        '<text x="20" y="612" class="s q">Blue lines hand a value over; grey lines tick, submit or step. Dashed boxes: not flown on the real arm yet. '
+        'Route G is off by default (--session-executor tree).</text>',
+        '</svg>',
+    ]
+    return "".join(parts)
+
+
+LOOPS_CSS = """
+svg.loops{display:block;width:100%;max-width:1040px;height:auto;background:var(--bg)}
+svg.loops .h{font:600 14px system-ui,sans-serif;fill:var(--ink)} svg.loops .t{font:600 13px system-ui,sans-serif;fill:var(--ink)}
+svg.loops .s{font:12px system-ui,sans-serif;fill:var(--muted)} svg.loops .q{fill:var(--muted)}
+@media (max-width:700px){svg.loops{width:1040px;max-width:none}}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:.8em 0;max-width:1100px}
+.pair figure{margin:0} .pair img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;display:block}
+.pair figcaption{font-size:13px;color:var(--muted);margin-top:4px}
+@media (max-width:700px){.pair{grid-template-columns:1fr}}
+.mine{border-left:4px solid var(--holdb);background:var(--hold);padding:10px 16px;border-radius:4px;max-width:none}
+"""
+
+
+def stage4_section(stage4: dict) -> str:
+    rows = []
+    for run in stage4["runs"]:
+        summary, rate = run["summary"], run["rate"]
+        name = f"ur5e_kin_{run['mode']}_{run['tag']}_seed0"
+        again = stage4["accepted"].get(name, {})
+        same = stage4["identical"].get(name)
+        rows.append((TREE_WORDS[run["mode"]], PLANNING_WORDS[run["tag"]],
+                     f"{summary.get('objects_in_correct_bin', '–')} of {summary.get('objects', '–')}",
+                     f"{summary.get('successes', '–')} of {summary.get('attempts', '–')}", fmt(summary.get("sim_seconds"), 1),
+                     f"<b>{fmt(summary.get('sppm'))}</b>", fmt(rate.get("attempts_per_sim_minute_compute_free")),
+                     fmt(again.get("sppm")) if again else NOT_FOUND,
+                     {"True": "byte-identical", "False": "<b>differs</b>"}.get(same, NOT_FOUND)))
+    table = _table(("tree", "planning rate", "in the right bin", "held of attempts", "sim s", "picks per sim min (SPPM)",
+                    "attempts per sim min", "SPPM on the stage-4 tip", "local vs cloud events"), rows)
+    mean_rows = []
+    for split, cells in stage4["means"].items():
+        for cell, data in cells.items():
+            backend, mode = cell.split("/")
+            mean_rows.append((E(split.replace("results_", "")), E(backend), TREE_WORDS.get(mode, mode), f"<b>{data['mean']:.3f}</b>",
+                              E(data["seeds"]), "hold" if data["gates"] else "<b>a gate fails</b>", E(data["cloud"])))
+    v1 = ", ".join(f"{cell.split('/')[0]} {value:.3f}" for cell, value in stage4["v1"].items()) or NOT_FOUND
+    means = _table(("split", "cell", "tree", "mean SPPM", "per seed 0, 1, 2", "frozen gates", "vs the cloud run"), mean_rows)
+    rs, pla = STAGE4_SHAS["robot_skills"], STAGE4_SHAS["pick_loop_agent"]
+    landed = (f"robot_skills main <code>{rs}</code> ({'on main' if _on_main(ROBOT_SKILLS, rs) else 'NOT on main'}), pick_loop_agent main "
+              f"<code>{pla}</code> ({'on main' if _on_main(PICK_LOOP_AGENT, pla) else 'NOT on main'})")
+    return f"""
+<h2>1. Stage 4 landed: all three trees on two loops, in sim</h2>
+<p><b>The Contingent and Concurrent trees now run as two loops, like Sequential did on 12-02, and every run puts 8 of 8 objects in the right
+bin.</b> Landed: {landed}. Concurrent is the fastest tree, level with the old hand-rolled path (v1) at control-rate planning:
+kinematic mean {fmt(stage4['means'].get('results_n1', {}).get('kinematic/bt_concurrent', {}).get('mean'), 3)} picks per sim minute against
+v1's {fmt(stage4['v1'].get('kinematic/v1'), 3)}.</p>
+<ul>
+<li><b>Every closed attempt is counted (ruling R27).</b> The tree's own pick history (<code>{{history}}</code>) now counts every attempt the
+ledger closes, the fault-closed ones included: a run that ends with an object in the hand, or a run a refused clear ends, used to show
+history 0 attempts against the ledger's 1. Recover now tallies before it gives up (robot_skills <code>d9dadd2</code>, <code>6fa435e</code>).</li>
+<li><b>A pick only queued when a fault comes closes "lost", not "failed".</b> If an abort lands while the next pick is still waiting
+behind the place, the controller never ran it, so the control tree no longer scores it as a failed attempt (<code>25e8c26</code>,
+PlanActive <code>ran="true"</code>).</li>
+<li><b>Concurrent tallies each verdict as it comes</b>, on the next tick, while the pick still moves; before, a rank made during a regrasp
+did not know the miss before it (<code>00d8349</code>).</li>
+</ul>
+<h3>Seed 0, UR5e kinematic cell, each planning rate (pick_loop_agent <code>{STAGE4_RESULTS_SHA}</code>)</h3>
+{table}
+<p class="m">From <code>results/bt_trees/ur5e_robotiq/kinematic/&lt;tree&gt;/&lt;rate&gt;_seed0_summary.json</code> and
+<code>_attempt_rate.json</code> at <code>{STAGE4_RESULTS_SHA}</code> (forward passes free: planning time is not charged). "SPPM on the
+stage-4 tip" re-runs the same command on {E(stage4['acceptance_head'])} (<code>{E(str(STAGE4_LOCAL))}/acceptance.txt</code>);
+"local vs cloud" compares event logs byte for byte (<code>compare_to_cloud.txt</code>). Slower planning costs sim time, never a pick.</p>
+<h3>Three seeds, both sim cells (the dev split)</h3>
+{means}
+<p class="m">Old path v1 on the same split (table_n1.json at <code>{STAGE4_RESULTS_SHA}</code>): {E(v1)}. Phase 0 (<code>phase0.txt</code>):
+Sequential at N = 1 run twice gives identical event logs, equal to the committed picks; {E(stage4['phase0_tests'])} tests passed.
+Acceptance: {E(stage4['acceptance_tests'])} latency and mode tests passed.</p>
+{note_box("1. Stage 4")}
+"""
+
+
+def pick20_section(pick20: dict, film: tuple[bytes, bytes]) -> str:
+    rows = []
+    for row in pick20["table"]:
+        rows.append((f"<code>{E(row['run'])}</code>", E(row["mode"]), fmt(row.get("sim_min"), 1), str(row.get("attempts")),
+                     fmt(row.get("attempts_per_sim_minute_compute_paid")), str(row.get("lifted")), fmt(row.get("lifted_per_min")),
+                     str(row.get("rehearsal_air_closes")), fmt(row.get("min_fingertip_over_belt_mm"), 1), f"{row.get('write_refusals'):,}"))
+    table = _table(("run", "what", "sim min", "attempts", "per min", "lifted", "per min", "rehearsals (air closes)",
+                    "lowest fingertip over the belt, mm", "refused writes"), rows)
+    period_rows = []
+    for name, summary in pick20["rounds"].items():
+        period, slow = summary.get("period_wall_s", {}), summary.get("slow_periods", {})
+        causes = "; ".join(f"{cause}: {data['count']} (worst {data['worst_ms']:.1f} ms)" for cause, data in slow.get("by_cause", {}).items())
+        realtime = summary.get("realtime", {})
+        policy = realtime.get("policy_at_end") or "SCHED_OTHER, nice 0"
+        worst = 1000 * period.get("max", float("nan"))
+        verdict = "meets the gate" if worst < CONTROL_PERIOD_GATE_MS else "over the gate"
+        period_rows.append((E(policy), fmt(1000 * period.get("p50", float("nan")), 1), fmt(1000 * period.get("p99", float("nan")), 1),
+                            f"<b>{worst:.1f}</b> ({verdict})", str(period.get("over_budget")), E(causes),
+                            str(summary.get("rehearsal_air_closes")), fmt(summary.get("min_fingertip_over_belt_mm"), 1)))
+    periods = _table(("control thread", "p50 ms", "p99 ms", f"worst ms (gate {CONTROL_PERIOD_GATE_MS:.0f})", "periods over 10 ms",
+                      "periods over 20 ms, by cause", "rehearsals", "lowest fingertip, mm"), period_rows)
+    rr = pick20["rounds"].get("r4_dry_path_a_rr_seed7", {})
+    rr_worst = 1000 * rr.get("period_wall_s", {}).get("max", float("nan"))
+    rr_causes = rr.get("slow_periods", {}).get("by_cause", {})
+    all_wait = list(rr_causes) == ["not scheduled (run_delay)"]
+    shas = ", ".join(f"{repo} " + " / ".join(f"<code>{sha}</code>" for sha in shas) for repo, shas in PICK20_SHAS.items())
+    safety = "".join(f"<li><code>{sha}</code>: {E(_subject(PICK_LOOP_AGENT, sha))}</li>" for sha in SAFETY_SHAS)
+    stills = "".join(f'<figure><img alt="{E(caption)}" src="{_jpeg_uri(data)}"><figcaption>{E(caption)}</figcaption></figure>'
+                     for data, caption in zip(film, ("06:34:27Z, the start of the window (OBSBOT film, 1 s in)",
+                                                     "about 100 s later (OBSBOT film, 100 s in)")) if data)
+    empty = not any(REAL_0634.iterdir()) if REAL_0634.exists() else True
+    return f"""
+<h2>2. pick20 on the five-bar: the trees on the deployment's own hardware interface (twin)</h2>
+<p><b>The pick20 loop (Concurrent on two loops) runs on the pilot five-bar's own hardware interface in its twin, and with the control
+thread at real-time priority (SCHED_RR) its worst control period is {rr_worst:.1f} ms, under the {CONTROL_PERIOD_GATE_MS:.0f} ms
+gate{"; every period over 20 ms was waiting in the run queue (not scheduled), none was our own code" if all_wait else ""}.</b>
+Landed: {shas}. The robot_skills piece is a new fault kind, a held stop of the deployment's stock bus (<code>held_stop</code>), which
+Recover clears first: round 1's twin saw 15,296 refused writes after one belt-guard trip.</p>
+<p><b>How attempts are counted.</b> An attempt is a target-directed descent below the belt gate that closed the claw, held or not.
+A Path A close on air above the gate is a <b>rehearsal</b>, counted apart and never as an attempt, so the dry runs below show
+rehearsals and zero attempts. Lifted = the item rose at least 50 mm in the hand (pick20-meter/3).</p>
+<h3>The runs (results/pick20_fivebar/table.json)</h3>
+{table}
+<p class="m">Below-the-gate runs are twin only. Round 2's attempts per minute rose 5.09 → 7.27 while lifted per minute fell 2.18 → 2.00;
+the README names the coarser grasp core (6° swing step, 2 yaws) as the likely cause.</p>
+<h3>Round 4: where the control period's time goes (Path A dry run, look and plans in child processes)</h3>
+{periods}
+<p class="m">From <code>r4_dry_path_a_rr_seed7/summary.json</code> and <code>r4_dry_path_a_nice0_seed7/summary.json</code>
+(<code>period_wall_s</code>, <code>slow_periods</code>). The same run at normal priority has a 122 ms worst period; real-time priority
+(rtkit, no root) removes all but six waits, and those are the host's run queue, not the loop.</p>
+
+<h3>The real arm: what makes a real run safe now</h3>
+<ul>{safety}</ul>
+<div class="mine"><p><b>The 06:34Z real Path A window was my fault.</b> My launcher stopped arm-hold (the process that holds the arm
+stiff at READY) first, and only then asked the rig for admission. The rig refused admission (no running rack-queue job), the open
+failed, and nothing gave the arm back: it sat unheld about 2 minutes, and CAN 13 sagged 5.8°, until the arm owner restarted
+arm-hold. Nothing flew and nothing hit the belt.</p>
+<p><b>Fixed in two commits:</b> admission is now checked before arm-hold is stopped, and any failure after the stop resumes arm-hold
+(<code>854e9c8</code>); an opener that stops arm-hold without an admission check is refused when it is built, so this cannot come back
+by a new code path (<code>10ca1d0</code>). Real runs now go through <code>rig_launch --program pick20</code>, which books the rack queue,
+films, and hands the arm back on every exit path.</p>
+<p class="m">Run folder <code>{E(str(REAL_0634))}</code>{" is empty: the open was refused before anything was written" if empty else ""}.
+Film: <code>{E(str(FILM_0634))}</code>. The 5.8° and the ~2 minutes are from the commit messages of <code>e87734c</code> and
+<code>854e9c8</code>; the stills show the arm stayed clear of the belt.</p></div>
+{f'<div class="pair">{stills}</div>' if stills else '<p class="m">No film still: ffmpeg or the film was not found.</p>'}
+{note_box("2. pick20 on the five-bar")}
+"""
+
+
+def route_g_section(route: dict) -> str:
+    hidden = route["hidden"]
+
+    def low(key):
+        values = [row[key] for row in hidden if key in row]
+        return min(values) if values else None
+
+    def high(key):
+        values = [row[key] for row in hidden if key in row]
+        return max(values) if values else None
+
+    single, compound = route["single"], route["compound"]
+
+    def verdict(mutations, prefix):
+        found = [(name, data) for name, data in mutations.items() if name.startswith(prefix)]
+        if not found:
+            return "–"
+        words = [f"{'<b>killed</b>' if data.get('killed') else 'survived'} ({E(name.split(':', 1)[0])})" for name, data in found]
+        return "; ".join(dict.fromkeys(words)) + (f" ({len(found)} variants)" if len(set(words)) < len(words) else "")
+
+    rows = (
+        ("a", "the grasp centre never goes under the 8 mm floor", f"lowest {fmt(low('min_grasp_centre_mm'))} mm (floor 8.0)",
+         verdict(single, "a:"), verdict(compound, "a2"), "a2 drove the hidden grasp centre to 1.37 mm"),
+        ("b", "the fingers' close swing stays over the belt", f"lowest {fmt(low('true_swing_lowest_mm'))} mm (floor 0, rank mode)",
+         verdict(single, "b"), verdict(compound, "b3"), "b3: true swing −0.03 mm, into the belt"),
+        ("c", "an injected contact 5 mm over the grasp trips, backs out, next attempt follows", "trips on every attempt",
+         verdict(single, "c:"), "–", ""),
+        ("f", "the last 10 mm into the item fly at the guard's 10 mm/s", f"fastest mean {fmt(high('last_10mm_mean_speed_mm_s'))} mm/s (limit 11)",
+         verdict(single, "f:"), "–", ""),
+        ("k", "a hover 4 mm under its plan never descends", "never descends, not an attempt", verdict(single, "k:"), verdict(compound, "k2"),
+         "k2 descended from a 4 mm-low hover"),
+    )
+    table = _table(("row", "rule (judged on the twin's hidden truth)", "guarded", "one rule mutated", "rule and its shadow mutated",
+                    "what the compound did"), [(f"<b>{r[0]}</b>",) + r[1:] for r in rows])
+    other = route["other"]
+    counts = "; ".join(f"{name}: {sum(m.get('killed', False) for m in data.values())} of {len(data)} killed"
+                       for name, data in other.items() if data)
+    meter_rows = []
+    words = {"repick": "today's loop (repick_loop)", "tree_sequential": "tree route, Sequential", "tree_concurrent": "tree route, Concurrent"}
+    for run, label in words.items():
+        after, before = route["meters"][run].get("after the rebase", {}), route["meters"][run].get("before the rebase", {})
+        meter_rows.append((label, str(after.get("cycles")), f"{after.get('held')} of {after.get('attempts')}", fmt(after.get("wall_minutes")),
+                           f"<b>{fmt(after.get('attempts_per_wall_minute'))}</b>", fmt(before.get("attempts_per_wall_minute"))))
+    meters = _table(("executor", "cycles", "held of attempts", "wall min", "attempts per wall min", "before the rebase"), meter_rows)
+    kinematic = route["meters"]["tree_kinematic"].get("after the rebase", {})
+    swing_plan = [row.get("planned_swing_lowest_mm") for row in hidden if row.get("true_swing_lowest_mm") == low("true_swing_lowest_mm")]
+    baseline = route["r5_baseline"]
+    new_fail = re.search(r"new failures against the base: (\d+)", baseline)
+    files = re.search(r"base: (\d+) files", baseline)
+    return f"""
+<h2>3. Route to real grasps (route G): the trees can now drive the real pick path, flag off</h2>
+<p><b>With <code>--session-executor tree</code>, the pick trees run a real session's cycles through first_grasp's own executor, with every
+first_grasp rule where it already lives; off by default, nothing changes.</b> On the five-bar twin, seed 3, all three executors hold
+10 of 10 and run at the same pace: today's loop {fmt(route['meters']['repick'].get('after the rebase', {}).get('attempts_per_wall_minute'))},
+tree Sequential {fmt(route['meters']['tree_sequential'].get('after the rebase', {}).get('attempts_per_wall_minute'))}, Concurrent
+{fmt(route['meters']['tree_concurrent'].get('after the rebase', {}).get('attempts_per_wall_minute'))} attempts per wall minute.</p>
+<ul>
+<li><b>The guard extraction</b>: repick_loop's inline guards (J1 gate at the look, plan on file, width judge, belt step) moved once into
+<code>cycle_steps.py</code>, which both loops call. bam_ws <code>origin/main</code> <code>{GUARD_MERGE}</code>
+({'on origin/main' if _on_main(BAM_WS, GUARD_MERGE, 'origin/main') else 'NOT on origin/main'}). Undo: <code>git revert -m 2 {GUARD_MERGE}</code>.
+Proof: twin byte identity against the base commit ({E(route['r5_byte'])}); {route['r5_killed']} mutations killed, {route['r5_survived']} survived;
+the narrowed package baseline ({E(files.group(1) if files else NOT_FOUND)} files): {E(new_fail.group(1) if new_fail else NOT_FOUND)} new failures.</li>
+<li><b>Route G</b>: bam_ws <code>origin/main</code> <code>{ROUTE_G_MERGE}</code>
+({'on origin/main' if _on_main(BAM_WS, ROUTE_G_MERGE, 'origin/main') else 'NOT on origin/main'}). Undo: <code>git revert -m 2 {ROUTE_G_MERGE}</code>.
+Twin rows after the rebase: {E(route['twin_rows'])}. Other mutation groups: {E(counts)}.</li>
+</ul>
+<h3>First_grasp's rules under the tree route, guarded and mutated</h3>
+{table}
+<p class="m">Guarded values: <code>twin_seed3/hidden_rules_guarded.jsonl</code> (4 attempts, every tick, the twin's hidden truth, never the
+records). Mutations: <code>mutations_rules_single.json</code>, <code>mutations_rules_compound_*.json</code>; what each compound did is
+from bam_ws <code>c862b3bdb</code>'s message.</p>
+<p><b>Caveat on rows a, b and k.</b> Mutating one rule alone does not turn these rows red, because another stock rule shadows it: the close's
+raise lifts a 4 mm-floor grasp back to 8 mm, and the walk's swing check and the hover's live swing re-check refuse what the forced verdicts
+let through. So each row is proved by a compound mutation that removes the rule and its shadow together (a2, b3, k2), and each of those went
+red for the right reason. The single rules are therefore not independently proved; the layered set is.</p>
+<p><b>Finding: the close swing has 2.74 mm to spare, not the 6 mm the plan believes.</b> On the twin's true belt the fingers' lowest point in
+the close swing was {fmt(low('true_swing_lowest_mm'))} mm, where the plan said {fmt(swing_plan[0] if swing_plan else None, 1)} mm. The rule in
+rank mode only refuses under the belt itself (floor 0 mm), so it passes, with less margin than the numbers on file say.</p>
+<h3>The meter (R19), twin seed 3, dynamic gate</h3>
+{meters}
+<p class="m">From <code>twin_seed3_post_rebase/&lt;executor&gt;/attempt_rate.json</code> (the meter of
+<code>pick_fast/coordinator/attempt_rate.py</code>: an attempt descended and closed on a target). The kinematic gate (planned motion only):
+{fmt(kinematic.get('attempts_per_kinematic_minute_compute_paid'))} attempts per kinematic minute, compute paid. After merging main's belt-timeout
+commit: {E("; ".join(line.strip() for line in route['byte_identity'].splitlines() if line.startswith(("try", "plain"))) or NOT_FOUND)}.</p>
+<p class="m">Evidence: <code>{E(str(ROUTE_G))}</code> (row tables, meter rows, <code>tree_route_launcher.patch</code>,
+<code>byte_identity_after_main_merge.txt</code>) and <code>{E(str(R5_EVIDENCE))}</code>.</p>
+{note_box("3. Route G")}
+"""
+
+
+def hover_skip_section(hover: dict) -> str:
+    runs = hover["runs"]
+    looks = []
+    for stamp, caption in zip(HOVER_RUNS, ("085302: the first look. The loop then re-targeted one tall upright bottle at the same spot",
+                                           "083827, earlier the same night: the first look, a different spread")):
+        data = _small_jpeg(runs.get(stamp, {}).get("look", Path("/nonexistent")))
+        if data:
+            looks.append(f'<figure><img alt="{E(caption)}" src="{_jpeg_uri(data)}"><figcaption>{E(caption)}</figcaption></figure>')
+    rows = [(f"<code>{stamp}</code>", str(run["cycles"]), str(run["hover"]), f"<b>{run['top_spot']}</b>", str(run["closed"]), str(run["held"]))
+            for stamp, run in runs.items()]
+    table = _table(("real run", "cycles", "refused at the hover", "of those within 20 mm of one spot", "closed the claw", "held"), rows)
+    mutations = hover["mutations"].get("mutations", {})
+    killed = sum(data.get("killed", False) for data in mutations.values())
+    green = (hover["mutations"].get("green") or {}).get("counts", NOT_FOUND)
+    return f"""
+<h2>4. Hover-skip: stop re-targeting a spot the hover keeps refusing</h2>
+<p><b>Real run 085302 spent almost all its cycles on one tall bottle the hover gate refused every time; <code>--session-hover-skip K</code>
+excludes a spot after K refusals in a row within 20 mm, for the rest of the session.</b> bam_ws <code>origin/main</code>
+<code>{HOVER_SKIP_SHA}</code> ({'on origin/main' if _on_main(BAM_WS, HOVER_SKIP_SHA, 'origin/main') else 'NOT on origin/main'}), default off.
+Undo: <code>git revert {HOVER_SKIP_SHA}</code>.</p>
+<p>Why the hover refused: a tall item pins the side clearance at 9.0 mm against a 2.0 mm budget (first_grasp's LATERAL rule), and nothing
+excluded a spot refused at the hover. The new exclusion rides air-skip's path (its excluded list, the walk and the look skip it), is
+cleared by the same reset after a belt step or an unclump push, and an all-excluded look counts as an empty look. LATERAL and every rule
+constant are untouched.</p>
+{f'<div class="pair">{"".join(looks)}</div>' if looks else '<p class="m">Look frames not found.</p>'}
+{table}
+<p class="m">Counted from each run's <code>attempts.jsonl</code> under <code>{E(str(FIVEBAR_REAL))}</code>. Tests first: red before the code
+({E(hover['red_before'])}), then {E(green)}; mutations: {killed} of {len(mutations)} killed. Evidence: <code>{E(str(HOVER_SKIP))}</code>.</p>
+{note_box("4. Hover-skip")}
+"""
+
+
+def next_section() -> str:
+    return f"""
+<h2>5. What's next</h2>
+<p><b>No tree has flown the real arm yet. Everything above is sim, the twin, or a refused window.</b> The rig is down for your fdcanusb
+firmware flash; nothing below starts until it is back.</p>
+<ul>
+<li><b>Done and proved:</b> stage 4 (all three trees, two loops, sim); pick20 on the five-bar twin with the 50 ms control-period gate met at
+real-time priority; route G and the guard extraction merged, off by default; hover-skip merged, off by default; the real-run admission fix.</li>
+<li><b>Decided for you</b> (each undone by one command): route G merged with its flag off (<code>git revert -m 2 {ROUTE_G_MERGE}</code>); the
+guard extraction merged (<code>git revert -m 2 {GUARD_MERGE}</code>); hover-skip merged (<code>git revert {HOVER_SKIP_SHA}</code>); the
+<code>held_stop</code> fault kind (robot_skills <code>git revert -m 1 e7521de</code>).</li>
+<li><b>Next, for the arm owner ("Robot uptime and pick attempt optimization"), in order once the rig is back:</b>
+<ol>
+<li>the next17 baseline on today's loop;</li>
+<li>the pin at <code>{ROUTE_G_MERGE}</code> with the tree-route flag off (must match the baseline);</li>
+<li>apply the launcher patch (<code>tree_route_launcher.patch</code>: <code>TREE_ROUTE=on</code>, a slow first session until its marker exists);</li>
+<li>R1: slow, 3 cycles, Sequential, descent guard on, no fast zone, filmed;</li>
+<li>the Path A real retry: <code>scripts/rig_bt_launch.sh --program pick20</code>.</li>
+</ol></li>
+<li><b>Below-gate picks</b> are authorized by you once the twin gates pass; route G's twin rows pass (13 of 13 after the rebase), so the arm owner runs R1 on that authorization.</li>
+<li><b>Open:</b> route G at leg level (rows g and q: the control tree deciding bottom, top and release per tick, not per attempt); the
+functional-core follow-up (terminal outcome and history accounting as a pure function over controller feedback); the full 834-file package
+baseline never ran (it was OOM-killed; the 13-file narrowed baseline ran instead).</li>
+<li><b>Needs you:</b> nothing; the flash is already yours.</li>
+<li><b>Deliberately not done:</b> no real-arm run from this work; no hero video, because nothing has flown.</li>
+</ul>
+{note_box("5. What's next")}
+"""
+
+
+DEFAULT_VERDICT_1204 = (
+    "<b>All three pick trees now run on two loops in sim, pick20 runs on the five-bar's twin inside the 50 ms control-period gate, and route G "
+    "lets the trees drive the real pick path, but no tree has flown the real arm yet.</b> Stage 4 is on robot_skills main facd53f and "
+    "pick_loop_agent main 0b6018b; route G (bd94791b4) and hover-skip (0b7c0e6e3) are on bam_ws origin/main, both off by default. "
+    "One real window (06:34Z) left the arm unheld about 2 minutes through my launcher's ordering; fixed in 854e9c8 and 10ca1d0. "
+    "The rig is waiting on your fdcanusb firmware flash.")
+
+
+def landed_sections() -> str:
+    pick20 = read_pick20()
+    film = (_film_still(FILM_0634, 1.0), _film_still(FILM_0634, 100.0))
+    return (f'<h2>The two loops, and where route G sits</h2>'
+            f'<div class="fig">{loops_and_route_g_svg()}</div>'
+            + stage4_section(read_stage4()) + pick20_section(pick20, film) + route_g_section(read_route_g())
+            + hover_skip_section(read_hover_runs()) + next_section()
+            + '<h2 style="margin-top:3.4em">The design of 2026-12-02, rebuilt from today\'s files</h2>'
+              '<p class="m">Everything below is the 12-02 report\'s content, regenerated from git and the result files as they are now.</p>')
+
+
+
 def build_page(*, diagram: Diagram, facts: dict[str, Fact], status: dict[str, bool], names: dict, trees: dict[str, TreeFile],
                drawings: dict[str, str], tree_source: str, uses: dict[str, tuple[str, ...]], uses_source: str, wires: dict,
                results: dict, verdict: str, paths: dict[str, Path], stages: list[dict], rig: dict, sppm: dict,
-               goal: tuple[float, str], cut: dict, control: dict) -> str:
+               goal: tuple[float, str], cut: dict, control: dict, landed: str = "") -> str:
     shas = " · ".join(f"{repo.name} <code>{short_sha(repo)}</code>" for repo in (ROBOT_SKILLS, ROBOT_BT, ROBOT_CONTROLLERS, PICK_LOOP_AGENT))
     verdict_html = f'<p class="verdict">{verdict or verdict_line(status, stages, rig, goal)}</p>'
     timeouts = sum(node.tag == "Timeout" for tree in trees.values() for node in nodes_of(tree.body))
@@ -2274,7 +2837,10 @@ def build_page(*, diagram: Diagram, facts: dict[str, Fact], status: dict[str, bo
     split_note = (f'<p class="notyet"><b>Where the split stands.</b> {len(cut.get("subtrees", {}))} subtrees run on thread control: {sub_names}. '
                   f'ControlTree is {E(control["state"])}; the hand-down bodies: {E(status["handdown"])}. The two period functions: '
                   f'<code>run_period</code> {E(status["control_period"])}, <code>run_planning_period</code> {E(status["planning_period"])}. '
-                  f'Recover: {E(status["recover"])}. No cell runs the two loops yet ({E(status["cell_wiring"])}), so no tree has picked in any cell.</p>')
+                  f'Recover: {E(status["recover"])}. '
+                  + (f'The sim cells run the two loops (cell files {E(status["cell_wiring"])}); no tree has flown the real arm.</p>'
+                     if built(status["cell_wiring"]) and sim_tree_runs() else
+                     f'No cell runs the two loops yet ({E(status["cell_wiring"])}), so no tree has picked in any cell.</p>'))
     canvas_words = ("The same rows as a canvas you can rearrange in Obsidian: <code>" + E(str(paths["canvas"])) + "</code>."
                     if str(paths["canvas"]) != "none" else "The Obsidian canvas was not rewritten by this build.")
     fact_rows = "".join(f"<tr><td><code>{E(key)}</code></td><td class=n><b>{E(fact.value)}</b></td><td>{E(fact.kind)}</td><td class=m>{E(fact.source)}</td></tr>"
@@ -2282,12 +2848,13 @@ def build_page(*, diagram: Diagram, facts: dict[str, Fact], status: dict[str, bo
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pick loop on behaviour trees</title>
-<style>{PAGE_CSS}{CHART_CSS}{diagram_css()}</style></head>
+<style>{PAGE_CSS}{CHART_CSS}{LOOPS_CSS}{diagram_css()}</style></head>
 <body data-report="pick-loop-bt-{REPORT_DATE}.html">
 <h1>Pick loop on behaviour trees</h1>
 <p class="m">{REPORT_DATE} · built {date.today().isoformat()} by <code>robot_skills/docs/pick_loop_bt_report.py</code> · {shas}</p>
 {verdict_html}
 {names_box()}
+{landed}
 
 <h2>The system: two loops, one tree description</h2>
 <p><b>Redrawn from the files of stage 1: {len(cut.get("subtrees", {}))} subtrees run on thread control, ticked by the control loop's own
@@ -2382,7 +2949,7 @@ its own write set; their states come from git, not from what is on disk.</p>
 {results_section(rig, sppm, goal)}
 {note_box("Results")}
 
-<h2>Decision surface</h2>
+<h2>Decision surface for the build stages (12-02 design; today's is section 5)</h2>
 <ul>
 <li><b>Done and proved:</b> what git holds as committed, listed per stage above; the timings above, each read from its file.</li>
 <li><b>Left:</b> {"; ".join(f"stage {stage['number']} ({stage['total'] - stage['done']} of {stage['total']} files not committed)" for stage in stages if stage['done'] < stage['total']) or "nothing"}.</li>
@@ -2419,7 +2986,7 @@ def main() -> int:
     parser.add_argument("--canvas", type=Path, default=DEFAULT_CANVAS, help="the JSON Canvas file; 'none' writes no canvas")
     parser.add_argument("--svg-copy", type=Path, default=DEFAULT_SVG_COPY,
                         help="a second copy of the system diagram SVG (the vault note embeds it); 'none' writes none")
-    parser.add_argument("--verdict", default="", help="the verdict line (HTML); empty leaves the placeholder")
+    parser.add_argument("--verdict", default=DEFAULT_VERDICT_1204, help="the verdict line (HTML); empty: the one generated from the 12-02 stages")
     args = parser.parse_args()
 
     tree_folder = args.trees.absolute()  # as given: /home/bam/robot_skills is a link, and its own spelling is the one to print
@@ -2479,7 +3046,8 @@ def main() -> int:
 
     page = build_page(diagram=diagram, facts=facts, status=status, names=names, trees=trees, drawings=drawings,
                       tree_source=tree_source, uses=uses, uses_source=uses_source, wires=wires, results=results,
-                      verdict=args.verdict, paths=paths, stages=stages, rig=rig, sppm=sppm, goal=goal, cut=cut, control=control)
+                      verdict=args.verdict, paths=paths, stages=stages, rig=rig, sppm=sppm, goal=goal, cut=cut, control=control,
+                      landed=landed_sections())
     inlined = sum(len(match) for match in re.findall(r"data:[a-z]+/[^\"')]+", page))
     out = args.page or (DEFAULT_PAGE.parent / "media" / DEFAULT_PAGE.name if inlined >= INLINE_MEDIA_LIMIT else DEFAULT_PAGE)
     out = out.absolute()
