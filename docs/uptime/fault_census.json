@@ -1,30 +1,30 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-04T10:23:54Z",
+ "written_utc": "2026-12-04T10:43:35Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-03T10:23:54Z",
-   "2026-12-04T10:23:54Z"
+   "2026-12-03T10:43:35Z",
+   "2026-12-04T10:43:35Z"
   ],
   "last_7d": [
-   "2026-11-27T10:23:54Z",
-   "2026-12-04T10:23:54Z"
+   "2026-11-27T10:43:35Z",
+   "2026-12-04T10:43:35Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-04T10:23:54Z"
+   "2026-12-04T10:43:35Z"
   ]
  },
- "uptime_pct_24h": 9.65,
- "uptime_pct_7d": 4.37,
- "uptime_pct_since_first_session": 12.06,
- "picking_s_24h": 8341,
- "downtime_s_24h": 78059,
- "picking_s_7d": 26435,
- "downtime_s_7d": 578365,
- "attempts_24h": 708,
- "attempts_7d": 1342,
+ "uptime_pct_24h": 10.4,
+ "uptime_pct_7d": 4.48,
+ "uptime_pct_since_first_session": 12.29,
+ "picking_s_24h": 8983,
+ "downtime_s_24h": 77417,
+ "picking_s_7d": 27078,
+ "downtime_s_7d": 577722,
+ "attempts_24h": 754,
+ "attempts_7d": 1388,
  "definitions": {
   "attempt": "a cycle that descended and closed the claw, held or not: attempt_rate.classify (~/.local/share/bam_rig_plans/pick_fast/coordinator/attempt_rate.py), on attempts.jsonl of every pick_loop_*_real_* run folder (/home/bam/bam_rig_runs + /archive/datasets/bam_rig/rack_2026-11-10/fivebar_real, one copy per run)",
   "picking_time": "union over runs of [attempt_k start, attempt_k+1 start] within one run (cut at an in-session trip), plus the last attempt's own duration. Refused/hover cycles between attempts inside a run count as picking.",
@@ -34,13 +34,13 @@
  "top5_by_downtime_24h": [
   {
    "id": "planned_hold",
-   "downtime_s": 38526,
+   "downtime_s": 38612,
    "count": null
   },
   {
    "id": "bus_exchange_timeout",
-   "downtime_s": 12491,
-   "count": 33
+   "downtime_s": 12704,
+   "count": 34
   },
   {
    "id": "wrist_tracking_trip",
@@ -54,25 +54,25 @@
   },
   {
    "id": "handoff_off_ready",
-   "downtime_s": 3315,
-   "count": 6
+   "downtime_s": 2134,
+   "count": 5
   }
  ],
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 385842,
+   "downtime_s": 384661,
    "count": 1
   },
   {
    "id": "planned_hold",
-   "downtime_s": 86103,
-   "count": 55
+   "downtime_s": 86189,
+   "count": 56
   },
   {
    "id": "bus_exchange_timeout",
-   "downtime_s": 18371,
-   "count": 46
+   "downtime_s": 18585,
+   "count": 47
   },
   {
    "id": "wrist_tracking_trip",
@@ -88,15 +88,15 @@
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 385842,
+   "downtime_s": 384661,
    "downtime_s_24h": 0,
    "count_7d": 1
   },
   {
    "id": "bus_exchange_timeout",
-   "downtime_s": 18371,
-   "downtime_s_24h": 12491,
-   "count_7d": 46
+   "downtime_s": 18585,
+   "downtime_s_24h": 12704,
+   "count_7d": 47
   },
   {
    "id": "wrist_tracking_trip",
@@ -113,7 +113,7 @@
   {
    "id": "handoff_off_ready",
    "downtime_s": 3519,
-   "downtime_s_24h": 3315,
+   "downtime_s_24h": 2134,
    "count_7d": 7
   }
  ],
@@ -170,7 +170,7 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 385842,
+   "downtime_s_7d": 384661,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
@@ -187,16 +187,16 @@
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:2918-2972 (_lost_exchange -> PlantTrip)",
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:1353,1404 (held start)"
    ],
-   "count_24h": 33,
-   "count_7d": 46,
+   "count_24h": 34,
+   "count_7d": 47,
    "in_session_recovered_24h": 8,
    "in_session_recovered_7d": 8,
-   "downtime_s_24h": 12491,
-   "downtime_s_7d": 18371,
+   "downtime_s_24h": 12704,
+   "downtime_s_7d": 18585,
    "recovered_by": "Held ('a lost frame') trips mid-session: none recovered in-session in 7 d (trip_recover only took wrist trips that ended as held + recovered; 6 bus trips were 'recovered': false or ended the session). Session-ending: launcher stock return-home (auto) or, since 12-03 ~11:48Z, braked hand-back -> PAUSE -> coordinator inspection + deliberate --keep-out none return-home (manual).",
    "recovery_observed_7d": {
     "no recovery step logged (next session/attempt)": 7,
-    "launcher stock return-home (auto)": 16,
+    "launcher stock return-home (auto)": 17,
     "manual (coordinator one-off / inspection)": 14,
     "in-session trip_recover (auto)": 8,
     "not recovered yet": 1
@@ -291,15 +291,15 @@
     "/home/bam/bam_rig_plans_live/pick_fast/lift_drop_session.sh (RESULT line)",
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/repick.py (hover/preflight refusals)"
    ],
-   "count_24h": 7,
-   "count_7d": 41,
+   "count_24h": 8,
+   "count_7d": 42,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 1371,
-   "downtime_s_7d": 13070,
+   "downtime_s_24h": 1610,
+   "downtime_s_7d": 13310,
    "recovered_by": "Next session after the launcher back-off (LOOP_BACKOFF_MAX_S 5). Not a fault of the arm: a planning/perception stall.",
    "recovery_observed_7d": {
-    "no recovery step logged (next session/attempt)": 40,
+    "no recovery step logged (next session/attempt)": 41,
     "launcher stock return-home (auto)": 1
    },
    "is_arm_fault": false,
@@ -377,11 +377,11 @@
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/repick.py:10981 (RealRefused)",
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/full_arm_homed.py:971,975 (off READY by ...)"
    ],
-   "count_24h": 6,
+   "count_24h": 5,
    "count_7d": 7,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 3315,
+   "downtime_s_24h": 2134,
    "downtime_s_7d": 3519,
    "recovered_by": "Auto since 12-03 ~11:3xZ: launcher clears the stale arm_hold.gravity_follow marker and waits for a rigid hold (lift_drop_loop.sh:70-78); pin c487a089a+ adds --session-handoff-reready (handoff_reready.py). Before that, launcher stock return-home + new session.",
    "recovery_observed_7d": {
@@ -861,16 +861,16 @@
     "/home/bam/bam_rig_plans_live/pick_fast/lift_drop_loop.sh (PAUSE/STOP files)"
    ],
    "count_24h": null,
-   "count_7d": 55,
-   "downtime_s_24h": 38526,
-   "downtime_s_7d": 86103,
+   "count_7d": 56,
+   "downtime_s_24h": 38612,
+   "downtime_s_7d": 86189,
    "breakdown_s_24h": {
-    "pin switch / launcher reload / film review": 2479,
+    "pin switch / launcher reload / film review": 2565,
     "Zach's hardware work (arm moved on the rack; re-commission)": 16926,
     "other coordinator hold": 19121
    },
    "breakdown_s_7d": {
-    "pin switch / launcher reload / film review": 14658,
+    "pin switch / launcher reload / film review": 14744,
     "calibration / experiments on the arm": 6586,
     "hand-teach (Zach at the arm)": 3308,
     "Zach's hold (curtain added, D435 unplugged)": 5993,
@@ -893,8 +893,8 @@
    "detected_at": [
     "arm_hold.py (alarm kind watchdog_lapse)"
    ],
-   "count_24h": 467,
-   "count_7d": 536,
+   "count_24h": 439,
+   "count_7d": 537,
    "downtime_s_24h": null,
    "downtime_s_7d": null,
    "recovered_by": "arm-hold re-takes the boards itself (lapses); return_home_failed -> launcher retries 3x then PAUSE for manual one-off",
@@ -911,7 +911,7 @@
    "detected_at": [
     "arm_hold.py (alarm kind lapse)"
    ],
-   "count_24h": 11,
+   "count_24h": 10,
    "count_7d": 65,
    "downtime_s_24h": null,
    "downtime_s_7d": null,
@@ -1289,6 +1289,12 @@
    "to": "2026-12-04T09:49:22Z",
    "class": "pin switch / launcher reload / film review",
    "reason": "PAUSE (review after session 2 (job 1204-021540-570d): batched pin switch to armhold-next14b 9e9addf27 (J1 FF refit)): holding in place until it is removed"
+  },
+  {
+   "from": "2026-12-04T10:42:10Z",
+   "to": "2026-12-04T10:43:51Z",
+   "class": "pin switch / launcher reload / film review",
+   "reason": "PAUSE (review after session 5 (job 1204-032801-cad7): batched pin switch to armhold-next15 0b7c0e6e3 (hover-skip)): holding in place until it is removed"
   }
  ],
  "gaps": [
