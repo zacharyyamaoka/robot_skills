@@ -46,6 +46,34 @@ def bars(kinds: list[dict], key: str) -> str:
     return "".join(out) + "</svg>"
 
 
+LOOP_LOG = Path.home() / ".local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
+
+
+def zero_attempt_section() -> str:
+    """Sessions that ended before their first attempt, per day (the loop log's RESULT lines).
+
+    WHY (uptime loop 2026-12-04): 75 of 142 sessions since 12-02 made no attempt at all, each paying the full startup;
+    for attempts/min that is a bigger loss than any single fault kind."""
+    if not LOOP_LOG.exists():
+        return ""
+    days: dict[str, list[int]] = {}
+    for line in LOOP_LOG.read_text(errors="replace").splitlines():
+        if "RESULT:" not in line:
+            continue
+        day = line[:10]
+        wall = line.rsplit("(wall ", 1)[-1].split(" ")[0] if "(wall " in line else "0"
+        row = days.setdefault(day, [0, 0, 0])
+        row[0] += 1
+        if "of 0 cycles" in line:
+            row[1] += 1
+            row[2] += int(wall) if wall.isdigit() else 0
+    rows = "".join(f"<tr><td>{esc(day)}</td><td>{n}</td><td>{zero}</td><td>{zero / n * 100:.0f} %</td><td>{wall / 60:.0f} min</td></tr>"
+                   for day, (n, zero, wall) in sorted(days.items()))
+    return ("<h2>Sessions that never made an attempt</h2><p class='mut'>Each still pays the whole session start; from the "
+            "pick loop's own log.</p><table><tr><th>day (UTC)</th><th>sessions</th><th>with 0 attempts</th><th>share</th>"
+            f"<th>wall time in them</th></tr>{rows}</table>")
+
+
 def live_cell(live) -> str:
     """The real-arm proof for a recovery: its time and run, or why it did not recover (red-free: amber only)."""
     if not live:
@@ -108,6 +136,7 @@ day's budget is about one and a half minutes, so each fault has to be recovered 
 <h2>Downtime by kind, last 24 h</h2>{bars(kinds, 'downtime_s_24h')}
 <h2>Every fault kind and its recovery</h2>
 <table><tr><th>kind</th><th>count 24 h</th><th>downtime 24 h</th><th>recovered today by</th><th>tree recovery</th><th>sim time to recover</th><th>real arm</th><th>branch</th></tr>{''.join(table)}</table>
+{zero_attempt_section()}
 {restart_section()}
 <h2>What still ends a run on purpose</h2><p class="mut">The tree asks the cell to clear; these the cell refuses, and the run ends with its reason.</p><ul>{''.join(f"<li>{esc(item if isinstance(item, str) else (item.get('kind', '') + ': ' + item.get('why', item.get('when', ''))))}</li>" for item in stops)}</ul>
 <h2>What the census could not measure</h2><ul>{''.join(f'<li>{esc(gap)}</li>' for gap in census.get('gaps', []))}</ul>
