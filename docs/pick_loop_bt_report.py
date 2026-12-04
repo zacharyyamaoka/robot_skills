@@ -2753,15 +2753,16 @@ constant are untouched.</p>
 def next_section() -> str:
     return f"""
 <h2>5. What's next</h2>
-<p><b>No tree has flown the real arm yet. Everything above is sim, the twin, or a refused window.</b> The rig is down for your fdcanusb
-firmware flash; nothing below starts until it is back.</p>
+<p><b>No tree has flown the real arm yet. Everything above is sim, the twin, or a refused window.</b> The rig was held for your fdcanusb
+firmware flash; the uptime loop's 13:2xZ tick (robot_skills <code>c6bdde1</code>) records the arm resumed after the flash, on next17, so
+step 1 below is under way.</p>
 <ul>
 <li><b>Done and proved:</b> stage 4 (all three trees, two loops, sim); pick20 on the five-bar twin with the 50 ms control-period gate met at
 real-time priority; route G and the guard extraction merged, off by default; hover-skip merged, off by default; the real-run admission fix.</li>
 <li><b>Decided for you</b> (each undone by one command): route G merged with its flag off (<code>git revert -m 2 {ROUTE_G_MERGE}</code>); the
 guard extraction merged (<code>git revert -m 2 {GUARD_MERGE}</code>); hover-skip merged (<code>git revert {HOVER_SKIP_SHA}</code>); the
 <code>held_stop</code> fault kind (robot_skills <code>git revert -m 1 e7521de</code>).</li>
-<li><b>Next, for the arm owner ("Robot uptime and pick attempt optimization"), in order once the rig is back:</b>
+<li><b>Next, for the arm owner ("Robot uptime and pick attempt optimization"), in order now that the rig is back:</b>
 <ol>
 <li>the next17 baseline on today's loop;</li>
 <li>the pin at <code>{ROUTE_G_MERGE}</code> with the tree-route flag off (must match the baseline);</li>
@@ -2773,7 +2774,7 @@ guard extraction merged (<code>git revert -m 2 {GUARD_MERGE}</code>); hover-skip
 <li><b>Open:</b> route G at leg level (rows g and q: the control tree deciding bottom, top and release per tick, not per attempt); the
 functional-core follow-up (terminal outcome and history accounting as a pure function over controller feedback); the full 834-file package
 baseline never ran (it was OOM-killed; the 13-file narrowed baseline ran instead).</li>
-<li><b>Needs you:</b> nothing; the flash is already yours.</li>
+<li><b>Needs you:</b> nothing.</li>
 <li><b>Deliberately not done:</b> no real-arm run from this work; no hero video, because nothing has flown.</li>
 </ul>
 {note_box("5. What's next")}
@@ -2785,7 +2786,7 @@ DEFAULT_VERDICT_1204 = (
     "lets the trees drive the real pick path, but no tree has flown the real arm yet.</b> Stage 4 is on robot_skills main facd53f and "
     "pick_loop_agent main 0b6018b; route G (bd94791b4) and hover-skip (0b7c0e6e3) are on bam_ws origin/main, both off by default. "
     "One real window (06:34Z) left the arm unheld about 2 minutes through my launcher's ordering; fixed in 854e9c8 and 10ca1d0. "
-    "The rig is waiting on your fdcanusb firmware flash.")
+    "The rig is back from your fdcanusb firmware flash (arm resumed on next17 at the 13:2xZ uptime tick); the tree route's first real session is next.")
 
 
 def landed_sections() -> str:
