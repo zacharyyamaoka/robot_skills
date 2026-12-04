@@ -22,6 +22,8 @@ RECOVERIES = HERE / "recoveries.json"
 RESTARTS = HERE / "restart_overhead.json"
 OUT = Path("/home/bam/robot_skills/reports/uptime-living.html")
 GOAL_PCT = 99.9
+# WHY (Zach, 2026-12-03 loop ask: "maximize both uptime and number of attempts"; KPI memory pick-attempts-per-minute-goal: 10/min).
+ATTEMPTS_GOAL = 10
 
 
 def esc(value) -> str:
@@ -88,7 +90,10 @@ svg{{width:100%}} .lbl{{fill:var(--fg);font-size:12px}} .bar{{fill:var(--bar)}} 
 <h1>Arm uptime: real picking time vs downtime</h1>
 <p class="mut">Goal {GOAL_PCT} % (≤ {budget_s:.0f} s of downtime a day). Rebuilt each 20-min tick of the uptime loop. Census written {esc(census.get('written_utc', ''))}.</p>
 <div class="kpis"><div class="kpi"><b>{up24} %</b>uptime, last 24 h</div><div class="kpi"><b>{up7} %</b>uptime, last 7 days</div>
-<div class="kpi"><b>{census.get('attempts_24h')}</b>pick attempts, 24 h</div></div>
+<div class="kpi"><b>{census.get('attempts_24h')}</b>pick attempts, 24 h</div>
+<div class="kpi"><b>{(census.get('attempts_24h') or 0) / 1440:.2f}</b>attempts per wall-minute, 24 h (goal {ATTEMPTS_GOAL})</div>
+<div class="kpi"><b>{(census.get('attempts_24h') or 0) / max((census.get('picking_s_24h') or 0) / 60, 1e-9):.2f}</b>attempts per picking-minute, 24 h</div></div>
+<p class="mut">Utilisation = uptime × attempts per picking-minute: both have to rise. Attempts per wall-minute is the product, the number the arm actually delivers.</p>
 <p><b>Why it is low:</b> today every arm trip ends the pick session and a new one takes 10–20 min to start. At 99.9 % the whole
 day's budget is about one and a half minutes, so each fault has to be recovered inside the running session in seconds.</p>
 <h2>Downtime by kind, last 24 h</h2>{bars(kinds, 'downtime_s_24h')}
