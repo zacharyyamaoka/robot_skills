@@ -1,7 +1,7 @@
 """Fit the overhead camera (and the hand marker's mount) on every stop, and grade each stop left out (FitHandEye).
 
-    views, belt = views_from_recording(description, recording, plan)       # what CollectHandEye captured
-    fit = fit_hand_eye(views, intrinsics=camera_info, mount=marker_mount, camera_prior=prior_pose)
+    seen = observations_from_recording(description, recording, plan=plan)   # what CollectHandEye captured
+    fit = fit_hand_eye(seen.views, intrinsics=camera_info, mount=marker_mount, camera_prior=prior_pose)
     fit.camera        # base-from-camera: the pose that gets installed (all stops, less any the grade flags)
     fit.rows          # per stop: the fit's residual and the residual with that stop left out, px and mm
     fit.dropped       # the stops the second pass left out of the installed fit (usually none)
@@ -343,4 +343,56 @@ def views_from_recording(rd: Any, recording: Any, *, marker_id: int = 20, belt_t
     return views, belt
 
 
-__all__ = ["HandEyeFit", "HandEyeView", "fit_hand_eye", "thin_points", "views_from_recording"]
+MAX_BELT_POINTS = 20000      # CollectHandEye's default: small enough for the blackboard and a report
+
+
+@dataclass(frozen=True)
+class HandEyeObservations:
+    """Everything a hand-eye fit and its belt check read from one CollectHandEye recording.
+
+    `views`: per stop, the measured joints, base-from-tool on the model at them and the marker's corners (or None).
+    `belt_points_camera_m`: the parked camera's belt look, camera frame, thinned ((M, 3) or None).
+    `stamp`: the newest capture's stamp (None for an empty recording).
+    `commanded`: per stop, the joints the plan asked for, when the plan was given: kept to report how far short the
+    arm stopped, never fed to the fit."""
+
+    views: tuple[HandEyeView, ...]
+    belt_points_camera_m: Any = None
+    stamp: float | None = None
+    commanded: Mapping[str, Mapping[str, float]] | None = None
+
+    @property
+    def belt_look(self) -> dict | None:
+        if self.belt_points_camera_m is None:
+            return None
+        return {"points_camera_m": np.asarray(self.belt_points_camera_m, float).tolist(),
+                "stamp": None if self.stamp is None else float(self.stamp)}
+
+    def to_dict(self) -> dict:
+        """CollectHandEye's blackboard outputs: {"views": [...], "belt_look": {points_camera_m, stamp} | None}."""
+        return {"views": [view.to_dict() for view in self.views], "belt_look": self.belt_look}
+
+
+def observations_from_recording(rd: Any, recording: Any, *, marker_id: int = 20, belt_tag: str = "belt",
+                                max_belt_points: int = MAX_BELT_POINTS, names: Sequence[str] | None = None,
+                                plan: Any = None) -> HandEyeObservations:
+    """One CollectHandEye recording as hand-eye observations: the one path from a recording to what the fit reads,
+    shared by the BT leaf and any offline refit or replay, so the two cannot drift apart.
+
+    WHY the measured joints (Zach, 2026-12-03): a hand-eye fit uses where the arm ACTUALLY is, the encoders at the
+    exposure, never the planned target. The arm stops a fraction of a degree short of a target (stiction), and a
+    fit on the plan would move the camera to explain it. `plan` (a HandEyeStopPlan) only fills `commanded`."""
+    views, belt = views_from_recording(rd, recording, marker_id=marker_id, belt_tag=belt_tag, names=names)
+    stamp = max((float(capture.stamp) for capture in recording.captures.values()), default=None)
+    commanded = None
+    if plan is not None:
+        commanded = {stop.name: {str(j): float(v) for j, v in zip(stop.pose.joint_names, stop.pose.positions,
+                                                                   strict=True)}
+                     for stop in plan.stops}
+    return HandEyeObservations(views=tuple(views),
+                               belt_points_camera_m=None if belt is None else thin_points(belt, int(max_belt_points)),
+                               stamp=stamp, commanded=commanded)
+
+
+__all__ = ["HandEyeFit", "HandEyeObservations", "HandEyeView", "fit_hand_eye", "observations_from_recording",
+           "thin_points", "views_from_recording"]

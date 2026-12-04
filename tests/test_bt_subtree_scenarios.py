@@ -64,6 +64,12 @@ PICK_LOOPS = ("PickLoopSequential", "PickLoopContingent", "PickLoopConcurrent")
 #: and WindDown, Recover's settle, Recover). Linked beside the ten so the trees that call them load; each is ticked
 #: only through its caller, and one that is not written yet is not linked.
 SPLIT_SUBTREES = ("SubmitMotion", "TurnBack", "CancelQueuedPick", "SettleHand", "Recover")
+#: Skill subtrees a pick tree calls that are not pick trees themselves: GetGrasp's belt search (Zach, 2026-12-04),
+#: ticked only when a cell sets `belt_search_after_looks` (tests/test_search_belt.py).
+CALLED_SUBTREES = ("SearchBelt",)
+#: Their leaves, which declare no USES (not pick leaves: a cell binds their parts only when it turns the search on).
+CALLED_LEAVES = ("plan_belt_search", "next_belt_leg", "move_belt", "look_for_items", "watch_for_items", "item_in_view",
+                 "belt_search_over", "give_up_belt_search")
 READY = (0.0, 0.0)
 BIN = (-0.6, 0.3)
 TOLERANCE_S = 1e-9
@@ -117,9 +123,9 @@ def make_tree_folder(folder: Path) -> Path:
     leaves = folder / "skills" / "leaves"
     leaves.mkdir(parents=True)
     for path in sorted((PACKAGE / "skills" / "leaves").glob("*.py")):
-        if path.name.startswith("_") or "\nUSES = " in path.read_text():
+        if path.name.startswith("_") or "\nUSES = " in path.read_text() or path.stem in CALLED_LEAVES:
             os.symlink(path, leaves / path.name)
-    for layer, names in (("skills", PICK_SUBTREES + SPLIT_SUBTREES), ("tasks", PICK_LOOPS)):
+    for layer, names in (("skills", PICK_SUBTREES + SPLIT_SUBTREES + CALLED_SUBTREES), ("tasks", PICK_LOOPS)):
         (folder / layer / "trees").mkdir(parents=True, exist_ok=True)
         for name in names:
             source = PACKAGE / layer / "trees" / f"{name}.xml"

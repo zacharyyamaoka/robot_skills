@@ -10,6 +10,13 @@
      "No grasp" is ChooseGrasp failing with the proposals marked spent by their stamp: the next entry refreshes.
      Nobody unsets {proposals}: its one writer is the source. "Repeat at x Hz" is a freshness condition on a stamp,
      never a RateController (ruling R1); the rank has a deadline on the start's own stamp, never a Timeout (R11).
+     Belt search (Zach, 2026-12-04: "if there's no items in view, it should run the conveyor belt ... check both
+     sides"): after RefreshProposals, once {empty_looks} reaches {belt_search_after_looks}, SearchBelt runs the
+     expanding zigzag (+100, -100, +200, ... +/-500 mm) until an item is in view; found or not, the look is over and
+     ChooseGrasp marks the empty proposals spent, so the next entry takes a fresh photo of whatever the belt brought.
+     The seam is the one today's arm loop steps the belt at (lift_drop_session.sh, after empty looks). Unset or 0
+     (CountReached's "no limit") never searches, so a cell without a `belt` part is unchanged; a cell that sets it
+     wires `belt`, `look` and `events` (skills/belt_search.py). The settings are the caller's own entries.
      {planning_lead_s} is passed through to RefreshProposals, so the look's photo is armed for the instant the view
      clears on a planning loop slower than the control loop too (dispatcher ruling C9, 2026-12-02: "so Sequential and
      Concurrent get the lead too"; TWO_LOOPS.md 3.4). -->
@@ -31,6 +38,14 @@
           <SubTree ID="RefreshProposals" jtc="{jtc}" executing="{executing}" request="{request}"
                    sample="{sample}" empty_looks="{empty_looks}" planning_lead_s="{planning_lead_s}"
                    proposals="{proposals}"/>
+          <ForceSuccess name="SearchTheBeltIfNothingInView">
+            <Sequence name="EmptyLooksSoSearch">
+              <CountReached name="EnoughEmptyLooks" value="{empty_looks}" limit="{belt_search_after_looks}"/>
+              <SubTree ID="SearchBelt" step_mm="{belt_search_step_mm}" cap_mm="{belt_search_cap_mm}"
+                       speed_mm_s="{belt_search_speed_mm_s}" look_while_moving="{belt_search_look_while_moving}"
+                       keep_position="{belt_search_keep_position}" look="{belt_search_look}" why="{belt_search_why}"/>
+            </Sequence>
+          </ForceSuccess>
         </Sequence>
       </Fallback>
       <RetryUntilSuccessful name="WaitForStart" num_attempts="-1">
@@ -61,6 +76,11 @@
       <output_port name="grasp" type="GraspCandidate">the first row not rejected</output_port>
       <inout_port name="spent_stamp" type="double">set to the proposals' image stamp when no row can be chosen</inout_port>
     </Action>
+    <Condition ID="CountReached" _mock_duration_ms="0">
+      <input_port name="value" type="int">the count so far</input_port>
+      <input_port name="limit" type="int">0 or less = no limit: never reached</input_port>
+      <input_port name="offset" type="int" default="0">added to the count before comparing</input_port>
+    </Condition>
     <Condition ID="IsFresh" _mock_duration_ms="0">
       <input_port name="value" type="">anything that carries a stamp</input_port>
       <input_port name="max_age_s" type="double" default="inf">younger than this, in seconds</input_port>
@@ -106,6 +126,12 @@
       <input_port name="proposals_max_age_s" type="double">proposals older than this are not used</input_port>
       <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
       <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">the planning loop's lead, passed to RefreshProposals: how far ahead of now the look's photo may be armed</input_port>
+      <input_port name="belt_search_after_looks" type="int" default="{belt_search_after_looks}">search the belt once this many looks in a row found no grasp; unset or 0: never</input_port>
+      <input_port name="belt_search_step_mm" type="double" default="{belt_search_step_mm}">SearchBelt's step_mm (unset: 100)</input_port>
+      <input_port name="belt_search_cap_mm" type="double" default="{belt_search_cap_mm}">SearchBelt's cap_mm (unset: 500)</input_port>
+      <input_port name="belt_search_speed_mm_s" type="double" default="{belt_search_speed_mm_s}">SearchBelt's speed_mm_s (unset: 20)</input_port>
+      <input_port name="belt_search_look_while_moving" type="bool" default="{belt_search_look_while_moving}">SearchBelt's look_while_moving (unset: on)</input_port>
+      <input_port name="belt_search_keep_position" type="bool" default="{belt_search_keep_position}">SearchBelt's keep_position (unset: back to the start)</input_port>
       <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
@@ -134,6 +160,15 @@
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
       <inout_port name="empty_looks" type="int">looks in a row that found no grasp</inout_port>
       <output_port name="proposals" type="Proposals">the grasps the last sample gave; an empty list is a result</output_port>
+    </SubTree>
+    <SubTree ID="SearchBelt">
+      <input_port name="step_mm" type="double">each turn reaches this much further out, mm (unset: 100)</input_port>
+      <input_port name="cap_mm" type="double">never further than this from the start, mm (unset: 500)</input_port>
+      <input_port name="speed_mm_s" type="double">the belt's speed on every leg, mm/s (unset: 20)</input_port>
+      <input_port name="look_while_moving" type="bool">false: look at the turnarounds only (a slow look); unset: on</input_port>
+      <input_port name="keep_position" type="bool">true: a search that found nothing leaves the belt where it ended; unset: back to the start</input_port>
+      <output_port name="look" type="ItemsInView">the look that found an item (SUCCESS), or the last look (FAILURE)</output_port>
+      <output_port name="why" type="string">why the search found nothing</output_port>
     </SubTree>
   </TreeNodesModel>
 </root>

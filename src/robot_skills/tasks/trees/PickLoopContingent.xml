@@ -186,6 +186,12 @@
       <input_port name="proposals_max_age_s" type="double">proposals older than this are not used</input_port>
       <input_port name="plan_deadline_s" type="double">a plan must be done within this of its start being fixed, in seconds</input_port>
       <input_port name="planning_lead_s" type="double" default="{planning_lead_s}">the planning loop's lead, passed to RefreshProposals: how far ahead of now the look's photo may be armed</input_port>
+      <input_port name="belt_search_after_looks" type="int" default="{belt_search_after_looks}">search the belt once this many looks in a row found no grasp; unset or 0: never</input_port>
+      <input_port name="belt_search_step_mm" type="double" default="{belt_search_step_mm}">SearchBelt's step_mm (unset: 100)</input_port>
+      <input_port name="belt_search_cap_mm" type="double" default="{belt_search_cap_mm}">SearchBelt's cap_mm (unset: 500)</input_port>
+      <input_port name="belt_search_speed_mm_s" type="double" default="{belt_search_speed_mm_s}">SearchBelt's speed_mm_s (unset: 20)</input_port>
+      <input_port name="belt_search_look_while_moving" type="bool" default="{belt_search_look_while_moving}">SearchBelt's look_while_moving (unset: on)</input_port>
+      <input_port name="belt_search_keep_position" type="bool" default="{belt_search_keep_position}">SearchBelt's keep_position (unset: back to the start)</input_port>
       <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
       <inout_port name="request" type="">the source's own request in flight (camera: the photo asked for); opaque to the caller</inout_port>
       <inout_port name="sample" type="">the source's raw sample not yet turned into proposals (camera: the photo); opaque to the caller</inout_port>
