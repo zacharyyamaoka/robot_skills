@@ -1,30 +1,30 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-04T05:45:08Z",
+ "written_utc": "2026-12-04T06:06:06Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-03T05:45:08Z",
-   "2026-12-04T05:45:08Z"
+   "2026-12-03T06:06:06Z",
+   "2026-12-04T06:06:06Z"
   ],
   "last_7d": [
-   "2026-11-27T05:45:08Z",
-   "2026-12-04T05:45:08Z"
+   "2026-11-27T06:06:06Z",
+   "2026-12-04T06:06:06Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-04T05:45:08Z"
+   "2026-12-04T06:06:06Z"
   ]
  },
- "uptime_pct_24h": 4.46,
- "uptime_pct_7d": 3.25,
- "uptime_pct_since_first_session": 9.71,
- "picking_s_24h": 3856,
- "downtime_s_24h": 82544,
- "picking_s_7d": 19653,
- "downtime_s_7d": 585147,
- "attempts_24h": 258,
- "attempts_7d": 777,
+ "uptime_pct_24h": 4.62,
+ "uptime_pct_7d": 3.27,
+ "uptime_pct_since_first_session": 9.72,
+ "picking_s_24h": 3989,
+ "downtime_s_24h": 82411,
+ "picking_s_7d": 19787,
+ "downtime_s_7d": 585013,
+ "attempts_24h": 268,
+ "attempts_7d": 787,
  "definitions": {
   "attempt": "a cycle that descended and closed the claw, held or not: attempt_rate.classify (~/.local/share/bam_rig_plans/pick_fast/coordinator/attempt_rate.py), on attempts.jsonl of every pick_loop_*_real_* run folder (/home/bam/bam_rig_runs + /archive/datasets/bam_rig/rack_2026-11-10/fivebar_real, one copy per run)",
   "picking_time": "union over runs of [attempt_k start, attempt_k+1 start] within one run (cut at an in-session trip), plus the last attempt's own duration. Refused/hover cycles between attempts inside a run count as picking.",
@@ -34,7 +34,7 @@
  "top5_by_downtime_24h": [
   {
    "id": "planned_hold",
-   "downtime_s": 38031,
+   "downtime_s": 38208,
    "count": null
   },
   {
@@ -43,14 +43,14 @@
    "count": 12
   },
   {
-   "id": "wrist_tracking_trip",
-   "downtime_s": 10771,
-   "count": 26
+   "id": "bus_exchange_timeout",
+   "downtime_s": 10934,
+   "count": 21
   },
   {
-   "id": "bus_exchange_timeout",
-   "downtime_s": 10123,
-   "count": 20
+   "id": "wrist_tracking_trip",
+   "downtime_s": 10738,
+   "count": 26
   },
   {
    "id": "handoff_off_ready",
@@ -61,23 +61,23 @@
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 402568,
+   "downtime_s": 401310,
    "count": 1
   },
   {
    "id": "planned_hold",
-   "downtime_s": 84942,
-   "count": 48
+   "downtime_s": 85119,
+   "count": 49
   },
   {
    "id": "wrist_tracking_trip",
-   "downtime_s": 16056,
+   "downtime_s": 16023,
    "count": 36
   },
   {
    "id": "bus_exchange_timeout",
-   "downtime_s": 14794,
-   "count": 31
+   "downtime_s": 15604,
+   "count": 32
   },
   {
    "id": "board_watchdog_mode11",
@@ -88,21 +88,21 @@
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 402568,
+   "downtime_s": 401310,
    "downtime_s_24h": 0,
    "count_7d": 1
   },
   {
    "id": "wrist_tracking_trip",
-   "downtime_s": 16056,
-   "downtime_s_24h": 10771,
+   "downtime_s": 16023,
+   "downtime_s_24h": 10738,
    "count_7d": 36
   },
   {
    "id": "bus_exchange_timeout",
-   "downtime_s": 14794,
-   "downtime_s_24h": 10123,
-   "count_7d": 31
+   "downtime_s": 15604,
+   "downtime_s_24h": 10934,
+   "count_7d": 32
   },
   {
    "id": "board_watchdog_mode11",
@@ -168,7 +168,7 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 402568,
+   "downtime_s_7d": 401310,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
@@ -190,8 +190,8 @@
    "count_7d": 36,
    "in_session_recovered_24h": 13,
    "in_session_recovered_7d": 15,
-   "downtime_s_24h": 10771,
-   "downtime_s_7d": 16056,
+   "downtime_s_24h": 10738,
+   "downtime_s_7d": 16023,
    "recovered_by": "Held stop. In-session: trip_recover.py (--session-trip-recover 3, on since 12-03 ~02:xxZ) walks to the park and continues - 8 recovered in-session in 7 d. Past N or a re-trip: session ends -> launcher stock return-home (auto).",
    "recovery_observed_7d": {
     "no recovery step logged (next session/attempt)": 4,
@@ -221,16 +221,16 @@
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:2918-2972 (_lost_exchange -> PlantTrip)",
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/fivebar_plant.py:1353,1404 (held start)"
    ],
-   "count_24h": 20,
-   "count_7d": 31,
+   "count_24h": 21,
+   "count_7d": 32,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 10123,
-   "downtime_s_7d": 14794,
+   "downtime_s_24h": 10934,
+   "downtime_s_7d": 15604,
    "recovered_by": "Held ('a lost frame') trips mid-session: none recovered in-session in 7 d (trip_recover only took wrist trips that ended as held + recovered; 6 bus trips were 'recovered': false or ended the session). Session-ending: launcher stock return-home (auto) or, since 12-03 ~11:48Z, braked hand-back -> PAUSE -> coordinator inspection + deliberate --keep-out none return-home (manual).",
    "recovery_observed_7d": {
     "no recovery step logged (next session/attempt)": 5,
-    "launcher stock return-home (auto)": 13,
+    "launcher stock return-home (auto)": 14,
     "manual (coordinator one-off / inspection)": 13
    },
    "is_arm_fault": true,
@@ -479,7 +479,7 @@
    "count_7d": 1,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 2253,
+   "downtime_s_24h": 995,
    "downtime_s_7d": 2322,
    "recovered_by": "Manual: coordinator return-home --keep-out none, loop restarted 06:22Z.",
    "recovery_observed_7d": {
@@ -694,6 +694,27 @@
    ]
   },
   {
+   "id": "other:PlantTrip: the commanded wrist pose is not clear under bam_f",
+   "name": "other:PlantTrip: the commanded wrist pose is not clear under bam_f",
+   "signature": "?",
+   "detected_at": [],
+   "count_24h": 1,
+   "count_7d": 1,
+   "in_session_recovered_24h": 0,
+   "in_session_recovered_7d": 0,
+   "downtime_s_24h": 212,
+   "downtime_s_7d": 212,
+   "recovered_by": "?",
+   "recovery_observed_7d": {
+    "no recovery step logged (next session/attempt)": 1
+   },
+   "is_arm_fault": false,
+   "evidence": [
+    "/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real/pick_loop_full_arm_repick_real_054055/summary.json",
+    "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
+   ]
+  },
+  {
    "id": "collision_guard_stop",
    "name": "Collision guard stop in a leg (host loop aborted)",
    "signature": "StageStopped: park->hover: the host loop aborted: ... collision l2_tube",
@@ -739,27 +760,6 @@
    ]
   },
   {
-   "id": "other:NO_SUMMARY",
-   "name": "other:NO_SUMMARY",
-   "signature": "?",
-   "detected_at": [],
-   "count_24h": 1,
-   "count_7d": 1,
-   "in_session_recovered_24h": 0,
-   "in_session_recovered_7d": 0,
-   "downtime_s_24h": 42,
-   "downtime_s_7d": 42,
-   "recovered_by": "?",
-   "recovery_observed_7d": {
-    "not recovered yet": 1
-   },
-   "is_arm_fault": false,
-   "evidence": [
-    "/home/bam/bam_rig_runs/pick_loop_full_arm_repick_real_054055/summary.json",
-    "/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
-   ]
-  },
-  {
    "id": "planned_hold",
    "name": "Coordinator / operator PAUSE not caused by a fault (pin switches, reviews, diagnosis holds, hand-teach, calibration, rack slot, Zach's hold)",
    "signature": "lift_drop_loop.log: 'PAUSE (<reason>): holding at READY until it is removed' ... 'PAUSE removed' (also 'STOP file (HOLD (Zach ...' ... 'STOP lifted')",
@@ -767,16 +767,16 @@
     "/home/bam/bam_rig_plans_live/pick_fast/lift_drop_loop.sh (PAUSE/STOP files)"
    ],
    "count_24h": null,
-   "count_7d": 48,
-   "downtime_s_24h": 38031,
-   "downtime_s_7d": 84942,
+   "count_7d": 49,
+   "downtime_s_24h": 38208,
+   "downtime_s_7d": 85119,
    "breakdown_s_24h": {
-    "pin switch / launcher reload / film review": 1984,
+    "pin switch / launcher reload / film review": 2161,
     "Zach's hardware work (arm moved on the rack; re-commission)": 16926,
     "other coordinator hold": 19121
    },
    "breakdown_s_7d": {
-    "pin switch / launcher reload / film review": 13497,
+    "pin switch / launcher reload / film review": 13674,
     "calibration / experiments on the arm": 6586,
     "hand-teach (Zach at the arm)": 3308,
     "Zach's hold (curtain added, D435 unplugged)": 5993,
@@ -853,8 +853,8 @@
    "detected_at": [
     "fullarm_return_home (alarm kind return_home_failed)"
    ],
-   "count_24h": 7,
-   "count_7d": 7,
+   "count_24h": 9,
+   "count_7d": 9,
    "downtime_s_24h": null,
    "downtime_s_7d": null,
    "recovered_by": "arm-hold re-takes the boards itself (lapses); return_home_failed -> launcher retries 3x then PAUSE for manual one-off",
@@ -1153,6 +1153,12 @@
    "to": "2026-12-04T05:28:21Z",
    "class": "pin switch / launcher reload / film review",
    "reason": "PAUSE (review after session 2 (job 1203-221859-6efa): loop reload: box-park start off (LOOP_PARK_START, default off)): holding in place until it is removed"
+  },
+  {
+   "from": "2026-12-04T05:45:52Z",
+   "to": "2026-12-04T05:48:49Z",
+   "class": "pin switch / launcher reload / film review",
+   "reason": "PAUSE (review after session 1 (job 1203-223830-a5be): pin switch to armhold-next9 f7dee1e47 (trip-ended sessions end at READY)): holding in place until it is re"
   }
  ],
  "gaps": [
