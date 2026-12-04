@@ -1,30 +1,30 @@
 {
  "schema": "robot_skills/uptime-fault-census/1",
- "written_utc": "2026-12-04T16:23:21Z",
+ "written_utc": "2026-12-04T16:43:50Z",
  "written_by": "read-only census (Claude Opus 5.5); builder: robot_skills docs/uptime runs.py -> census.py -> build.py, method below",
  "window": {
   "last_24h": [
-   "2026-12-03T16:23:21Z",
-   "2026-12-04T16:23:21Z"
+   "2026-12-03T16:43:50Z",
+   "2026-12-04T16:43:50Z"
   ],
   "last_7d": [
-   "2026-11-27T16:23:21Z",
-   "2026-12-04T16:23:21Z"
+   "2026-11-27T16:43:50Z",
+   "2026-12-04T16:43:50Z"
   ],
   "since_first_pick_session_in_window": [
    "2026-12-01T21:32:00Z",
-   "2026-12-04T16:23:21Z"
+   "2026-12-04T16:43:50Z"
   ]
  },
- "uptime_pct_24h": 13.47,
- "uptime_pct_7d": 4.96,
- "uptime_pct_since_first_session": 12.45,
- "picking_s_24h": 11636,
- "downtime_s_24h": 74764,
- "picking_s_7d": 29974,
- "downtime_s_7d": 574826,
- "attempts_24h": 972,
- "attempts_7d": 1625,
+ "uptime_pct_24h": 14.84,
+ "uptime_pct_7d": 5.15,
+ "uptime_pct_since_first_session": 12.88,
+ "picking_s_24h": 12826,
+ "downtime_s_24h": 73574,
+ "picking_s_7d": 31164,
+ "downtime_s_7d": 573636,
+ "attempts_24h": 1070,
+ "attempts_7d": 1723,
  "definitions": {
   "attempt": "a cycle that descended and closed the claw, held or not: attempt_rate.classify (~/.local/share/bam_rig_plans/pick_fast/coordinator/attempt_rate.py), on attempts.jsonl of every pick_loop_*_real_* run folder (/home/bam/bam_rig_runs + /archive/datasets/bam_rig/rack_2026-11-10/fivebar_real, one copy per run)",
   "picking_time": "union over runs of [attempt_k start, attempt_k+1 start] within one run (cut at an in-session trip), plus the last attempt's own duration. Refused/hover cycles between attempts inside a run count as picking.",
@@ -34,7 +34,7 @@
  "top5_by_downtime_24h": [
   {
    "id": "planned_hold",
-   "downtime_s": 39828,
+   "downtime_s": 38598,
    "count": null
   },
   {
@@ -49,8 +49,8 @@
   },
   {
    "id": "wrist_tracking_trip",
-   "downtime_s": 5586,
-   "count": 39
+   "downtime_s": 5668,
+   "count": 41
   },
   {
    "id": "planned_pause_or_stop",
@@ -61,7 +61,7 @@
  "top5_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 364275,
+   "downtime_s": 363046,
    "count": 1
   },
   {
@@ -76,8 +76,8 @@
   },
   {
    "id": "wrist_tracking_trip",
-   "downtime_s": 18153,
-   "count": 67
+   "downtime_s": 18234,
+   "count": 69
   },
   {
    "id": "board_watchdog_mode11",
@@ -88,7 +88,7 @@
  "top5_arm_faults_by_downtime_7d": [
   {
    "id": "loop_not_running",
-   "downtime_s": 364275,
+   "downtime_s": 363046,
    "downtime_s_24h": 0,
    "count_7d": 1
   },
@@ -100,9 +100,9 @@
   },
   {
    "id": "wrist_tracking_trip",
-   "downtime_s": 18153,
-   "downtime_s_24h": 5586,
-   "count_7d": 67
+   "downtime_s": 18234,
+   "downtime_s_24h": 5668,
+   "count_7d": 69
   },
   {
    "id": "board_watchdog_mode11",
@@ -173,7 +173,7 @@
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
    "downtime_s_24h": 0,
-   "downtime_s_7d": 364275,
+   "downtime_s_7d": 363046,
    "recovered_by": "Manual: Zach power cycle + full 7-joint re-home 11-28 12:37-12:49Z (memory rehome-after-power-cycle-1128); loop restarted by an agent 12-01 21:32Z. No automatic restart.",
    "recovery_observed_7d": {},
    "is_arm_fault": true,
@@ -226,17 +226,17 @@
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/full_arm.py:786-807 (WRIST_STEP_TRIP_DEG 0.45, ceiling 0.55; live loop passes --wrist-step-trip-deg 0.7)",
     "/home/bam/bam_rig_runtime/armhold-c4f6d30ef/src/dev/bam_rack_twin/bam_rack_twin/hardware/full_arm.py:1362 (PlantTrip held=True)"
    ],
-   "count_24h": 39,
-   "count_7d": 67,
-   "in_session_recovered_24h": 30,
-   "in_session_recovered_7d": 41,
-   "downtime_s_24h": 5586,
-   "downtime_s_7d": 18153,
+   "count_24h": 41,
+   "count_7d": 69,
+   "in_session_recovered_24h": 32,
+   "in_session_recovered_7d": 43,
+   "downtime_s_24h": 5668,
+   "downtime_s_7d": 18234,
    "recovered_by": "Held stop. In-session: trip_recover.py (--session-trip-recover 3, on since 12-03 ~02:xxZ) walks to the park and continues - 8 recovered in-session in 7 d. Past N or a re-trip: session ends -> launcher stock return-home (auto).",
    "recovery_observed_7d": {
     "no recovery step logged (next session/attempt)": 7,
     "launcher stock return-home (auto)": 15,
-    "in-session trip_recover (auto)": 41,
+    "in-session trip_recover (auto)": 43,
     "manual (coordinator one-off / inspection)": 4
    },
    "is_arm_fault": true,
@@ -940,8 +940,8 @@
    "count_7d": 1,
    "in_session_recovered_24h": 0,
    "in_session_recovered_7d": 0,
-   "downtime_s_24h": 60,
-   "downtime_s_7d": 60,
+   "downtime_s_24h": 19,
+   "downtime_s_7d": 19,
    "recovered_by": "?",
    "recovery_observed_7d": {
     "not recovered yet": 1
@@ -961,10 +961,10 @@
    ],
    "count_24h": null,
    "count_7d": 61,
-   "downtime_s_24h": 39828,
+   "downtime_s_24h": 38598,
    "downtime_s_7d": 89223,
    "breakdown_s_24h": {
-    "Zach's hardware work (arm moved on the rack; re-commission)": 15151,
+    "Zach's hardware work (arm moved on the rack; re-commission)": 13921,
     "other coordinator hold": 19121,
     "pin switch / launcher reload / film review": 5556
    },
