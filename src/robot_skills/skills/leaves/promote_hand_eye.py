@@ -36,5 +36,7 @@ def tick(blackboard, params):
         return "FAILURE"
     pose = report["camera_pose"]
     check = {"passed": True, "camera_pose_stamp": float(pose["header"]["stamp"]), "stamp": float(report["stamp"]),
-             "gates": report.get("gates", {})}
+             "gates": report.get("gates", {}),
+             # WHY: the pose holds only on the arm's zero generation it was calibrated on (skills/calibrate/validity.py)
+             "zero_generation": blackboard.get("zero_generation")}
     return "SUCCESS", {"camera_pose": pose, "check": check}

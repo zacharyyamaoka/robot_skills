@@ -21,9 +21,13 @@ MOCK_DURATION_S = 0.0
 
 
 def tick(blackboard, params):
-    from robot_skills.skills.calibrate.hand_eye_report import DAY_S, hand_eye_is_fresh
+    from robot_skills.skills.calibrate.hand_eye_report import DAY_S
+    from robot_skills.skills.calibrate.validity import hand_eye_stale_reason
 
-    max_age_s = float(params.get("max_age_s") or DAY_S)
-    fresh = hand_eye_is_fresh(params.get("camera_pose"), params.get("check"), now_s=float(params["now_s"]),
-                              max_age_s=max_age_s)
-    return "SUCCESS" if fresh else "FAILURE"
+    # WHY the zero generation (PowerOn, 2026-12-03): a pose calibrated before the arm's zero moved is in the old frame;
+    # one calibrated before a homing that repeated is not (skills/calibrate/validity.py). Absent: the age rule alone.
+    why = hand_eye_stale_reason(params.get("camera_pose"), params.get("check"), now_s=float(params["now_s"]),
+                                zero_generation=blackboard.get("zero_generation"),
+                                max_age_s=float(params.get("max_age_s") or DAY_S))
+    blackboard["hand_eye_why"] = why
+    return "FAILURE" if why else "SUCCESS"
