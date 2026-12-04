@@ -214,12 +214,6 @@ symbols = [
 ]
 
 [[produces]]
-type = "robot_msgs.geometry.Pose"
-symbols = [
-  "robot_skills.skills.calibrate.probe_surfaces.plan.ProbeSurfacesPlan.poses",
-]
-
-[[produces]]
 type = "robot_msgs.manipulation.GraspPose"
 symbols = [
   "robot_skills.skills.pick_place.inputs.grasp_pose.grasp_pose_input",
@@ -280,7 +274,7 @@ symbol = "robot_skills.skills.calibrate.hand_eye"
 place = "mind.policy.skill.calibration"
 name = "Probe surfaces (plan the touches on any face of the scene, record the contacts)"
 symbol = "robot_skills.skills.calibrate.probe_surfaces"
-note = "plan_probe_surfaces -> ProbeSurfacesPlan (taps, slides, routed moves, what is skipped and why); probe_contacts -> ProbeContacts for sim2real.fit"
+note = "robot_probe's plan and contacts (moved there 2026-12-04), plus tap_spec / swipe_specs: the plan as TouchOffSpec / FollowSurfaceSpec for TouchOffController and FollowSurface"
 
 [[boxes]]
 place = "mind.policy.skill.calibration"

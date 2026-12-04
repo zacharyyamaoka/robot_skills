@@ -9,7 +9,9 @@ description = "Reusable robot skills with robot-specific executors supplied by t
 readme = "README.md"
 requires-python = ">=3.11"
 # WHY robot-msgs: every skill's plans are robot_msgs types (the package root imports them).
-dependencies = ["robot-msgs"]
+# WHY robot-probe (2026-12-04): the probe-surfaces plan, contacts and the touch_scene geometry moved to robot_probe, its
+# own robot-sdk package (a leaf); skills/calibrate/probe_surfaces and touch_scene import it (robot_skills is outer).
+dependencies = ["robot-msgs", "robot-probe"]
 
 [project.optional-dependencies]
 # WHY an extra (Zach, 2026-12-01, reports/skills-tasks-missions-layout-2026-11-30.html): tasks/ and missions/ tick
@@ -36,6 +38,7 @@ dev = ["pytest", "robot-bt", "bam-belt-background", "pidtuna"]
 [tool.uv.sources]
 # WHY path sources: local repos, not on PyPI (robot_bt's pyproject does the same)
 robot-msgs = { path = "../robot_msgs", editable = true }
+robot-probe = { path = "../robot_probe", editable = true }
 robot-bt = { path = "../robot_bt", editable = true }
 robot-controllers = { path = "../robot_controllers", editable = true }
 pidtuna = { path = "../pidtuna", editable = true }

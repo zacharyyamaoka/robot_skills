@@ -40,10 +40,28 @@ import numpy as np
 from robot_msgs.manipulation.collision_scene import CollisionScene
 from robot_msgs.shape import SolidPrimitive
 
+from robot_probe.geometry import (  # noqa: F401  (re-exported under their old names)
+    DOF,
+    FreeSegment,
+    Leg,
+    SkippedFace,
+    _blocking,
+    _Face,
+    _flat_unit,
+    _route,
+    _segment_hits,
+    _segment_hits_box,
+    faces_of,
+    observability,
+)
+
 from .touch_off import Touch, TouchOffSpec
 
+# WHY imported (2026-12-04): the faces, the segment test, the routed moves, observability and the SkippedFace / Leg /
+# FreeSegment records moved, unchanged, to robot_probe.geometry when surface probing became its own robot-sdk package
+# (robot_probe, a leaf this outer package may import); this planner keeps using them under the same names.
+
 SCHEMA = "bam-touch-scene/1"
-DOF = ("x", "y", "z", "roll", "pitch", "yaw")   # scene-frame translation, then rotation about scene x, y, z at the origin
 
 
 @dataclass(frozen=True)
@@ -58,25 +76,6 @@ class TouchTarget:
     normal: tuple[float, float, float]
     seed_point: tuple[float, float, float]
     probe_radius_m: float
-
-
-@dataclass(frozen=True)
-class SkippedFace:
-    element: str
-    face: str
-    reason: str             # unreachable | occluded | in_collision | outside_band, with the detail after a colon
-    points: int = 0         # candidate points dropped
-
-
-@dataclass(frozen=True)
-class Leg:
-    """The move between two touches' lifted tops (and from the arm's start to the first): clear of every object?"""
-
-    frm: str
-    to: str
-    clear: bool
-    blocked_by: str = ""
-    via: tuple[tuple[float, float, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -118,117 +117,6 @@ class TouchScenePlan:
                 "touches": [asdict(t) for t in self.touches], "targets": [asdict(t) for t in self.targets],
                 "skipped": [asdict(s) for s in self.skipped], "unobserved": {k: list(v) for k, v in self.unobserved.items()},
                 "legs": [asdict(leg) for leg in self.legs]}
-
-
-# ── geometry ───────────────────────────────────────────────────────────────────────────────────────────────────────
-
-
-@dataclass(frozen=True)
-class _Face:
-    element: str
-    face: str
-    normal: np.ndarray       # outward, scene frame
-    center: np.ndarray       # scene frame
-    axes: tuple[np.ndarray, np.ndarray]     # in-plane unit axes (rows axis first: the one nearest the scene's up)
-    half: tuple[float, float]               # half extents along them (a cylinder side: along the axis, then 0)
-
-
-def faces_of(scene: CollisionScene, element_id: str, side_faces: int = 8) -> list[_Face]:
-    """The touchable faces of one element: a box's six, a cylinder's two caps and `side_faces` side stations."""
-    element = scene.element(element_id)
-    out: list[_Face] = []
-    for index, (shape, frame) in enumerate(element.shapes()):
-        if not isinstance(shape, SolidPrimitive):
-            continue                  # meshes and planes: not planned (yet)
-        R, t = frame[:3, :3], frame[:3, 3]
-        if shape.type == SolidPrimitive.BOX:
-            half = np.asarray(shape.dimensions, float) / 2.0
-            for axis in range(3):
-                for sign, label in ((1.0, "+"), (-1.0, "-")):
-                    n = sign * R[:, axis]
-                    others = [a for a in range(3) if a != axis]
-                    # rows run along the in-plane axis nearest the scene's up (heights on a post's side)
-                    others.sort(key=lambda a: -abs(R[2, a]))
-                    out.append(_Face(element_id, f"p{index}:{label}{'xyz'[axis]}", n, t + n * half[axis],
-                                     (R[:, others[0]], R[:, others[1]]), (half[others[0]], half[others[1]])))
-        elif shape.type == SolidPrimitive.CYLINDER:
-            height, radius = (float(v) for v in shape.dimensions)
-            for sign, label in ((1.0, "+z"), (-1.0, "-z")):
-                n = sign * R[:, 2]
-                out.append(_Face(element_id, f"p{index}:{label}", n, t + n * height / 2, (R[:, 0], R[:, 1]),
-                                 (radius / math.sqrt(2), radius / math.sqrt(2))))
-            for k in range(side_faces):
-                az = 360.0 * k / side_faces
-                n = R @ np.array([math.cos(math.radians(az)), math.sin(math.radians(az)), 0.0])
-                tangent = np.cross(R[:, 2], n)
-                out.append(_Face(element_id, f"p{index}:side@{az:g}", n, t + n * radius, (R[:, 2], tangent),
-                                 (height / 2, 0.0)))
-    return out
-
-
-def _segment_hits_box(a, b, frame, half, pad) -> bool:
-    """Does the segment a-b come within `pad` of the box (slab test on the box grown by pad; conservative)?"""
-    inv = np.linalg.inv(frame)
-    pa, pb = inv[:3, :3] @ a + inv[:3, 3], inv[:3, :3] @ b + inv[:3, 3]
-    h = np.asarray(half, float) + pad
-    d = pb - pa
-    lo, hi = 0.0, 1.0
-    for i in range(3):
-        if abs(d[i]) < 1e-15:
-            if abs(pa[i]) > h[i]:
-                return False
-            continue
-        t1, t2 = (-h[i] - pa[i]) / d[i], (h[i] - pa[i]) / d[i]
-        lo, hi = max(lo, min(t1, t2)), min(hi, max(t1, t2))
-        if lo > hi:
-            return False
-    return True
-
-
-def _segment_hits(scene: CollisionScene, element_id: str, a, b, pad: float) -> bool:
-    from robot_msgs.shape import Plane
-
-    for shape, frame in scene.element(element_id).shapes():
-        if isinstance(shape, Plane):
-            # a half-space, solid opposite its normal (CollisionScene's rule): the segment is near it when an end is
-            inv = np.linalg.inv(frame)
-            ends = np.array([inv[:3, :3] @ np.asarray(p, float) + inv[:3, 3] for p in (a, b)])
-            if float(np.min(shape.distance(ends))) < pad + scene.element(element_id).margin:
-                return True
-            continue
-        if not isinstance(shape, SolidPrimitive):
-            continue
-        dims = np.asarray(shape.dimensions, float)
-        if shape.type == SolidPrimitive.BOX:
-            half = dims / 2
-        elif shape.type == SolidPrimitive.CYLINDER:
-            half = np.array([dims[1], dims[1], dims[0] / 2])     # its bounding box: conservative
-        elif shape.type == SolidPrimitive.SPHERE:
-            half = np.array([dims[0]] * 3)
-        else:
-            half = np.full(3, float(np.max(dims)))
-        if _segment_hits_box(np.asarray(a, float), np.asarray(b, float), frame, half, pad + scene.element(element_id).margin):
-            return True
-    return False
-
-
-def observability(normals: Sequence[Sequence[float]], points: Sequence[Sequence[float]], origin: Sequence[float],
-                  length_m: float, tolerance: float = 1e-3) -> tuple[str, ...]:
-    """The pose DOF (DOF names) that point-on-face touches with these outward normals at these points leave free: each
-    row is d(distance)/d(pose) = [n, (p - origin) x n] (rotations scaled by `length_m`), and a DOF is unobserved when the
-    Jacobian's null space holds most of it."""
-    if not len(normals):
-        return DOF
-    n = np.asarray(normals, float)
-    p = np.asarray(points, float) - np.asarray(origin, float)
-    J = np.hstack([n, np.cross(p, n) / length_m])
-    _, s, vt = np.linalg.svd(J, full_matrices=True)
-    rank = int(np.sum(s > tolerance * max(s[0], 1e-300)))
-    null = vt[rank:]
-    if not len(null):
-        return ()
-    weight = np.sum(null ** 2, axis=0)            # how much of each DOF lies in the null space (0..1)
-    return tuple(name for name, w in zip(DOF, weight, strict=True) if w > 0.5)
 
 
 # ── the planner ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -404,58 +292,6 @@ def _unreachable(rd, points, seed) -> str | None:
     return None
 
 
-def _blocking(scene, a, b, pad) -> str:
-    return next((e for e in scene.ids if _segment_hits(scene, e, a, b, pad)), "")
-
-
-def _route(scene, a, b, pad, rd=None) -> tuple[tuple[np.ndarray, ...], str]:
-    """Vias taking the leg a -> b around what it cuts through: none when the straight leg is clear; else the shortest
-    clear detour among one via beside the blocking object (out from it, either side of the leg) or two vias (both ends
-    stepped sideways), each via reachable by `rd`. Returns (vias, the blocker when no detour is clear)."""
-    blocked = _blocking(scene, a, b, pad)
-    if not blocked:
-        return (), ""
-    element = scene.element(blocked)
-    center = element.pose.to_matrix()[:3, 3]
-    radius = max((float(np.linalg.norm(np.asarray(s.dimensions, float)[:2])) / 2 for s, _ in element.shapes()
-                  if isinstance(s, SolidPrimitive) and s.type == SolidPrimitive.BOX), default=0.05) + pad
-    mid = (a + b) / 2
-    out = _flat_unit(mid - center)
-    perp = _flat_unit(np.cross([0.0, 0.0, 1.0], b - a))
-    candidates = []
-    for direction in (out, -out, perp, -perp):
-        if not np.any(direction):
-            continue
-        for k in np.linspace(1.2, 6.0, 25):
-            candidates.append((np.array([center[0], center[1], mid[2]]) + direction * radius * k,))
-    for direction in (perp, -perp):
-        for d in np.linspace(radius, 6 * radius, 26):
-            candidates.append((a + direction * d, b + direction * d))
-
-    def length(points):
-        chain = [a, *points, b]
-        return sum(float(np.linalg.norm(q - p)) for p, q in zip(chain, chain[1:]))
-
-    for points in sorted(candidates, key=length):
-        chain = [a, *points, b]
-        if any(_blocking(scene, p, q, pad) for p, q in zip(chain, chain[1:])):
-            continue
-        if rd is not None:
-            try:
-                for p in points:
-                    rd.inverse_kinematics(tuple(float(v) for v in p))
-            except Exception:  # noqa: BLE001  (a copy's IK raises its own type)
-                continue
-        return points, ""
-    return (), blocked
-
-
-def _flat_unit(v) -> np.ndarray:
-    v = np.array([v[0], v[1], 0.0], float)
-    n = np.linalg.norm(v)
-    return v / n if n > 0 else v
-
-
 # ── the result ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -474,18 +310,6 @@ class TouchedPoint:
     sigma_m: float | None = None
     spread_m: float | None = None
     samples: int = 0
-
-
-@dataclass(frozen=True)
-class FreeSegment:
-    """Space the probe sphere swept without contact: from `a` to `b` (scene frame), radius `radius_m`. A miss sweeps
-    its whole travel: the face is not within it."""
-
-    touch: str
-    a: tuple[float, float, float]
-    b: tuple[float, float, float]
-    radius_m: float
-    kind: str         # approach (start -> contact) | miss (start -> end of travel)
 
 
 @dataclass(frozen=True)
