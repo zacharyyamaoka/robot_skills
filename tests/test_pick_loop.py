@@ -590,7 +590,9 @@ def test_loop_module_imports_robot_msgs_only():
     import robot_skills.pick_loop.grasp_rank as grasp_rank
     import robot_skills.pick_loop.loop as loop
 
-    for module in (loop, grasp_rank):
+    import robot_skills.pick_loop.grasp_select as grasp_select
+
+    for module in (loop, grasp_rank, grasp_select):
         source = inspect.getsource(module)
         assert names_in(source) == ([], [])
         assert "robot_controllers" not in source.replace("never imports robot_controllers", "")

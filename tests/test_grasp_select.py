@@ -40,3 +40,135 @@ def test_rank_output_is_the_golden_one():
             assert (g["input"], g["object_id"], g["rejected"]) == (w["input"], w["object_id"], w["rejected"]), name
             assert g["total"] == w["total"], name  # bit for bit: the same floating-point operations in the same order
             assert g["terms"] == w["terms"], name
+
+
+# ---------------------------------------------------------------------------------------------------- select_grasps' contract
+
+import math  # noqa: E402
+
+from robot_msgs.geometry import Pose  # noqa: E402
+from robot_msgs.manipulation import GraspPose  # noqa: E402
+
+from robot_skills.pick_loop.grasp_select import (  # noqa: E402
+    FailedAttempt,
+    GraspCandidate,
+    GraspScene,
+    IkFailure,
+    IkResult,
+    RobotState,
+    SelectParams,
+    select_grasps,
+)
+from robot_skills.pick_loop.grasp_rank import RankContext  # noqa: E402
+
+
+def proposal(object_id, xyz=(0.0, 0.0, 0.0), yaw=0.0, **fields):
+    grasp = GraspPose(pose=Pose.from_xyz_rpy(*xyz, 0.0, 0.0, yaw), width=0.03, object_id=object_id)
+    values = {"class_id": "item", "score": 0.5, "seen_s": 0.0}
+    values.update(fields)
+    return GraspCandidate(grasp=grasp, object_id=object_id, xyz=xyz, **values)
+
+
+class XReach:
+    """A stand-in robot: reaches x < 0.3; its wrist turns yaw in [-100, 100] deg only. Records every pose asked."""
+
+    def __init__(self):
+        self.asked = []
+
+    def ik(self, pose, *, seed=None):
+        self.asked.append(pose)
+        x, _, _ = pose.position
+        yaw = math.atan2(*pose.to_matrix()[1::-1, 0])
+        if x >= 0.3:
+            return IkResult(ok=False, failure=IkFailure.OUT_OF_REACH, detail=f"x {x:.2f} m past 0.30 m")
+        if abs(yaw) > math.radians(100.0):
+            return IkResult(ok=False, failure=IkFailure.WRIST_YAW_WRAP, detail=f"W3 {math.degrees(yaw):.0f} deg")
+        return IkResult(ok=True, joints=(x, yaw), joint_names=("x", "w3"))
+
+
+STATE = RobotState(now_s=1.0, tcp_xyz=(0.0, 0.0, 0.3), joints=(0.0, 0.0))
+
+
+def test_every_proposal_comes_back_ranked_with_one_chosen():
+    props = [proposal("a", (0.1, 0.0, 0.0), score=0.9), proposal("b", (0.2, 0.0, 0.0), score=0.4),
+             proposal("far", (0.5, 0.0, 0.0), score=1.0)]
+    verdicts = select_grasps(props, STATE, XReach())
+    assert [v.rank for v in verdicts] == [0, 1, 2]
+    assert sorted(v.candidate.object_id for v in verdicts) == ["a", "b", "far"]
+    assert [v.verdict for v in verdicts] == ["chosen", "eligible", "rejected"]
+    best, _, far = verdicts
+    assert best.candidate.object_id == "a" and best.detector_score == 0.9
+    assert best.total == pytest.approx(sum(best.terms.values()))
+    assert set(best.terms) == set(best.raw_terms) and best.terms["quality"] == pytest.approx(0.9)
+    assert far.reject_kind == "ik" and far.ik.failure is IkFailure.OUT_OF_REACH
+    assert "out of reach" in far.rejected and "past 0.30 m" in far.rejected
+
+
+def test_ik_result_rides_on_every_verdict_and_off_means_no_ik():
+    props = [proposal("a", (0.1, 0.0, 0.0)), proposal("far", (0.5, 0.0, 0.0))]
+    kin = XReach()
+    on = select_grasps(props, STATE, kin)
+    assert all(v.ik is not None for v in on) and on[0].ik.joints == pytest.approx((0.1, 0.0))
+    kin.asked.clear()
+    off = select_grasps(props, STATE, kin, params=SelectParams(check_grasp_ik=False))
+    assert kin.asked == [] and all(v.ik is None and v.rejected is None for v in off)
+    assert select_grasps(props, STATE, None, params=SelectParams(check_grasp_ik=False))  # no robot needed with IK off
+    with pytest.raises(ValueError):
+        select_grasps(props, STATE, None)
+
+
+def test_the_jaw_symmetric_twin_rescues_a_wrist_wrap_unless_asymmetric():
+    props = [proposal("turned", (0.1, 0.0, 0.0), yaw=math.radians(150.0))]
+    sym = select_grasps(props, STATE, XReach())
+    assert sym[0].chosen and sym[0].ik.ok and sym[0].ik.flipped
+    assert sym[0].ik.joints[1] == pytest.approx(math.radians(-30.0))
+    asym = select_grasps(props, STATE, XReach(), params=SelectParams(symmetric_jaws=False))
+    assert asym[0].verdict == "rejected" and asym[0].ik.failure is IkFailure.WRIST_YAW_WRAP
+
+
+def test_both_orientations_failing_reports_the_proposed_pose_and_the_twin():
+    props = [proposal("far", (0.6, 0.0, 0.0), yaw=math.radians(150.0))]
+    verdict = select_grasps(props, STATE, XReach())[0]
+    assert verdict.ik.failure is IkFailure.OUT_OF_REACH and not verdict.ik.flipped
+    assert "yaw + 180 deg" in verdict.ik.detail
+
+
+def test_min_gap_rejects_the_item_in_hand():
+    props = [proposal("here", (0.05, 0.0, 0.0)), proposal("there", (0.25, 0.0, 0.0))]
+    verdicts = select_grasps(props, STATE, XReach(), params=SelectParams(min_gap_m=0.12))
+    by = {v.candidate.object_id: v for v in verdicts}
+    assert by["here"].reject_kind == "near_start" and by["there"].chosen
+
+
+def test_same_inputs_same_verdicts_and_nothing_kept():
+    props = [proposal(f"o{i}", (0.03 * i, 0.01 * i, 0.0), score=0.1 * i, height_m=0.01 * i) for i in range(8)]
+    scene = GraspScene(failed=(FailedAttempt((0.06, 0.02, 0.0), "o2", 0.5),), attempts_by_object={"o3": 1})
+    first = select_grasps(props, STATE, XReach(), scene, SelectParams(choose=2))
+    again = select_grasps(list(reversed(props)), STATE, XReach(), scene, SelectParams(choose=2))
+    assert [(v.candidate.object_id, v.total, v.verdict) for v in first] == [(v.candidate.object_id, v.total, v.verdict) for v in again]
+    assert sum(v.chosen for v in first) == 2
+
+
+def test_a_kinematics_that_says_what_reachable_said_ranks_like_rank():
+    """select_grasps with IK as the reach check == rank() with reachable(): same order, totals and terms."""
+    _, inputs, context, weights, _ = next(case for case in cases() if case[0] == "belt_everything")
+
+    class Same:
+        def ik(self, pose, *, seed=None):
+            ok = pose.position.x < 0.25
+            return IkResult(ok=ok, failure=None if ok else IkFailure.OUT_OF_REACH)
+
+    # the reach stand-in reads the object centre; these proposals' grasp poses sit at it, drift and all (static here)
+    static = [GraspCandidate(**{**c.__dict__, "velocity_xyz": (0.0, 0.0, 0.0)}) for c in inputs]
+    plain = RankContext(now_s=context.now_s, tcp_xyz=context.tcp_xyz, allowed_classes=context.allowed_classes,
+                        class_priority=context.class_priority, failed=context.failed, attempts_by_object=context.attempts_by_object,
+                        reachable=lambda c: c.xyz[0] < 0.25, downstream_axis=context.downstream_axis)
+    old = rank(static, plain, weights)
+    new = select_grasps(static, RobotState(now_s=context.now_s, tcp_xyz=context.tcp_xyz), Same(),
+                        GraspScene(failed=context.failed, attempts_by_object=context.attempts_by_object,
+                                   downstream_axis=context.downstream_axis),
+                        SelectParams(weights=weights, allowed_classes=context.allowed_classes, class_priority=context.class_priority,
+                                     symmetric_jaws=False))
+    assert [r.candidate.object_id for r in old] == [v.candidate.object_id for v in new]
+    assert [r.total for r in old] == [v.total for v in new]
+    assert [r.rejected is None for r in old] == [v.rejected is None for v in new]
