@@ -1,0 +1,815 @@
+{
+ "static_defaults": {
+  "rows": [
+   {
+    "input": 8,
+    "object_id": "o8",
+    "total": 0.963109091432785,
+    "terms": {
+     "quality": 0.988,
+     "class_priority": 0.0,
+     "fifo": 0.42044934623648084,
+     "top": 0.14697297899210177,
+     "travel": -0.221498091160204,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.07081514263559358,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 2,
+    "object_id": "o2",
+    "total": 0.793703858655773,
+    "terms": {
+     "quality": 1.0,
+     "class_priority": 0.0,
+     "fifo": 0.483207519640716,
+     "top": 0.0,
+     "travel": -0.3,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.089503660984943,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 1,
+    "object_id": "o1",
+    "total": 0.6136591861210478,
+    "terms": {
+     "quality": 0.774,
+     "class_priority": 0.0,
+     "fifo": 0.21064105669605843,
+     "top": 0.2378820227657266,
+     "travel": -0.21017033817731812,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.09869355516341922,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 4,
+    "object_id": "o4",
+    "total": 0.5777967899217649,
+    "terms": {
+     "quality": 0.681,
+     "class_priority": 0.0,
+     "fifo": 0.47202627849843015,
+     "top": 0.03243330267155539,
+     "travel": -0.2455539120753869,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.06210887917283384,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 5,
+    "object_id": "o5",
+    "total": 0.5629158254647362,
+    "terms": {
+     "quality": 0.962,
+     "class_priority": 0.0,
+     "fifo": 0.11818256226468603,
+     "top": 0.035269755783149205,
+     "travel": -0.1861609378962247,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.06637555468687432,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 9,
+    "object_id": "o0",
+    "total": 0.5321875571401873,
+    "terms": {
+     "quality": 1.0,
+     "class_priority": 0.0,
+     "fifo": 0.021442917032610025,
+     "top": 0.12079405666441097,
+     "travel": -0.20862350680187483,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.10142590975495885,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 6,
+    "object_id": "o6",
+    "total": 0.42674861914891077,
+    "terms": {
+     "quality": 0.472,
+     "class_priority": 0.0,
+     "fifo": 0.5,
+     "top": 0.07629136920443717,
+     "travel": -0.26104120247898227,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.060501547576544135,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 3,
+    "object_id": "o3",
+    "total": 0.4093066638034067,
+    "terms": {
+     "quality": 0.284,
+     "class_priority": 0.0,
+     "fifo": 0.3524594255424914,
+     "top": 0.22126574982670846,
+     "travel": -0.1825663947537911,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.06585211681200205,
+     "crowding": -0.19999999999999998,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 0,
+    "object_id": "o0",
+    "total": 0.33893681782881513,
+    "terms": {
+     "quality": 0.429,
+     "class_priority": 0.0,
+     "fifo": 0.0,
+     "top": 0.23255593207299344,
+     "travel": -0.2547465520619993,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.06787256218217896,
+     "crowding": 0.0,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 11,
+    "object_id": "o2",
+    "total": 0.2491248219265335,
+    "terms": {
+     "quality": 0.474,
+     "class_priority": 0.0,
+     "fifo": 0.22532563246531537,
+     "top": 0.1373090750371777,
+     "travel": -0.1966887693490476,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.09082111622691194,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 10,
+    "object_id": "o1",
+    "total": 0.1973582056000094,
+    "terms": {
+     "quality": 0.337,
+     "class_priority": 0.0,
+     "fifo": 0.1304452795103417,
+     "top": 0.3,
+     "travel": -0.21864300406017714,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.05144406985015518,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   },
+   {
+    "input": 7,
+    "object_id": "o7",
+    "total": 0.07306534857341059,
+    "terms": {
+     "quality": 0.415,
+     "class_priority": 0.0,
+     "fifo": 0.023026903087713338,
+     "top": 0.2283770366472368,
+     "travel": -0.2140127102215381,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.07932588094000145,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   }
+  ],
+  "calls": {}
+ },
+ "belt_everything": {
+  "rows": [
+   {
+    "input": 13,
+    "object_id": "o13",
+    "total": 1.4188676804897935,
+    "terms": {
+     "quality": 0.9,
+     "class_priority": 0.2,
+     "fifo": 0.48468042447218285,
+     "top": 0.2,
+     "travel": -0.3324701598410093,
+     "near_failure": -9.250808046844257e-06,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.08333333333333333,
+     "time_margin": 0.35
+    },
+    "rejected": null
+   },
+   {
+    "input": 14,
+    "object_id": "o14",
+    "total": 0.7722252145602885,
+    "terms": {
+     "quality": 0.7119000000000001,
+     "class_priority": 0.1,
+     "fifo": 0.6,
+     "top": 0.06032521501993163,
+     "travel": -0.5,
+     "near_failure": -4.596432440006874e-10,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.25,
+     "time_margin": 0.35
+    },
+    "rejected": null
+   },
+   {
+    "input": 17,
+    "object_id": "o0",
+    "total": 0.4670265797693915,
+    "terms": {
+     "quality": 0.46440000000000003,
+     "class_priority": 0.2,
+     "fifo": 0.3595687396048783,
+     "top": 0.0,
+     "travel": -0.3040782909136187,
+     "near_failure": -0.05286386892186812,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.25,
+     "time_margin": 0.35
+    },
+    "rejected": null
+   },
+   {
+    "input": 4,
+    "object_id": "o4",
+    "total": 0.0867110506693748,
+    "terms": {
+     "quality": 0.135,
+     "class_priority": 0.4,
+     "fifo": 0.5751609237277446,
+     "top": 0.13785984533077097,
+     "travel": -0.3778234704479621,
+     "near_failure": -4.613424477323154e-10,
+     "same_object": -0.4,
+     "staleness": -0.3,
+     "crowding": -0.25,
+     "time_margin": 0.16651375252016373
+    },
+    "rejected": null
+   },
+   {
+    "input": 2,
+    "object_id": "o2",
+    "total": 0.0033853121295057556,
+    "terms": {
+     "quality": 0.1107,
+     "class_priority": 0.1,
+     "fifo": 0.22898794177468837,
+     "top": 0.03774965642289198,
+     "travel": -0.27405172284261986,
+     "near_failure": -5.632254547322325e-07,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.25,
+     "time_margin": 0.35
+    },
+    "rejected": null
+   },
+   {
+    "input": 16,
+    "object_id": "o16",
+    "total": -0.003514284176167482,
+    "terms": {
+     "quality": 0.0,
+     "class_priority": 0.4,
+     "fifo": 0.0,
+     "top": 0.19074905347064747,
+     "travel": -0.39426233038736236,
+     "near_failure": -1.0072594526016803e-06,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.25,
+     "time_margin": 0.35
+    },
+    "rejected": null
+   },
+   {
+    "input": 8,
+    "object_id": "o8",
+    "total": 0.9532788005322412,
+    "terms": {
+     "quality": 0.7704,
+     "class_priority": 0.4,
+     "fifo": 0.6,
+     "top": 0.0662121338655746,
+     "travel": -0.5,
+     "near_failure": -5.694628057289714e-65,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.08333333333333333,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 19,
+    "object_id": "o2",
+    "total": 0.8133357323828062,
+    "terms": {
+     "quality": 0.8433,
+     "class_priority": 0.0,
+     "fifo": 0.5881789867906708,
+     "top": 0.18081602823483547,
+     "travel": -0.3879899830390727,
+     "near_failure": -3.091963042261184e-11,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.25,
+     "time_margin": 0.13903070042729213
+    },
+    "rejected": "class 'cup' not allowed"
+   },
+   {
+    "input": 3,
+    "object_id": "o3",
+    "total": 0.7926769730820671,
+    "terms": {
+     "quality": 0.9,
+     "class_priority": 0.0,
+     "fifo": 0.6,
+     "top": 0.2,
+     "travel": -0.45443632042426396,
+     "near_failure": -5.089131217311314e-19,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.16666666666666666,
+     "time_margin": 0.013779960172997706
+    },
+    "rejected": "class 'cup' not allowed"
+   },
+   {
+    "input": 10,
+    "object_id": "o10",
+    "total": 0.6693258703940227,
+    "terms": {
+     "quality": 0.30600000000000005,
+     "class_priority": 0.1,
+     "fifo": 0.5966592037273559,
+     "top": 0.2,
+     "travel": -0.5,
+     "near_failure": -3.8871567478580065e-20,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.08333333333333333,
+     "time_margin": 0.35
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 6,
+    "object_id": "o6",
+    "total": 0.6347436801403804,
+    "terms": {
+     "quality": 0.8271000000000001,
+     "class_priority": 0.1,
+     "fifo": 0.6,
+     "top": 0.15764368014038033,
+     "travel": -0.5,
+     "near_failure": -6.210271717164797e-24,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.25,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 5,
+    "object_id": "o5",
+    "total": 0.6176609135761894,
+    "terms": {
+     "quality": 0.7317,
+     "class_priority": 0.2,
+     "fifo": 0.6,
+     "top": 0.05262758024285599,
+     "travel": -0.5,
+     "near_failure": -2.062390947003399e-27,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.16666666666666666,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 1,
+    "object_id": "o1",
+    "total": 0.49999999999999994,
+    "terms": {
+     "quality": 0.9,
+     "class_priority": 0.2,
+     "fifo": 0.6,
+     "top": 0.2,
+     "travel": -0.5,
+     "near_failure": -1.4344559329085442e-24,
+     "same_object": -0.6000000000000001,
+     "staleness": -0.3,
+     "crowding": 0.0,
+     "time_margin": 0.0
+    },
+    "rejected": "will leave the reach 0.57 s before the arm gets there"
+   },
+   {
+    "input": 12,
+    "object_id": "o12",
+    "total": 0.4577249565152391,
+    "terms": {
+     "quality": 0.2187,
+     "class_priority": 0.4,
+     "fifo": 0.6,
+     "top": 0.1223582898485724,
+     "travel": -0.5,
+     "near_failure": -1.1160656618448161e-26,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.08333333333333333,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 15,
+    "object_id": "o15",
+    "total": 0.351361658440673,
+    "terms": {
+     "quality": 0.3528,
+     "class_priority": 0.0,
+     "fifo": 0.4747299036679421,
+     "top": 0.0,
+     "travel": -0.4577151480110932,
+     "near_failure": -1.1065971146964771e-07,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": 0.0,
+     "time_margin": 0.28154701344353555
+    },
+    "rejected": "class 'cup' not allowed"
+   },
+   {
+    "input": 0,
+    "object_id": "o0",
+    "total": 0.32930805574275035,
+    "terms": {
+     "quality": 0.2079,
+     "class_priority": 0.4,
+     "fifo": 0.6,
+     "top": 0.1714080557427503,
+     "travel": -0.5,
+     "near_failure": -6.227624829935022e-55,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": -0.25,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 11,
+    "object_id": "o11",
+    "total": 0.17970027836833766,
+    "terms": {
+     "quality": 0.2088,
+     "class_priority": 0.0,
+     "fifo": 0.6,
+     "top": 0.17090027836833765,
+     "travel": -0.5,
+     "near_failure": -1.9357915041860677e-41,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": 0.0,
+     "time_margin": 0.0
+    },
+    "rejected": "class 'cup' not allowed"
+   },
+   {
+    "input": 9,
+    "object_id": "o9",
+    "total": 0.005007980621860166,
+    "terms": {
+     "quality": 0.0,
+     "class_priority": 0.2,
+     "fifo": 0.6,
+     "top": 0.005007980621860166,
+     "travel": -0.5,
+     "near_failure": -1.556625495133374e-43,
+     "same_object": -0.0,
+     "staleness": -0.3,
+     "crowding": 0.0,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 18,
+    "object_id": "o1",
+    "total": -0.6635352329373987,
+    "terms": {
+     "quality": 0.0,
+     "class_priority": 0.1,
+     "fifo": 0.6,
+     "top": 0.1971988388530688,
+     "travel": -0.5,
+     "near_failure": -7.225208119555776e-18,
+     "same_object": -0.6000000000000001,
+     "staleness": -0.29406740512380075,
+     "crowding": -0.16666666666666666,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 7,
+    "object_id": "o7",
+    "total": -0.7833333333333334,
+    "terms": {
+     "quality": 0.0,
+     "class_priority": 0.0,
+     "fifo": 0.6,
+     "top": 0.2,
+     "travel": -0.5,
+     "near_failure": -6.708761845513786e-17,
+     "same_object": -0.7000000000000001,
+     "staleness": -0.3,
+     "crowding": -0.08333333333333333,
+     "time_margin": 0.0
+    },
+    "rejected": "class 'cup' not allowed"
+   }
+  ],
+  "calls": {
+   "reachable": [
+    "o0",
+    "o1",
+    "o2",
+    "o4",
+    "o5",
+    "o6",
+    "o8",
+    "o9",
+    "o10",
+    "o12",
+    "o13",
+    "o14",
+    "o16",
+    "o0",
+    "o1"
+   ],
+   "arm_eta_s": [
+    "o0",
+    "o1",
+    "o2",
+    "o3",
+    "o4",
+    "o5",
+    "o6",
+    "o7",
+    "o8",
+    "o9",
+    "o10",
+    "o11",
+    "o12",
+    "o13",
+    "o14",
+    "o15",
+    "o16",
+    "o0",
+    "o1",
+    "o2"
+   ]
+  }
+ },
+ "all_unreachable": {
+  "rows": [
+   {
+    "input": 2,
+    "object_id": "o2",
+    "total": 1.1464792041845013,
+    "terms": {
+     "quality": 0.862,
+     "class_priority": 0.0,
+     "fifo": 0.5,
+     "top": 0.03435520877155343,
+     "travel": -0.24987600458705211,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.0,
+     "crowding": 0.0,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 3,
+    "object_id": "o3",
+    "total": 1.0615548212228707,
+    "terms": {
+     "quality": 0.903,
+     "class_priority": 0.0,
+     "fifo": 0.46470706266822537,
+     "top": 0.2458292608877736,
+     "travel": -0.24613629320842217,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.0058452091247061504,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 6,
+    "object_id": "o1",
+    "total": 1.0578076912078915,
+    "terms": {
+     "quality": 1.0,
+     "class_priority": 0.0,
+     "fifo": 0.4907593256584291,
+     "top": 0.16704836554946237,
+     "travel": -0.3,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.0,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 5,
+    "object_id": "o0",
+    "total": 0.6466218913716696,
+    "terms": {
+     "quality": 0.371,
+     "class_priority": 0.0,
+     "fifo": 0.48982691633319614,
+     "top": 0.05194129899379449,
+     "travel": -0.24473724208154757,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.02140908187377348,
+     "crowding": 0.0,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 7,
+    "object_id": "o2",
+    "total": 0.5660822636402404,
+    "terms": {
+     "quality": 0.475,
+     "class_priority": 0.0,
+     "fifo": 0.3313437256748567,
+     "top": 0.12464104320715723,
+     "travel": -0.1649025052417735,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.0,
+     "crowding": -0.19999999999999998,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 1,
+    "object_id": "o1",
+    "total": 0.33776227413815946,
+    "terms": {
+     "quality": 0.356,
+     "class_priority": 0.0,
+     "fifo": 0.2482380626578332,
+     "top": 0.0,
+     "travel": -0.16647578851967373,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.0,
+     "crowding": -0.09999999999999999,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 0,
+    "object_id": "o0",
+    "total": -0.06400123226040878,
+    "terms": {
+     "quality": 0.0,
+     "class_priority": 0.0,
+     "fifo": 0.0,
+     "top": 0.3,
+     "travel": -0.12505467158479872,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.03894656067561007,
+     "crowding": -0.19999999999999998,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   },
+   {
+    "input": 4,
+    "object_id": "o4",
+    "total": -0.11191525253402107,
+    "terms": {
+     "quality": 0.104,
+     "class_priority": 0.0,
+     "fifo": 0.16399203744987795,
+     "top": 0.10118446728722356,
+     "travel": -0.1810917572711226,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.0,
+     "crowding": -0.3,
+     "time_margin": 0.0
+    },
+    "rejected": "unreachable (IK fails)"
+   }
+  ],
+  "calls": {
+   "reachable": [
+    "o0",
+    "o1",
+    "o2",
+    "o3",
+    "o4",
+    "o0",
+    "o1",
+    "o2"
+   ]
+  }
+ },
+ "empty": {
+  "rows": [],
+  "calls": {}
+ },
+ "one": {
+  "rows": [
+   {
+    "input": 0,
+    "object_id": "o0",
+    "total": 0.062,
+    "terms": {
+     "quality": 0.362,
+     "class_priority": 0.0,
+     "fifo": 0.0,
+     "top": 0.0,
+     "travel": -0.3,
+     "near_failure": -0.0,
+     "same_object": -0.0,
+     "staleness": -0.0,
+     "crowding": 0.0,
+     "time_margin": 0.0
+    },
+    "rejected": null
+   }
+  ],
+  "calls": {}
+ }
+}
