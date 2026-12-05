@@ -77,24 +77,29 @@ pick plans.
   (an object drawn uniformly, a grasp on it by score x quality, recent repeats down-weighted) over the far half of the
   tray, wall-free grasps only, 120 mm from the start (`min_gap_m`), the head prechecked by a whole plan.
 
-## What the census found (20 recorded looks per arm, h2h seed 7)
+## What the census found (the sim mount: the five-bar 150 mm lower, J1 at its CAD stops +-89.98 deg)
 
-- **Five-bar: 149 of 367 proposals (41 %) fail IK at their grasp pose, every one on J1's pan range [-30, 0] deg**
-  (`full_arm_pan.J1_PAN_RANGE_RAD`, PEP 0048, 2026-11-13: "one gravity side"): 124 need J1 > 0 (median +15, up to +27
-  deg), 25 need J1 < -30 (to -36 deg). 43 of the 218 that pass do so only through the jaw-symmetric twin. The run's own
-  reach map (the whole pick core) accepts 154; 152 of those are IK-OK here, so ~66 more die on the planner's descent /
-  lift / fit checks, not on the grasp pose.
+Looks from pick_loop_agent's 2026-12-05 head-to-head (`h2hf_fivebar_seed*`, `--oracle-look --select-grasps`, the default sim mount
+since b1254fc); the oracle's grasps rebuilt from the recorded item poses (every planned grasp reproduced within ~1 mm).
+
+- **Five-bar, 20 looks (seed 7's 17 + seed 3's first 3): 108 of 600 proposals (18 %) fail IK at their grasp pose.**
+  98 (16 %) are the five-bar hitting itself: "(j2, c1) ... is outside the valid region: collision l2_tube x j1_drive" (J2 at
+  158-167 deg, L2's tube into J1's drive, up to 30 mm deep), on the tray edge nearest the arm; 6 out of reach (the far corner);
+  4 joint limits. 16 of the 492 that pass do so only through the jaw-symmetric twin. All 69 looks of the four seeds: 333 of 2070
+  fail (16 %): 296 collision, 31 out of reach, 6 joint limit.
+- The run's own reach map (the whole pick core) accepts 379 of the 600; 378 of those are IK-OK here, so ~114 IK-OK proposals
+  still die on the planner's descent / lift / fit checks.
+- J1's old [-30, 0] deg range (PEP 0048), which rejected 41 % before the mount, is gone: 2 proposals now reach J1's CAD stops.
 - **UR5e: 2239 of 2239 pass**, matching the cell's own `ik_on_branch` on every one.
-- **Detector scores are not in [0, 1]**: UR median 1.9 (72 % over 1, max 27.6), five-bar 34 of 367 over 1 (max 28.7), so
-  the quality term saturates at 1 and stops telling grasps apart.
+- **Detector scores are not in [0, 1]** on the camera detectors (UR median 1.9, max 27.6), so the quality term saturates; the
+  oracle scores every grasp 1.
 
 ## Ideas to improve it
 
 1. **Normalise the detector score per detector** (rank or a fitted squash) before the quality term; today a 2.0 and a 27.6
    are both 1.0 and the five-bar's one huge score always wins.
-2. **Question J1's [-30, 0] deg pan range** before anything else on the five-bar: it alone rejects 41 % of proposals; the
-   CAD stops are +-90 deg and the bench admits [-90, 0]. Widening it to the other gravity side is a PEP-sized decision for
-   Zach, not a policy weight.
+2. **The five-bar's next limit is its own L2 tube against J1's drive** (16 % of proposals at the sim mount); the tray edge
+   nearest the arm is where it bites, so a placement or mount change moves it, not a policy weight.
 3. **Grow `Kinematics` from "the grasp pose" to "the pick core"** (above, grasp, lift) as an optional second method, so the
    66 grasp-pose-OK-but-core-refused five-bar proposals are rejected with their reason in the same table instead of by a
    reach-map lookup or a precheck.
@@ -112,11 +117,12 @@ pick plans.
 ```
 
 `--looks FOLDER` loads any folder of `robot_skills/grasp_look/1` JSON (the stock set is `examples/grasp_selection/looks/`:
-four five-bar and two UR5e looks from the h2h seed-7 runs). New looks: `tools/extract_fivebar_looks.py` and
+four five-bar looks from the sim-mount runs `h2hf_fivebar_seed3/7` and two UR5e looks from `h2h_ur5e_seed7`). A five-bar look
+carries its run's J1 range (`kinematics.j1_range_rad`, from pick_loop_agent's `sim_envelope`), applied by its `widen_j1`. New looks: `tools/extract_fivebar_looks.py` and
 `tools/extract_ur5e_looks.py` (each docstring has its environment). `ik_census.py LOOKS` prints the failure breakdown.
 
 How the looks were made: the runs did not record the proposals' scores or widths, so each extractor re-runs the arm's own
 detector read-only on the recorded frame. UR5e: the cell's 128 x 96 depth is the whole detector input; every recorded
-proposal is reproduced to the micrometre. Five-bar: the run's items-hidden background render was not recorded, so the
-background is the bound belt plane through the recorded camera; rebuilt proposals sit a median 4 mm (p90 30 mm) from the
-recorded ones.
+proposal is reproduced to the micrometre. Five-bar: the sim-mount runs use pick_loop_agent's oracle look, rebuilt from the
+recorded item poses with its own `grasp_of` (every planned grasp within ~1 mm); camera runs still go through its heightmap
+detector with the belt plane as the background (a median 4 mm off).

@@ -17,6 +17,7 @@ for f in sidebar_resize.py waypoint_markers.py; do
     && mv "$helpers/$f.new" "$helpers/$f" || true
 done
 export BAM_TRAJ_GEN_EXAMPLES="$helpers"
-export PYTHONPATH="$skills/src:${ROBOT_REACH_SRC:-/home/bam/robot_reach/src}${PYTHONPATH:+:$PYTHONPATH}"
+# pick_loop_agent: the five-bar sim's own J1 range (sim_envelope.widen_j1), read-only
+export PYTHONPATH="$skills/src:${ROBOT_REACH_SRC:-/home/bam/robot_reach/src}:${PICK_LOOP_AGENT_SRC:-/home/bam/pick_loop_agent/src}${PYTHONPATH:+:$PYTHONPATH}"
 export MUJOCO_GL="${MUJOCO_GL:-egl}" PYTHONDONTWRITEBYTECODE=1
 exec env -u VIRTUAL_ENV "$rack/.venv/bin/python" -P "$here/viewer.py" "$@"

@@ -6,7 +6,8 @@ They belong in the arm's package (the five-bar's next to its planner in pick_loo
 once someone owns that move; until then the viewer and the census import them from here.
 
 * `FivebarKinematics` (bam_fb_v2): the planner's own single-pose IK, ``repick.RepickPlanner.pose`` (full_arm_pan.solve at the open
-  claw, then ``RepickLimits.problems``: J1's pan range, the five-bar's envelope and fold, W1-W3, the claw cap, the bundle's
+  claw, then ``RepickLimits.problems``: J1's range - the look's run's, set by pick_loop_agent's sim_envelope.widen_j1 (the sim
+  mount: J1 at its CAD stops +-89.98 deg) - the five-bar's envelope and fold, W1-W3, the claw cap, the bundle's
   self-collision rules) on the deployment's bench. Its refusal words are mapped to an `IkFailure`; the joints come back as bam_fb_v2
   URDF joints (BundleOracle.urdf_q), so the viewer poses the light URDF. Needs the rack venv (bam_rack_twin, bam_fivebar).
 * `Ur5eKinematics` (UR5e + 2F-85, pick20's cell): robot_reach's closed-form UR5e IK (all 8 branches) through the cell's measured mount
@@ -41,9 +42,11 @@ def fivebar_failure(why: str) -> IkFailure:
         return IkFailure.OUT_OF_REACH
     if text.startswith("W3 "):
         return IkFailure.WRIST_YAW_WRAP  # the wrist's yaw joint past its stops: the yaw it must turn to wraps past the range
-    if "self-collision" in text:
+    # the bundle's rules ("self-collision possible") and bam_fivebar's admit region, whose edge is two links meeting ("(j2, c1) ... is
+    # outside the valid region: collision l1_tube x j2_drive"): both are the arm hitting itself
+    if "self-collision" in text or "collision" in text:
         return IkFailure.COLLISION
-    if re.match(r"^(J1|W1|W2|j2|j3|fold margin|claw|J2|C1)\b", text) or "outside [" in text or " past " in text:
+    if re.match(r"^(J1|W1|W2|j2|j3|fold margin|claw|J2|C1)\b", text) or "outside [" in text or " past " in text or "valid region" in text:
         return IkFailure.JOINT_LIMIT
     return IkFailure.NO_SOLUTION
 
@@ -53,7 +56,14 @@ class FivebarKinematics:
 
     robot = "bam_fivebar"
 
-    def __init__(self) -> None:
+    def __init__(self, j1_range_rad: Sequence[float] | None = None) -> None:
+        """``j1_range_rad``: J1's range the look's run planned with (the look's ``kinematics.j1_range_rad``); None = the module's.
+        WHY through pick_loop_agent's widen_j1 (sim_envelope; the coordinator, 2026-12-05: "take its physical limits"): the sim mount's
+        J1 at its CAD stops is that repo's switch, and it sets both the planner's range and the bench model's - the same as a run."""
+        if j1_range_rad is not None:
+            from pick_loop_agent.sim_envelope import widen_j1
+
+            widen_j1(float(j1_range_rad[0]), float(j1_range_rad[1]))
         from bam_rack_twin.hardware import full_arm as fa
         from bam_rack_twin.hardware import full_arm_pan as fp
         from bam_rack_twin.hardware import repick as rp
@@ -179,9 +189,13 @@ def kinematics_for(doc: dict, cache: dict | None = None):
     cache = {} if cache is None else cache
     robot = doc["robot"]
     if robot == "bam_fivebar":
-        key = robot
+        j1 = (doc.get("kinematics") or {}).get("j1_range_rad")
+        key = (robot, None if j1 is None else tuple(round(float(v), 9) for v in j1))
         if key not in cache:
-            cache[key] = FivebarKinematics()
+            # WHY one range per process: widen_j1 sets module-level limits; a folder mixing two mounts would judge both by the last
+            if any(k[0] == robot and k != key for k in cache if isinstance(k, tuple)):
+                raise ValueError("five-bar looks with different J1 ranges in one process: load one mount's looks at a time")
+            cache[key] = FivebarKinematics(j1)
     elif robot == "ur5e_robotiq":
         key = (robot, repr(doc["kinematics"]["world_from_dh_base"]), repr(doc["kinematics"]["tool0_from_tcp"]))
         if key not in cache:
