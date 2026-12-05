@@ -35,11 +35,37 @@ Viewer: `examples/grasp_selection/run_viewer.sh` (see its README section below).
 
 | step | rule | source |
 |---|---|---|
-| 1. hard filters (first fail wins) | class not allowed -> IK at the grasp pose (+ twin) -> leaves the reach before the arm arrives -> within `min_gap_m` of where the pick starts | `_select_rejection` |
+| 1. hard filters (first fail wins) | class not allowed -> IK at the grasp pose (+ twin) -> a refused plan at the same spot and jaw line (`scene.refused`) -> leaves the reach before the arm arrives -> within `min_gap_m` of where the pick starts | `_select_rejection` |
 | 2. ten terms, each in [-1, 1], weighted | quality (detector score clamped to [0, 1]) 1.0, class priority 0.5, fifo (downstream) 0.5, top (height) 0.3, travel -0.3, near a past miss -1.0, same object tried -0.7, staleness -0.2, crowding -0.3, belt time margin 0.3 | `RankWeights`, `_ranked` |
 | 3. relative terms | fifo, top, travel normalise over the proposals that passed step 1 | `_ranked` |
 | 4. order | rejected last, then total, ties by object id then input order | `_ranked` |
 | 5. chosen | the first `choose` passing rows | `select_grasps` |
+
+## Refused plans: an input, because the function keeps nothing
+
+The planner's trajectory step can refuse a grasp IK passed (a transit through the pile, a tray wall on the descent). select_grasps
+remembers nothing, so unless the caller says so, the same grasp comes back first on the next look. That stalled the UR5e on
+pick_loop_agent bd55452 (seed 5: 2.8 attempts/min, 4,956 identical "claw at t=0.46s z=1.028 under scene top 1.035 [transit]").
+The caller feeds each refusal back:
+
+```python
+from robot_skills.pick_loop import GraspScene, RefusedPlan
+from robot_skills.pick_loop.grasp_select import grasp_yaw
+
+refusal = RefusedPlan(xyz=candidate.xyz,                     # the refused proposal's GraspCandidate.xyz (base frame, m)
+                      t_s=start.stamp_s,                     # when, on RobotState.now_s's clock (s)
+                      reason=result.message,                 # the planner's words, shown in the verdict
+                      yaw_rad=grasp_yaw(candidate.grasp.pose))  # its jaw line; None = every yaw at that spot
+scene = GraspScene(failed=..., attempts_by_object=..., refused=tuple(recent_refusals))
+```
+
+A proposal within `SelectParams.refused_radius_m` (0.02 m, 3D) of a refusal's `xyz`, its grasp frame's x axis within
+`refused_yaw_deg` (20 deg, mod 180) of `yaw_rad`, and the refusal younger than `refused_memory_s` (10 s) is rejected
+(`reject_kind == "refused"`, reason "its plan was refused N s ago: <reason>"); the next-best grasp wins. Refusals older
+than the memory are ignored, so the caller may keep a plain rolling list. Matching is by place, not object id (ids change per
+look). Proof: `examples/grasp_selection/tools/refusal_stall.py` on the recorded seed-5 world at t = 60 s reproduces the run's
+exact refusal on 8 of 8 looks without feedback; with it, look 2 chooses a different grasp (301, 68, 972 mm) and its whole
+pick plans.
 
 ## What each arm bound before (left unchanged in pick_loop_agent)
 

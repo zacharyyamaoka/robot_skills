@@ -172,3 +172,47 @@ def test_a_kinematics_that_says_what_reachable_said_ranks_like_rank():
     assert [r.candidate.object_id for r in old] == [v.candidate.object_id for v in new]
     assert [r.total for r in old] == [v.total for v in new]
     assert [r.rejected is None for r in old] == [v.rejected is None for v in new]
+
+
+# ---------------------------------------------------------------------------------------------------- refused plans fed back
+# WHY (coordinator, 2026-12-05: pick_loop_agent bd55452, the UR5e on select_grasps stalled on seed 5 with 4,448 identical
+# "claw under scene top [transit]" refusals): the function keeps nothing, so a grasp whose plan the trajectory step refused
+# came back first on every look. The refusal is now an INPUT (GraspScene.refused) and a matching proposal is rejected.
+
+from robot_skills.pick_loop.grasp_select import RefusedPlan, grasp_yaw  # noqa: E402
+
+
+def _loop(looks: int, feed_back: bool) -> list[str]:
+    """A stand-in loop: each look ranks the same two proposals; the planner refuses A's path every time."""
+    props = [proposal("A", (0.20, 0.0, 0.0), score=0.9), proposal("B", (0.10, 0.0, 0.0), score=0.5)]
+    refused, chosen = [], []
+    for k in range(looks):
+        now = 1.0 + 0.2 * k
+        verdicts = select_grasps(props, RobotState(now_s=now, tcp_xyz=(0.0, 0.0, 0.3)), XReach(),
+                                 GraspScene(refused=tuple(refused) if feed_back else ()))
+        best = next(v for v in verdicts if v.chosen).candidate
+        chosen.append(best.object_id)
+        if best.object_id == "A":  # the trajectory step refuses A's transit, every time
+            refused.append(RefusedPlan(xyz=best.xyz, t_s=now, reason="collision: claw under scene top [transit]",
+                                       yaw_rad=grasp_yaw(best.grasp.pose)))
+    return chosen
+
+
+def test_a_refused_plan_fed_back_lets_the_next_best_grasp_win():
+    assert _loop(6, feed_back=False) == ["A"] * 6  # the stall, reproduced
+    assert _loop(6, feed_back=True) == ["A", "B", "B", "B", "B", "B"]
+
+
+def test_a_refusal_rejects_by_place_and_yaw_and_expires():
+    props = [proposal("A", (0.20, 0.0, 0.0), score=0.9), proposal("B", (0.10, 0.0, 0.0), score=0.5)]
+    state = RobotState(now_s=5.0, tcp_xyz=(0.0, 0.0, 0.3))
+    near = RefusedPlan(xyz=(0.205, 0.0, 0.0), t_s=4.0, reason="collision [transit]", yaw_rad=math.pi)  # same jaw line (mod 180 deg)
+    by = {v.candidate.object_id: v for v in select_grasps(props, state, XReach(), GraspScene(refused=(near,)))}
+    assert by["A"].reject_kind == "refused" and "collision [transit]" in by["A"].rejected and by["B"].chosen
+    turned = RefusedPlan(xyz=(0.20, 0.0, 0.0), t_s=4.0, yaw_rad=math.radians(90.0))  # another jaw line may plan
+    old = RefusedPlan(xyz=(0.20, 0.0, 0.0), t_s=5.0 - SelectParams().refused_memory_s - 0.1)
+    for refusal in (turned, old):
+        verdicts = select_grasps(props, state, XReach(), GraspScene(refused=(refusal,)))
+        assert verdicts[0].candidate.object_id == "A" and verdicts[0].chosen
+    anyyaw = RefusedPlan(xyz=(0.20, 0.0, 0.0), t_s=4.0)  # yaw_rad None: every yaw at that spot
+    assert select_grasps(props, state, XReach(), GraspScene(refused=(anyyaw,)))[0].candidate.object_id == "B"

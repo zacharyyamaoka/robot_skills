@@ -14,7 +14,7 @@ mode (`IkFailure`) instead of a bool.
 What it does, in order (docs/GRASP_POLICY.md has the table):
 1. hard filters, the first that fails is the reason: class not allowed -> IK at the grasp pose (``params.check_grasp_ik``;
    the jaw-symmetric twin, the pose turned 180 deg about its approach axis, when ``params.symmetric_jaws`` and the pose
-   itself fails) -> leaves the reach before the arm arrives (a belt) -> too near where the pick starts
+   itself fails) -> a plan refused at the same spot and jaw line within ``params.refused_memory_s`` (``scene.refused``) -> leaves the reach before the arm arrives (a belt) -> too near where the pick starts
    (``params.min_gap_m``);
 2. ten normalised terms, each weighted (`RankWeights`), summed; the relative ones (fifo, top, travel) normalise over the
    proposals that passed step 1;
@@ -82,10 +82,27 @@ class RobotState:
 
 
 @dataclass(frozen=True)
+class RefusedPlan:
+    """A grasp whose MOTION the planner refused (not a miss: the arm never went). ``xyz``: the refused proposal's ``xyz`` (base
+    frame, as GraspCandidate.xyz); ``t_s``: when, on RobotState.now_s's clock; ``reason``: the planner's words (PlanResult.message);
+    ``yaw_rad``: ``grasp_yaw`` of its grasp pose (None: every yaw at that spot)."""
+
+    xyz: Vector
+    t_s: float
+    reason: str = ""
+    yaw_rad: float | None = None
+    object_id: str = ""
+
+
+@dataclass(frozen=True)
 class GraspScene:
-    """What the world adds beyond the proposals: past misses, tries per object, the belt."""
+    """What the world adds beyond the proposals: past misses, tries per object, refused plans, the belt."""
 
     failed: tuple[FailedAttempt, ...] = ()
+    # WHY (pick_loop_agent bd55452, 2026-12-05: the UR5e stalled on 2 of 4 seeds, 4,448 identical "[transit]" refusals on seed 5):
+    # select_grasps keeps nothing, so the caller feeds back the plans its trajectory step refused; a proposal at the same spot and
+    # jaw line is rejected for SelectParams.refused_memory_s and the next-best grasp wins
+    refused: tuple[RefusedPlan, ...] = ()
     attempts_by_object: Mapping[str, int] = field(default_factory=dict)
     downstream_axis: Vector = (1.0, 0.0, 0.0)  # belt direction
     exit_coordinate_m: float | None = None  # along downstream_axis; None = static
@@ -129,6 +146,9 @@ class SelectParams:
     min_gap_m: float | None = None  # reject a grasp this near (xy) where the pick starts: the item in hand (UR 0.12, five-bar NEXT_GAP_M)
     arm_speed_m_s: float | None = None  # the arm's ETA = straight-line distance / this (belt time margin); None = 0
     choose: int = 1  # how many passing rows are marked chosen
+    refused_radius_m: float = 0.02  # a proposal this near (3D) a refused plan's grasp is the same grasp
+    refused_yaw_deg: float = 20.0  # ... and this near its jaw line (mod 180 deg; a refusal with no yaw matches every yaw)
+    refused_memory_s: float = 10.0  # ... rejected for this long after the refusal (the pile moves; the plan may pass later)
 
 
 # ---------------------------------------------------------------------------------------------------- kinematics
@@ -190,7 +210,7 @@ class GraspVerdict:
     raw_terms: Mapping[str, float]  # the same terms before their weights, each in [-1, 1]
     chosen: bool
     rejected: str | None = None  # the hard filter's reason, None when it passed
-    reject_kind: str | None = None  # "class" | "ik" | "leaves_reach" | "near_start"
+    reject_kind: str | None = None  # "class" | "ik" | "refused" | "leaves_reach" | "near_start"
     ik: IkResult | None = None  # check_grasp_ik on: this grasp pose's IK answer
     time_margin_s: float | None = None  # belt only: seconds between the arm arriving and the item leaving the reach
     xyz_now: Vector = (0.0, 0.0, 0.0)  # the object centre at robot_state.now_s
@@ -231,7 +251,7 @@ def select_grasps(
     for index, cand in enumerate(proposals):
         if params.check_grasp_ik:
             iks[index] = _ik_of(cand, now_xyz[index], robot_state, kinematics, params.symmetric_jaws)
-        reasons.append(_select_rejection(cand, iks[index], margins[index], now_xyz[index], robot_state, params))
+        reasons.append(_select_rejection(cand, iks[index], margins[index], now_xyz[index], robot_state, params, scene))
     rows = _ranked(
         proposals, now_xyz, margins, [None if r is None else r[1] for r in reasons], now_s=robot_state.now_s,
         tcp_xyz=robot_state.tcp_xyz, class_priority=params.class_priority, failed=scene.failed,
@@ -278,12 +298,40 @@ def _with(result: IkResult, **changes) -> IkResult:
     return replace(result, **changes)
 
 
+def grasp_yaw(pose: Pose) -> float:
+    """The grasp frame's x axis as a heading in the base xy plane (rad): what RefusedPlan.yaw_rad holds, compared mod 180 deg."""
+    m = pose.to_matrix()
+    return math.atan2(float(m[1][0]), float(m[0][0]))
+
+
+def _refusal_of(cand: GraspCandidate, refused: Sequence[RefusedPlan], now_s: float, params: SelectParams) -> RefusedPlan | None:
+    """The newest refusal within memory at this proposal's spot and jaw line, or None."""
+    if not refused:
+        return None
+    yaw = None
+    for refusal in sorted(refused, key=lambda r: -r.t_s):
+        if not 0.0 <= now_s - refusal.t_s <= params.refused_memory_s:
+            continue
+        if _distance(cand.xyz, refusal.xyz) > params.refused_radius_m:
+            continue
+        if refusal.yaw_rad is not None:
+            yaw = grasp_yaw(cand.grasp.pose) if yaw is None else yaw
+            if abs(math.remainder(yaw - refusal.yaw_rad, math.pi)) > math.radians(params.refused_yaw_deg):
+                continue
+        return refusal
+    return None
+
+
 def _select_rejection(cand: GraspCandidate, ik: IkResult | None, margin_s: float | None, xyz_now: Vector, state: RobotState,
-                      params: SelectParams) -> tuple[str, str] | None:
+                      params: SelectParams, scene: GraspScene | None = None) -> tuple[str, str] | None:
     if params.allowed_classes is not None and cand.class_id not in params.allowed_classes:
         return "class", f"class {cand.class_id!r} not allowed"
     if ik is not None and not ik.ok:
         return "ik", f"unreachable: {ik.label}" + (f" ({ik.detail})" if ik.detail else "")
+    refusal = _refusal_of(cand, scene.refused if scene is not None else (), state.now_s, params)
+    if refusal is not None:
+        age = state.now_s - refusal.t_s
+        return "refused", f"its plan was refused {age:.1f} s ago" + (f": {refusal.reason}" if refusal.reason else "")
     if margin_s is not None and margin_s < 0.0:
         return "leaves_reach", _leaves(margin_s)
     if params.min_gap_m is not None and math.hypot(xyz_now[0] - state.tcp_xyz[0], xyz_now[1] - state.tcp_xyz[1]) < params.min_gap_m:
@@ -411,5 +459,5 @@ def _unit(a: Sequence[float]) -> Vector:
 
 __all__ = [
     "FailedAttempt", "GraspCandidate", "GraspScene", "GraspVerdict", "IK_FAILURE_LABELS", "IkFailure", "IkResult", "Kinematics",
-    "RankWeights", "RobotState", "SelectParams", "TERMS", "flipped_pose", "select_grasps",
+    "RankWeights", "RefusedPlan", "RobotState", "SelectParams", "TERMS", "flipped_pose", "grasp_yaw", "select_grasps",
 ]

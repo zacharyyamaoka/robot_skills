@@ -7,7 +7,7 @@ Imports robot_msgs only. Contract: pick_loop_agent specs/contract.md §C3.
 """
 
 from .grasp_rank import FailedAttempt, GraspCandidate, RankContext, RankedGrasp, RankWeights, rank
-from .grasp_select import GraspScene, GraspVerdict, IkFailure, IkResult, Kinematics, RobotState, SelectParams, select_grasps
+from .grasp_select import GraspScene, GraspVerdict, IkFailure, IkResult, Kinematics, RefusedPlan, RobotState, SelectParams, select_grasps
 from .loop import (
     DROP_AT_LIFT,
     PLACE_MODES,
@@ -29,6 +29,7 @@ __all__ = [
     "IkFailure",
     "IkResult",
     "Kinematics",
+    "RefusedPlan",
     "RobotState",
     "SelectParams",
     "select_grasps",
