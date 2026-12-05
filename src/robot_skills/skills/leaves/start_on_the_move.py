@@ -24,7 +24,7 @@ PORTS = {
     "jtc": {"type": "JtcStatus", "description": "the controller's status as the loop published it before this tick"},
     "executing": {"type": "Executing", "description": "the segments the controller names as active and pending"},
     "plan_timing": {"type": "PlanTiming", "description": "recent plan latencies: the lead"},
-    "at": {"type": "string", "description": "never, end, handover or now: the time on the running segment"},
+    "at": {"type": "string", "description": "never, end, handover, release_or_rest or now: the time on the running segment (unset: handover)"},
     "lead_margin_s": {"type": "double", "default": "0.05", "description": "added to the slowest recent plan"},
     "start": {"type": "StartState", "direction": "output", "description": "the predicted state at that time"},
 }
@@ -35,7 +35,8 @@ def tick(blackboard, params):
     from robot_skills.pick_loop import bt_functions as rules
 
     jtc = params.get("jtc")
-    at = params.get("at")
+    # unset (a tree's {handover_rule} no cell seeded): "handover", the rule before release_or_rest (bt_functions.switch_time)
+    at = params.get("at") or "handover"
     if at not in rules.START_TIMES:  # a wrong literal in a tree is a programming error, with or without a prediction
         raise ValueError(f"at {at!r} is not one of {rules.START_TIMES}")
     prediction = getattr(jtc, "prediction", None)

@@ -579,6 +579,20 @@ def test_the_other_start_times_end_and_now_and_the_measured_lead():
         fn.switch_time(jtc, Executing(active=primary), None, at="soon")
 
 
+def test_release_or_rest_blends_at_the_lift_top_or_waits_for_ready():
+    """"release_or_rest" (Zach, 2026-12-05 11:21: "blend into it at the top of the lift. If it isn't ready by then, carrying on to READY
+    is fine. No flying out and turning back"): the release end when the lead fits before it, else no start on the move at all."""
+    bundle = bundle_for()
+    primary, place = bundle.primary, bundle.place_segment
+    on_place = status("running", clock_s=0.3, active=place.name)
+    assert fn.switch_time(on_place, Executing(active=place), None, at="release_or_rest") == (pytest.approx(1.2), "arm")
+    assert fn.switch_time(on_place, Executing(active=place), PlanTiming((1.0,)), at="release_or_rest") is None  # late: rest at READY
+    jtc = status("running", clock_s=0.3, active=primary.name)
+    assert fn.switch_time(jtc, Executing(active=primary), None, at="release_or_rest") is None  # never on a pick
+    # handover, as before: the late plan splices into the return
+    assert fn.switch_time(on_place, Executing(active=place), PlanTiming((1.0,)), at="handover") == (pytest.approx(1.35), "perception")
+
+
 # ------------------------------------------------------------------------------------------------ the conditions
 
 

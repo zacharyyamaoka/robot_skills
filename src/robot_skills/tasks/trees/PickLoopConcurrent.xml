@@ -122,13 +122,13 @@
                                     <Inverter name="LastHandOverNotRefused">
                                       <OutcomeIs outcome="{outcome}" result="refused"/>
                                     </Inverter>
-                                    <StartOnTheMove jtc="{jtc}" executing="{executing}" plan_timing="{plan_timing}" at="handover"
+                                    <StartOnTheMove jtc="{jtc}" executing="{executing}" plan_timing="{plan_timing}" at="{handover_rule}"
                                                     start="{start}"/>
                                   </Sequence>
                                   <Sequence name="AtTheClose">
                                     <IsTrue name="OverlapLift" value="{overlap_lift}"/>
                                     <StartAtTheClose jtc="{jtc}" executing="{executing}" plan_timing="{plan_timing}"
-                                                     attempt="{attempt}" outcome="{outcome}" start="{start}"/>
+                                                     attempt="{attempt}" outcome="{outcome}" at="{handover_rule}" start="{start}"/>
                                   </Sequence>
                                 </Fallback>
                               </Sequence>
@@ -288,7 +288,7 @@
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
       <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
-      <input_port name="at" type="string">never, end, handover or now: the time on the running segment</input_port>
+      <input_port name="at" type="string">never, end, handover, release_or_rest or now: the time on the running segment</input_port>
       <input_port name="lead_margin_s" type="double" default="0.05">added to the slowest recent plan</input_port>
       <output_port name="start" type="StartState">the predicted state at that time</output_port>
     </Action>
@@ -299,6 +299,7 @@
       <input_port name="attempt" type="PlanBundle">the bundle of the attempt now open</input_port>
       <input_port name="outcome" type="PickOutcome">the latch: which points of the open attempt are decided</input_port>
       <input_port name="lead_margin_s" type="double" default="0.05">added to the slowest recent plan</input_port>
+      <input_port name="at" type="string" default="handover">handover (as StartOnTheMove's) or release_or_rest (no plan on the move unless it is ready at the lift's top)</input_port>
       <output_port name="start" type="StartState">the state at the hand-over on the place</output_port>
     </Action>
     <Condition ID="StartGone" _mock_duration_ms="0">

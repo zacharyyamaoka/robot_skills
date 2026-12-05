@@ -22,6 +22,7 @@ PORTS = {
     "attempt": {"type": "PlanBundle", "description": "the bundle of the attempt now open"},
     "outcome": {"type": "PickOutcome", "description": "the latch: which points of the open attempt are decided"},
     "lead_margin_s": {"type": "double", "default": "0.05", "description": "added to the slowest recent plan"},
+    "at": {"type": "string", "default": "handover", "description": "handover (as StartOnTheMove's) or release_or_rest (no plan on the move unless it is ready at the lift's top)"},
     "start": {"type": "StartState", "direction": "output", "description": "the state at the hand-over on the place"},
 }
 MOCK_DURATION_S = 0.0
@@ -32,7 +33,7 @@ def tick(blackboard, params):
 
     start = rules.start_at_the_close(params.get("jtc"), params.get("executing"), params.get("plan_timing"),
                                      params.get("attempt"), params.get("outcome"),
-                                     lead_margin_s=params.get("lead_margin_s"))
+                                     lead_margin_s=params.get("lead_margin_s"), at=params.get("at") or "handover")
     if start is None:
         return "FAILURE"
     return "SUCCESS", {"start": start}

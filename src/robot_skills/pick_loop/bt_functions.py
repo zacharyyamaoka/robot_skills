@@ -56,7 +56,7 @@ CROSSING_TOLERANCE_S = 1e-9
 REST_TOLERANCE_RAD_S = 2e-2
 # Stage in which a failure was detected, by decision point (loop.py `_FAILED_STAGE`).
 FAILED_STAGE = {"bottom": "close", "top": "lift"}
-START_TIMES = ("never", "end", "handover", "now")
+START_TIMES = ("never", "end", "handover", "release_or_rest", "now")
 # How long a flown top's stop tail slows the arm to rest when nothing is handed over at the top (`make_bundle`'s
 # `fly_top`). WHY 0.3 s: the tail's peak deceleration is 1.5 x speed / length (stop_tail.slow_down), so a joint lifting
 # at 3 rad/s brakes at 15 rad/s^2, well under the 40 rad/s^2 the sim envelopes allow; the arm coasts ~0.15 s of path.
@@ -381,6 +381,11 @@ def switch_time(jtc: JtcStatus | None, executing: Executing | None, plan_timing:
     - "end": where the active segment ends, while more than the lead remains;
     - "handover": the mid-return splice. Never on a pick (its decision points are ahead, loop.py:688); on a place
       `max(release end, clock + lead)`; on a ready `clock + lead`;
+    - "release_or_rest": a place's release end when the plan lead fits before it (the next pick blends in at the lift's top),
+      else not on the move at all (the arm carries on to READY and the next pick starts from rest there); never on a pick or a
+      ready. WHY (Zach, 2026-12-05 11:21: "go toward READY after the lift, but queue the next trajectory and blend into it at the top
+      of the lift. If it isn't ready by then, carrying on to READY is fine. No flying out and turning back"): "handover" spliced the
+      next pick into the return as soon as the lead allowed, so the arm flew toward READY and turned back;
     - "now": `clock + lead` on whatever is running (a stop's turn-back).
     None too when the time is at or past the segment's end: the arm stops first, then it starts from rest
     (loop.py:698). `lead` = the slowest recent plan + `lead_margin_s`."""
@@ -397,7 +402,11 @@ def switch_time(jtc: JtcStatus | None, executing: Executing | None, plan_timing:
     end = active.duration_s if active is not None else clock + jtc.time_remaining_s
     if at == "end":
         return (end, "arm") if soonest < end - 1e-9 else None
-    if at == "handover":
+    if at == "release_or_rest":
+        if active is None or active.kind != "place" or active.release_end_s is None or active.release_end_s < soonest:
+            return None
+        at_s, bottleneck = float(active.release_end_s), "arm"
+    elif at == "handover":
         if active is None or active.kind == "pick":
             return None
         if active.kind == "place" and active.release_end_s is not None:
@@ -453,7 +462,7 @@ def trajectory_state_at(trajectory: JointTrajectory, at_s: float) -> tuple[np.nd
 
 def close_switch_time(jtc: JtcStatus | None, executing: Executing | None, plan_timing: PlanTiming | None,
                       attempt: PlanBundle | None, outcome: PickOutcome | None, *,
-                      lead_margin_s: Any = 0.05) -> tuple[float, str] | None:
+                      lead_margin_s: Any = 0.05, at: str = "handover") -> tuple[float, str] | None:
     """(the time on the open attempt's PLACE clock the next plan may start at, the bottleneck), or None for "not now":
     the "handover" rule (`switch_time`) answered at the claw's close instead of once the place runs.
 
@@ -480,6 +489,8 @@ def close_switch_time(jtc: JtcStatus | None, executing: Executing | None, plan_t
         return None
     lead = (plan_timing or PlanTiming()).lead_s(number(lead_margin_s, 0.05))
     soonest = jtc.clock_s + lead - float(attempt.top_s)  # on the place's clock, which starts at the top
+    if at == "release_or_rest" and float(place.release_end_s) < soonest:
+        return None  # switch_time's "release_or_rest": a plan that cannot be ready at the lift's top is not made on the move
     at_s = max(float(place.release_end_s), soonest)
     bottleneck = "arm" if float(place.release_end_s) >= soonest else "perception"
     if at_s >= place.duration_s - 1e-9:
@@ -489,10 +500,10 @@ def close_switch_time(jtc: JtcStatus | None, executing: Executing | None, plan_t
 
 def start_at_the_close(jtc: JtcStatus | None, executing: Executing | None, plan_timing: PlanTiming | None,
                        attempt: PlanBundle | None, outcome: PickOutcome | None, *,
-                       lead_margin_s: Any = 0.05) -> StartState | None:
+                       lead_margin_s: Any = 0.05, at: str = "handover") -> StartState | None:
     """The state the controller will command at `close_switch_time(...)` on the open attempt's place, as a start the
     controller checks at the hand-over: owned by the place, timed on its clock. None when there is no such time."""
-    when = close_switch_time(jtc, executing, plan_timing, attempt, outcome, lead_margin_s=lead_margin_s)
+    when = close_switch_time(jtc, executing, plan_timing, attempt, outcome, lead_margin_s=lead_margin_s, at=at)
     if when is None:
         return None
     at_s, bottleneck = when
