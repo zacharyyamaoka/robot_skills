@@ -27,6 +27,12 @@ from robot_skills.pick_loop.grasp_select import IkFailure, IkResult
 
 TAU = 2.0 * math.pi
 
+#: J1's physical stops: the Fusion export's +-89.98 deg (bam_fb_test_rig interim.py CAD_STOPS_DEG; pick_loop_agent
+#: sim_envelope.J1_CAD_STOPS_RAD, sim_physical's J1 position limit). WHY the default (Zach, 2026-12-05, fb-99174468: "J1 should be
+#: allowed to move between the physical limits"): PEP 0048's [-30, 0] deg pan range rejected 41 % of the five-bar's grasps; a look
+#: that names no range is judged at the stops, never at that old software range. Pinned by tests/test_fivebar_j1_physical_limits.py.
+FIVEBAR_J1_STOPS_RAD = (math.radians(-89.98), math.radians(89.98))
+
 
 def _matrix(pose) -> np.ndarray:
     return np.asarray(pose.to_matrix() if hasattr(pose, "to_matrix") else pose, float)
@@ -57,13 +63,15 @@ class FivebarKinematics:
     robot = "bam_fivebar"
 
     def __init__(self, j1_range_rad: Sequence[float] | None = None) -> None:
-        """``j1_range_rad``: J1's range the look's run planned with (the look's ``kinematics.j1_range_rad``); None = the module's.
+        """``j1_range_rad``: J1's range the look's run planned with (the look's ``kinematics.j1_range_rad``); None = J1's physical
+        stops (``FIVEBAR_J1_STOPS_RAD``), never bam_rack_twin's PEP 0048 [-30, 0] deg.
         WHY through pick_loop_agent's widen_j1 (sim_envelope; the coordinator, 2026-12-05: "take its physical limits"): the sim mount's
         J1 at its CAD stops is that repo's switch, and it sets both the planner's range and the bench model's - the same as a run."""
-        if j1_range_rad is not None:
-            from pick_loop_agent.sim_envelope import widen_j1
+        if j1_range_rad is None:
+            j1_range_rad = FIVEBAR_J1_STOPS_RAD
+        from pick_loop_agent.sim_envelope import widen_j1
 
-            widen_j1(float(j1_range_rad[0]), float(j1_range_rad[1]))
+        widen_j1(float(j1_range_rad[0]), float(j1_range_rad[1]))
         from bam_rack_twin.hardware import full_arm as fa
         from bam_rack_twin.hardware import full_arm_pan as fp
         from bam_rack_twin.hardware import repick as rp
@@ -189,8 +197,8 @@ def kinematics_for(doc: dict, cache: dict | None = None):
     cache = {} if cache is None else cache
     robot = doc["robot"]
     if robot == "bam_fivebar":
-        j1 = (doc.get("kinematics") or {}).get("j1_range_rad")
-        key = (robot, None if j1 is None else tuple(round(float(v), 9) for v in j1))
+        j1 = (doc.get("kinematics") or {}).get("j1_range_rad") or FIVEBAR_J1_STOPS_RAD
+        key = (robot, tuple(round(float(v), 9) for v in j1))
         if key not in cache:
             # WHY one range per process: widen_j1 sets module-level limits; a folder mixing two mounts would judge both by the last
             if any(k[0] == robot and k != key for k in cache if isinstance(k, tuple)):
