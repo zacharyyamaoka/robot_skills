@@ -16,6 +16,13 @@
      exactly"); with nothing to execute, nothing to plan from and the arm at rest off ready it sends the arm to ready.
      Only ExecuteForever commands the controller. A plan the controller refuses (late, discontinuous) leaves its
      proposals unused by their stamp; the next one is planned from rest once the arm stops.
+     The overlap-lift switch, {overlap_lift} (unset = off, the cell seeds true to turn it on): KeepNextPlanFresh may
+     also start the next plan at the claw's close (AtTheClose: the hand-over on the open attempt's place, before the
+     place runs), so planning overlaps the lift; a plan whose start a miss at the top made stale is dropped
+     (DropAStaleCloseStart, and again before ExecuteForever takes a plan: one published on the tick the top missed) and
+     planned again on the move. WHY (pick20 five-bar sim, 2026-12-04: ~15 attempts/min,
+     capped by a next plan begun only at the lift's top, with held judged at rest there; halving the grasp ranking
+     time did not move it): the plan overlaps the lift, and held comes from the jaw sampled through the lift.
      All three loops are ticked every control period: a waiting loop costs a few conditions. None of them completes;
      the guards end them. They are loops in a Parallel, not monitors (ruling R9: a monitor is a reactive guard). The
      buffer between the loops is one place (a static tray): a belt cell needs the stock FIFO with de-duplication in
@@ -91,6 +98,13 @@
                           <Sequence name="PlanNext">
                             <RetryUntilSuccessful name="WaitPlanNeeded" num_attempts="-1">
                               <Sequence name="PlanNeeded">
+                                <ForceSuccess name="DropAStaleCloseStart">
+                                  <Sequence name="StaleCloseStart">
+                                    <IsTrue name="OverlapLift" value="{overlap_lift}"/>
+                                    <StartGone plan="{next_plan}" executing="{executing}" attempt="{attempt}" outcome="{outcome}"/>
+                                    <UnsetBlackboard name="DropStalePlan" key="next_plan"/>
+                                  </Sequence>
+                                </ForceSuccess>
                                 <ProposalsUnused proposals="{proposals}" spent_stamp="{spent_stamp}" pending_plan="{next_plan}"
                                                  executing="{executing}" max_age_s="{proposals_max_age_s}"/>
                                 <Inverter name="NoPlanWaiting">
@@ -111,6 +125,11 @@
                                     <StartOnTheMove jtc="{jtc}" executing="{executing}" plan_timing="{plan_timing}" at="handover"
                                                     start="{start}"/>
                                   </Sequence>
+                                  <Sequence name="AtTheClose">
+                                    <IsTrue name="OverlapLift" value="{overlap_lift}"/>
+                                    <StartAtTheClose jtc="{jtc}" executing="{executing}" plan_timing="{plan_timing}"
+                                                     attempt="{attempt}" outcome="{outcome}" start="{start}"/>
+                                  </Sequence>
                                 </Fallback>
                               </Sequence>
                             </RetryUntilSuccessful>
@@ -130,19 +149,28 @@
                         <ForceSuccess name="ExecuteOrTryAgain">
                           <Sequence name="ExecuteNext">
                             <RetryUntilSuccessful name="WaitForWork" num_attempts="-1">
-                              <Fallback name="SomethingToDo">
-                                <IsFresh name="PlanWaiting" value="{next_plan}"/>
-                                <Sequence name="AtRestOffReadyWithNothingToPlan">
-                                  <JtcIs jtc="{jtc}" status="done"/>
-                                  <Inverter name="NotHeadingToReady">
-                                    <HeadingToReady executing="{executing}"/>
-                                  </Inverter>
-                                  <Inverter name="NoneUnused">
-                                    <ProposalsUnused proposals="{proposals}" spent_stamp="{spent_stamp}" pending_plan="{next_plan}"
-                                                     executing="{executing}" max_age_s="{proposals_max_age_s}"/>
-                                  </Inverter>
-                                </Sequence>
-                              </Fallback>
+                              <Sequence name="NothingStaleThenSomethingToDo">
+                                <ForceSuccess name="DropAStaleCloseStartBeforeTaking">
+                                  <Sequence name="StaleCloseStartAtTheTake">
+                                    <IsTrue name="OverlapLift" value="{overlap_lift}"/>
+                                    <StartGone plan="{next_plan}" executing="{executing}" attempt="{attempt}" outcome="{outcome}"/>
+                                    <UnsetBlackboard name="DropStalePlanAtTheTake" key="next_plan"/>
+                                  </Sequence>
+                                </ForceSuccess>
+                                <Fallback name="SomethingToDo">
+                                  <IsFresh name="PlanWaiting" value="{next_plan}"/>
+                                  <Sequence name="AtRestOffReadyWithNothingToPlan">
+                                    <JtcIs jtc="{jtc}" status="done"/>
+                                    <Inverter name="NotHeadingToReady">
+                                      <HeadingToReady executing="{executing}"/>
+                                    </Inverter>
+                                    <Inverter name="NoneUnused">
+                                      <ProposalsUnused proposals="{proposals}" spent_stamp="{spent_stamp}" pending_plan="{next_plan}"
+                                                       executing="{executing}" max_age_s="{proposals_max_age_s}"/>
+                                    </Inverter>
+                                  </Sequence>
+                                </Fallback>
+                              </Sequence>
                             </RetryUntilSuccessful>
                             <Fallback name="PickOrGoToReady">
                               <Sequence name="ExecutePick">
@@ -264,6 +292,21 @@
       <input_port name="lead_margin_s" type="double" default="0.05">added to the slowest recent plan</input_port>
       <output_port name="start" type="StartState">the predicted state at that time</output_port>
     </Action>
+    <Action ID="StartAtTheClose" _mock_duration_ms="0">
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
+      <input_port name="attempt" type="PlanBundle">the bundle of the attempt now open</input_port>
+      <input_port name="outcome" type="PickOutcome">the latch: which points of the open attempt are decided</input_port>
+      <input_port name="lead_margin_s" type="double" default="0.05">added to the slowest recent plan</input_port>
+      <output_port name="start" type="StartState">the state at the hand-over on the place</output_port>
+    </Action>
+    <Condition ID="StartGone" _mock_duration_ms="0">
+      <input_port name="plan" type="PlanBundle">a plan made but not yet handed over</input_port>
+      <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
+      <input_port name="attempt" type="PlanBundle">the bundle of the attempt now open</input_port>
+      <input_port name="outcome" type="PickOutcome">the latch: which points of the open attempt are decided</input_port>
+    </Condition>
     <Action ID="StillMoving" _mock_duration_ms="0">
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>

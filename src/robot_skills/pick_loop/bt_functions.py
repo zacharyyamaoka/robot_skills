@@ -57,6 +57,10 @@ REST_TOLERANCE_RAD_S = 2e-2
 # Stage in which a failure was detected, by decision point (loop.py `_FAILED_STAGE`).
 FAILED_STAGE = {"bottom": "close", "top": "lift"}
 START_TIMES = ("never", "end", "handover", "now")
+# How long a flown top's stop tail slows the arm to rest when nothing is handed over at the top (`make_bundle`'s
+# `fly_top`). WHY 0.3 s: the tail's peak deceleration is 1.5 x speed / length (stop_tail.slow_down), so a joint lifting
+# at 3 rad/s brakes at 15 rad/s^2, well under the 40 rad/s^2 the sim envelopes allow; the arm coasts ~0.15 s of path.
+FLY_TOP_TAIL_S = 0.3
 # Plan refusals that are about the grasp, not the planner: the tree tries the next ranked candidate on these.
 GRASP_REFUSALS = (PlanFailure.NO_IK_SOLUTION, PlanFailure.TRAJECTORY_INFEASIBLE, PlanFailure.INVALID_REQUEST,
                   PlanFailure.PLANNING_FAILED)
@@ -420,6 +424,109 @@ def start_on_the_move(jtc: JtcStatus | None, executing: Executing | None, plan_t
                        bottleneck=bottleneck)
 
 
+def trajectory_state_at(trajectory: JointTrajectory, at_s: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(position, velocity, acceleration) a joint trajectory controller commands at `at_s` on `trajectory`'s own clock
+    (0 = its first sample), switched to exactly (no blend): linear between samples, held at rest from its end on, the
+    acceleration its own samples' (else its velocities' slope). The same rule as robot_controllers' `sample_held` and
+    `acceleration_at`, written here so this module still never imports the controller."""
+    times = np.asarray(trajectory.t, dtype=float)
+    time = float(times[0]) + float(at_s)
+    state = trajectory.joint_state_at(time, extrapolate="clamp")
+    position = np.array(state.position, dtype=float)
+    velocity = np.array(state.velocity, dtype=float) if state.velocity is not None else np.zeros(len(position))
+    zero = np.zeros(len(position))
+    if len(times) < 2 or time + CROSSING_TOLERANCE_S >= float(times[-1]):
+        return position, zero, zero.copy()  # the hold after the end is at rest
+    if time < float(times[0]):
+        return position, velocity, zero
+    lower = min(max(int(np.searchsorted(times, time, side="right")) - 1, 0), len(times) - 2)
+    span = float(times[lower + 1] - times[lower])
+    if trajectory.accelerations is not None:
+        weight = (time - float(times[lower])) / span
+        accelerations = np.asarray(trajectory.accelerations, dtype=float)
+        return position, velocity, (1.0 - weight) * accelerations[lower] + weight * accelerations[lower + 1]
+    if trajectory.velocities is not None:
+        velocities = np.asarray(trajectory.velocities, dtype=float)
+        return position, velocity, (velocities[lower + 1] - velocities[lower]) / span
+    return position, velocity, zero
+
+
+def close_switch_time(jtc: JtcStatus | None, executing: Executing | None, plan_timing: PlanTiming | None,
+                      attempt: PlanBundle | None, outcome: PickOutcome | None, *,
+                      lead_margin_s: Any = 0.05) -> tuple[float, str] | None:
+    """(the time on the open attempt's PLACE clock the next plan may start at, the bottleneck), or None for "not now":
+    the "handover" rule (`switch_time`) answered at the claw's close instead of once the place runs.
+
+    Due only while the open attempt's primary is the controller's active segment, nothing is pending, its bottom
+    decision is taken with the attempt still open (the jaw closed on something) and its top is not decided yet. The
+    time is the place's `max(release end, the plan lead from now)`, None when that is at or past the place's end
+    (the arm stops first, then the plan starts from rest). The plan made from it starts on a segment the controller
+    does not hold yet: it is good only if the top hands the place over (`start_gone`).
+
+    WHY (the overlap-lift switch; pick20 five-bar sim, 2026-12-04: ~15 attempts/min, the arm waiting on a plan begun
+    only at the lift's top): the plan for the next pick runs while the arm lifts, not after."""
+    if jtc is None or jtc.status != "running" or jtc.pending is not None:
+        return None
+    if executing is not None and executing.pending is not None:
+        return None
+    if attempt is None or outcome is None or outcome.result != "pending":
+        return None
+    if jtc.active != attempt.primary.name or (attempt.id, "bottom") not in outcome.decided:
+        return None
+    if (attempt.id, "top") in outcome.decided:
+        return None
+    place = attempt.place_segment
+    if place is None or place.release_end_s is None:
+        return None
+    lead = (plan_timing or PlanTiming()).lead_s(number(lead_margin_s, 0.05))
+    soonest = jtc.clock_s + lead - float(attempt.top_s)  # on the place's clock, which starts at the top
+    at_s = max(float(place.release_end_s), soonest)
+    bottleneck = "arm" if float(place.release_end_s) >= soonest else "perception"
+    if at_s >= place.duration_s - 1e-9:
+        return None
+    return at_s, bottleneck
+
+
+def start_at_the_close(jtc: JtcStatus | None, executing: Executing | None, plan_timing: PlanTiming | None,
+                       attempt: PlanBundle | None, outcome: PickOutcome | None, *,
+                       lead_margin_s: Any = 0.05) -> StartState | None:
+    """The state the controller will command at `close_switch_time(...)` on the open attempt's place, as a start the
+    controller checks at the hand-over: owned by the place, timed on its clock. None when there is no such time."""
+    when = close_switch_time(jtc, executing, plan_timing, attempt, outcome, lead_margin_s=lead_margin_s)
+    if when is None:
+        return None
+    at_s, bottleneck = when
+    place = attempt.place_segment
+    position, velocity, acceleration = trajectory_state_at(place.trajectory, at_s)
+    state = JointState(name=tuple(place.trajectory.joint_names), position=position, velocity=velocity)
+    start_s = jtc.stamp_s + (float(attempt.top_s) - jtc.clock_s) + at_s
+    return StartState(state=state, accel=acceleration, owner=place.name, at_s=float(at_s), start_s=float(start_s),
+                      bottleneck=bottleneck, stamp_s=jtc.stamp_s)
+
+
+def start_gone(plan: Any, executing: Executing | None, attempt: PlanBundle | None, outcome: PickOutcome | None) -> bool:
+    """`plan` (a bundle or a move waiting to be handed over) starts on a segment the arm will no longer run: a timed
+    start whose owner is neither the controller's active nor its pending segment, nor the open attempt's place while
+    its top is still undecided. A start from rest, or no plan, is never gone.
+
+    WHY (the overlap-lift switch): a plan made at the close starts on the place that a HELD top hands over. A miss at
+    the top switches to the ready (or a re-attempt) instead, so that start will never be run: handed over it would
+    only be refused `owner_changed` and the next plan made from rest. Dropped at once, the next plan starts on the
+    move from the arm's new segment, ranked with the miss counted."""
+    start = getattr(plan, "valid_for", None)
+    if start is None or start.at_s is None:
+        return False
+    running = {segment.name for segment in (getattr(executing, "active", None), getattr(executing, "pending", None))
+               if segment is not None}
+    if start.owner in running:
+        return False
+    if attempt is not None and outcome is not None and outcome.result == "pending":
+        place = attempt.place_segment
+        if place is not None and place.name == start.owner and (attempt.id, "top") not in outcome.decided:
+            return False
+    return True
+
+
 def note_latency(start: StartState | None, plan_timing: PlanTiming | None, *, now_s: float) -> PlanTiming:
     """`plan_timing` with the latency of the plan made from `start`: now - the loop time the start was fixed
     (loop.py:986-988), keeping the last `window`."""
@@ -499,14 +606,21 @@ def _end_speed(trajectory: JointTrajectory) -> float:
 
 
 def make_bundle(grasp: GraspCandidate, motion: PlannedMotion, start: StartState, *, parent: PlanBundle | None = None,
-                point: str | None = None,
-                rest_tolerance_rad_s: float = REST_TOLERANCE_RAD_S) -> tuple[PlanBundle | None, PlanResult]:
+                point: str | None = None, rest_tolerance_rad_s: float = REST_TOLERANCE_RAD_S,
+                fly_top: Any = False) -> tuple[PlanBundle | None, PlanResult]:
     """A whole pick motion as a bundle: the primary cut at rest at the top of the lift, and the rest of the motion
     as the place, the reaction to "held" there.
 
     WHY the cut (Zach, 2026-12-02: report and wait is safe by construction): a pick trajectory that runs through to
     the bin carries an empty hand there when nobody reacts. Cut at the top, "submit nothing" always leaves the arm
     stopped over the tray and the level above decides.
+
+    `fly_top` or the motion's own `fly_top` (the overlap-lift switch, default off): a motion that flies through the top is cut there with a stop tail
+    (`stop_tail.with_stop_tail`, `FLY_TOP_TAIL_S`) instead of being refused. The primary is the motion up to the top
+    and then the tail, so it still ends at rest and "submit nothing" is still safe; a held hand-over at exactly the
+    top replaces the tail and the arm flies the planner's motion. A motion at rest at the top is cut as without it.
+    WHY (pick20 five-bar sim, 2026-12-04: ~15 attempts/min capped by the lift's rest at the top): held is decided from
+    the jaw's own signal sampled through the lift, so the top no longer needs the arm to stop for it.
 
     `parent` and `point` make it a re-attempt's bundle: the one its parent switches to at that decision point.
     A refusal is a value, never an exception: (None, why)."""
@@ -517,6 +631,12 @@ def make_bundle(grasp: GraspCandidate, motion: PlannedMotion, start: StartState,
     except ValueError as error:
         return None, PlanResult(failure=PlanFailure.INVALID_MOTION_PLAN, message=str(error), stage="lift")
     speed = _end_speed(primary_trajectory)
+    if speed > rest_tolerance_rad_s and (truthy(fly_top) or bool(getattr(motion, "fly_top", False))):
+        try:
+            primary_trajectory, place_trajectory = _cut_flying(motion.trajectory, float(motion.top_s))
+        except ValueError as error:
+            return None, PlanResult(failure=PlanFailure.TRAJECTORY_INFEASIBLE, message=str(error), stage="lift")
+        speed = _end_speed(primary_trajectory)
     if speed > rest_tolerance_rad_s:
         return None, PlanResult(
             failure=PlanFailure.TRAJECTORY_INFEASIBLE, stage="lift", margin=rest_tolerance_rad_s - speed, unit="rad/s",
@@ -545,6 +665,23 @@ def make_bundle(grasp: GraspCandidate, motion: PlannedMotion, start: StartState,
     bundle = PlanBundle(id=bundle_id, primary=primary, grasp=grasp, attempt=attempt, place=motion.place,
                         bottom_s=float(motion.bottom_s), top_s=top_s, reactions=(held,), valid_for=start)
     return bundle, bundle.result
+
+
+def _cut_flying(trajectory: JointTrajectory, top_s: float) -> tuple[JointTrajectory, JointTrajectory]:
+    """(the motion up to `top_s` and then its stop tail, the motion from `top_s` on with its clock 0 there): `make_bundle`'s
+    `fly_top` cut. The tail's period is the motion's own first sample spacing, so a motion on the control grid keeps
+    the controller's clock bit for bit (stop_tail.with_stop_tail's WHY)."""
+    from .stop_tail import with_stop_tail
+
+    times = np.asarray(trajectory.t, dtype=float)
+    if len(times) < 2:
+        raise ValueError("a motion of one sample cannot be cut")
+    dt_s = float(times[1] - times[0])
+    periods = max(int(math.ceil(FLY_TOP_TAIL_S / dt_s - 1e-9)), 1)
+    cut = with_stop_tail(trajectory, top_s, periods=periods, dt_s=dt_s)
+    if abs(cut.at_s - top_s) > 1e-6:  # off the grid the parts keep their own times; on it they count the controller's
+        raise ValueError(f"the flown top's cut landed at {cut.at_s:.6f} s, not at the top {top_s:.6f} s")
+    return cut.primary, cut.remainder
 
 
 def ready_segment(trajectory: JointTrajectory, name: str, *, view_clear_s: float | None = None,
@@ -853,6 +990,10 @@ __all__ = [
     "start_from_rest",
     "start_label",
     "start_on_the_move",
+    "start_at_the_close",
+    "start_gone",
+    "close_switch_time",
+    "trajectory_state_at",
     "start_state",
     "starts_before",
     "stop_reason_of",

@@ -152,6 +152,11 @@ class PlannedMotion:
     # this as a proper behaviour tree we can integrate into our stack"): the pick20 cell's depth camera masks the arm,
     # so it looks while the arm flies to the grasp (the fast loop's overlap) instead of only once the arm has left.
     pick_view_clear_s: float | None = None
+    # The overlap-lift switch (default off): the planner flew this motion through the top of the lift on purpose, so
+    # `make_bundle` cuts it there with a stop tail instead of refusing a top that is not at rest. WHY the motion says it
+    # (pick20 five-bar sim, 2026-12-04): held is then decided from the jaw sampled through the lift, never from a rest
+    # at the top, and only the cell that turned the switch on knows its planner flies the top.
+    fly_top: bool = False
 
     @property
     def stamp_s(self) -> float:
