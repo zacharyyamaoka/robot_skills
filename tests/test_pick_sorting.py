@@ -150,8 +150,10 @@ def test_residue_is_never_an_attempt_each_item_goes_to_its_bin_and_the_run_ends_
     assert run.status == "SUCCESS"
     assert sorted(run.world.placed) == ["a", "c"] and run.world.tray == ["b"]  # residue rode on; nothing else left
     assert sorted_world and all("b" not in given for given in sorted_world)  # never ranked
-    planned = [(row["object_id"], row.get("place")) for row in run.world.ledger.picks]
-    assert sorted(object_id for object_id, _ in planned) == ["a", "c"]
+    # the class rode from the look to the ledger's row (the place target the planner's place_for_class reads)
+    rows = sorted((row["object_id"], row["class_id"], row["outcome"]) for row in run.world.ledger.picks)
+    assert rows == [("a", "glass", "success"), ("c", "recyclable", "success")]
+    assert [sorting.place_for(class_id) for _, class_id, _ in rows] == ["bin_left", "bin_right"]
     history: PickHistory = run.board.get("history")
     assert history.attempts == 2 == len(run.world.ledger.picks) and history.successes == 2  # R27: a skip is no attempt
     assert run.board.get("empty_looks") >= 2  # the pile-empty end: only residue was left to see
