@@ -46,6 +46,25 @@ def bars(kinds: list[dict], key: str) -> str:
     return "".join(out) + "</svg>"
 
 
+LEDGER = Path("/archive/datasets/bam_rig/pick_uptime/uptime.jsonl")
+
+
+def elsewhere_banner() -> str:
+    """WHY (uptime loop 2026-12-06): since 2026-12-04T21:22Z the arm runs on the mini PC (cell-3lf70284). The workstation's
+    ledger then logs up=false every 10 min, so the numbers above count the box's picking time as downtime. Say so on the page
+    instead of showing a false uptime."""
+    try:
+        last = json.loads(LEDGER.read_text().strip().splitlines()[-1])
+    except (OSError, ValueError, IndexError):
+        return ""
+    pause = str(last.get("pause") or "")
+    if "MINI PC" not in pause.upper():
+        return ""
+    return ("<p class='warn'><b>Not measured here since the cutover:</b> " + esc(pause) + " The workstation can't see the box's runs "
+            "yet, so uptime and attempts above stop at the cutover and count the box's time as downtime. A read-only mirror of the "
+            "box's runs is requested.</p>")
+
+
 LOOP_LOG = Path.home() / ".local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
 
 
@@ -133,6 +152,7 @@ svg{{width:100%}} .lbl{{fill:var(--fg);font-size:12px}} .bar{{fill:var(--bar)}} 
 <p class="mut">Utilisation = uptime × attempts per picking-minute: both have to rise. Attempts per wall-minute is the product, the number the arm actually delivers.</p>
 <p><b>Why it is low:</b> today every arm trip ends the pick session and a new one takes 10–20 min to start. At 99.9 % the whole
 day's budget is about one and a half minutes, so each fault has to be recovered inside the running session in seconds.</p>
+{elsewhere_banner()}
 <h2>Downtime by kind, last 24 h</h2>{bars(kinds, 'downtime_s_24h')}
 <h2>Every fault kind and its recovery</h2>
 <table><tr><th>kind</th><th>count 24 h</th><th>downtime 24 h</th><th>recovered today by</th><th>tree recovery</th><th>sim time to recover</th><th>real arm</th><th>branch</th></tr>{''.join(table)}</table>
