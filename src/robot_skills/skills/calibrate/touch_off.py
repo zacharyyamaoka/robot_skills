@@ -30,10 +30,16 @@ sacrifice the accuracy of the touch points"):
   the command runs on: a contact does that, the J2 / C1 cogging ripple never does), and `ungated_stop_nm` above the
   ripple's peak-to-peak, for a surface soft enough that the tool never stalls.
 
-Force bounds, in newtons when `servo_stiffness_n_m` (the vertical stiffness of the PD at the runner's gains) is given:
-before the tare the command leads the tool by at most `breakaway_force_n` / k at `breakaway_speed_m_s`; once tared by the
-free-air lead plus `push_force_n` / k; never by more than `max_force_n` / k; the approach and lift legs by at most
-`leg_force_n` / k. On a PD + FF drive the push is the gain times the lead friction does not take.
+Force bounds, in newtons when `servo_stiffness_n_m` (the vertical stiffness of the PD at the runner's gains) is given,
+each ABOVE the free-air lead (the lead friction and the gravity model's gap take when nothing is touched): before the tare
+the command leads the tool by at most the start's hold lead plus `breakaway_force_n` / k at `breakaway_speed_m_s`; once
+tared by the tared free-air lead plus `push_force_n` / k; never by more than the free-air lead plus `max_force_n` / k; the
+approach and lift legs by at most `leg_force_n` / k. On a PD + FF drive the push is the gain times the lead friction does
+not take. WHY above the free-air lead (setup-routines-fixes, the conveyor sim's seed 23, 2026-12-06): with absolute bounds
+the bam_fb_v2 twin's far touches held 3.9 mm behind the command at the start (friction) under a 5.9 mm breakaway bound and
+never moved, or rode 4.4 mm of free-air lead into a 4.7 mm max bound, so the press added ~0.4 N and never reached the trip:
+9 of 26 touches stopped on the press timeout, two of them pressing the belt unread. The start's hold lead is credited at
+most `leg_force_n` / k (what an approach leg may push), so a start already blocked by a surface adds no more than that.
 
 No IK in a tick: every touch's straight path is tabled at construction (`table_step_m`) with its joints, feed-forward,
 tool point and Jacobian per node; a tick interpolates. Legs between touches are joint-space moves between table ends.
@@ -598,6 +604,9 @@ class TouchOffController:
         self._baseline = None
         self._lead_free = None
         # WHY from the measured travel: at the end of the approach the tool trails the command by the friction's lead
+        # the free-air lead before any tare: what the tool trails its command by, held still at the start (the approach came
+        # down the table, so friction holds it above); at most the leg bound (a start blocked by a surface is not free air)
+        self._free_lead = min(self.spec.lead("leg"), max(0.0, -float(s_meas)))
         self._begin_sample(t, min(0.0, float(s_meas)))
 
     def _begin_sample(self, t, s_from) -> None:
@@ -678,15 +687,17 @@ class TouchOffController:
             # WHY break away slowly and with a small lead (the owner's review: 20 mm of lead at 20 mm/s is ~18 N if the
             # tool is blocked at the start): until the tool moves, the command creeps at breakaway_speed_m_s and leads by
             # at most the breakaway bound
+            # every bound is relative to the free-air lead (the module's WHY): friction and the model's gap take that
+            # lead, the surface only what is added to it. Before this sample's tare: the last tare's lead, else the start's
+            # hold lead; once tared: this descent's own
+            free = self._free_lead if self._lead_free is None else self._lead_free
             if moved or self._broke:
                 self._broke = True
                 rate = self._speed
-                # the push bound is relative to the free-air lead: friction takes the tare's lead, the surface only what
-                # is added to it
-                cap = spec.lead("max") if self._lead_free is None else min(spec.lead("max"), self._lead_free + spec.lead("push"))
+                cap = free + (spec.lead("max") if self._lead_free is None else min(spec.lead("max"), spec.lead("push")))
             else:
                 rate = max(self._speed, spec.breakaway_speed_m_s)
-                cap = spec.lead("breakaway")
+                cap = free + spec.lead("breakaway")
             self._s_cmd = min(self._s_cmd + rate * dt, s_meas + cap)
             settled_now = moved and speed_now <= 1.5 * self._speed and not lapsed
             self._settled = self._settled or settled_now
@@ -715,7 +726,7 @@ class TouchOffController:
                     self._baseline = {j: self._baseline[j] + max(-step, min(step, fresh[j] - self._baseline[j]))
                                       for j in self.watch}
                 self._s_baseline = s_meas
-                self._lead_free = _median([row[2] for row in window])
+                self._lead_free = self._free_lead = _median([row[2] for row in window])
                 if not self._tared_emitted:
                     self._tared_emitted = True
                     self._emit("tared", t, baseline_nm=dict(self._baseline), s_m=s_meas, lead_free_m=self._lead_free)
