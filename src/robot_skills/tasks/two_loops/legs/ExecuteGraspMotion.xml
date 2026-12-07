@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ExecuteGraspMotion at LEG level: the body thread control ticks for the ControlTree row "ExecuteGraspMotion" when the
+     cell runs its attempts leg by leg (tasks/two_loops_legs.py; loaded by `leg_control_repo`, never by the repo loader:
+     it lives outside every trees/ folder, as ControlTree does, ruling C3). Same ports as skills/trees/ExecuteGraspMotion.xml
+     (its model below, copied port for port; `check_legs` refuses one that differs), so ControlTree, the hand-off and the
+     planning side are exactly as they are.
+     One call is one fresh evaluation, in the reactive profile, answering in the same tick:
+     - the first leg: the primary itself, submitted as at attempt level (SubmitTrajectory); the controller plays only
+       its first leg and holds;
+     - StopRow: a stop the loop has passed to the controller cancels the live leg (CancelLegOnStop: the controller holds
+       where the arm is measured, from this period's command) and closes the attempt "cancel";
+     - DecisionsRow (while the attempt is open): the close's verdict when the close leg is done (bottom), the lift's when
+       the lift leg is done (top: held hands over the place, as the frozen table does), the release's when the release
+       leg is done; a refused gate's leg home closes it "cancel";
+     - then one row per kind of leg: SubmitLeg (the next motion or hold leg), CloseClaw, ReleaseClaw - each commands only
+       when the next leg (two_loops_legs.next_leg: the controller's finished legs and, after the close, this period's
+       grasp verdict) is its kind;
+     - SUCCESS while the attempt is open or a leg is live or still to command (a miss's release and leg home), FAILURE
+       once it is over: the caller reads {outcome} as it does at attempt level.
+     WHY (the lane brief of 2026-12-06; Zach, 2026-12-06: one pick program whose only sim / real difference is the
+     HardwareInterface): every leg the controller plays is one the control tree commanded; the close and the release are
+     its own action nodes; a stop reaches the live leg within one control period. -->
+<root BTCPP_format="4">
+  <BehaviorTree ID="ExecuteGraspMotion">
+    <ReactiveSequence name="ExecuteGraspMotionLegByLeg" _profile="reactive">
+      <UnsetBlackboard name="ForgetLastReaction" key="reaction"/>
+      <JtcIs name="ControllerHealthy" jtc="{jtc}" status="running,done"/>
+      <ReactiveFallback name="PrimaryHandedOver">
+        <Decided outcome="{outcome}" plan="{plan}" point="start"/>
+        <ReactiveSequence name="SubmitFirstLeg">
+          <ForceSuccess name="AcceptedOrRefused">
+            <SubmitTrajectory motion="{plan}" jtc="{jtc}" state="{state}" from_rest="false"
+                              executing="{executing}" submission="{submission}"/>
+          </ForceSuccess>
+          <ScoreAttempt plan="{plan}" point="start" grasp_status="{grasp_status}" submission="{submission}"
+                        outcome="{outcome}" attempt="{attempt}"/>
+        </ReactiveSequence>
+      </ReactiveFallback>
+      <ForceSuccess name="StopRow">
+        <ReactiveSequence name="StopTheLiveLeg">
+          <CancelLegOnStop plan="{attempt}" jtc="{jtc}"/>
+          <ForceSuccess name="ScoreCancel">
+            <ScoreAttempt plan="{attempt}" point="cancel" grasp_status="{grasp_status}" outcome="{outcome}" attempt="{attempt}"/>
+          </ForceSuccess>
+          <ForceSuccess name="RecordCancel">
+            <RecordDecision plan="{attempt}" point="cancel" grasp_status="{grasp_status}" outcome="{outcome}"/>
+          </ForceSuccess>
+        </ReactiveSequence>
+      </ForceSuccess>
+      <ForceSuccess name="DecisionsRow">
+        <ReactiveSequence name="WhileOpen">
+          <OutcomeIs outcome="{outcome}" result="pending"/>
+          <ReactiveFallback name="StillOurs">
+            <PlanActive plan="{attempt}" executing="{executing}"/>
+            <ScoreAttempt plan="{attempt}" point="lost" grasp_status="{grasp_status}"
+                          outcome="{outcome}" attempt="{attempt}"/>
+          </ReactiveFallback>
+          <ReactiveFallback name="AtRefusal">
+            <Inverter name="NotRefused">
+              <LegDone plan="{attempt}" point="refused" jtc="{jtc}"/>
+            </Inverter>
+            <ReactiveSequence name="RefusedGateHome">
+              <ScoreAttempt plan="{attempt}" point="cancel" grasp_status="{grasp_status}" outcome="{outcome}" attempt="{attempt}"/>
+              <ForceSuccess name="RecordRefusal">
+                <RecordDecision plan="{attempt}" point="cancel" grasp_status="{grasp_status}" outcome="{outcome}"/>
+              </ForceSuccess>
+            </ReactiveSequence>
+          </ReactiveFallback>
+          <ReactiveFallback name="AtBottom">
+            <Decided outcome="{outcome}" plan="{attempt}" point="bottom"/>
+            <Inverter name="CloseNotDone">
+              <LegDone plan="{attempt}" point="bottom" jtc="{jtc}"/>
+            </Inverter>
+            <ReactiveSequence name="ScoreTheClose">
+              <ScoreAttempt plan="{attempt}" point="bottom" grasp_status="{grasp_status}"
+                            outcome="{outcome}" attempt="{attempt}"/>
+              <ForceSuccess name="RecordBottom">
+                <RecordDecision plan="{attempt}" point="bottom" grasp_status="{grasp_status}" outcome="{outcome}"/>
+              </ForceSuccess>
+            </ReactiveSequence>
+          </ReactiveFallback>
+          <ReactiveFallback name="AtTop">
+            <Decided outcome="{outcome}" plan="{attempt}" point="top"/>
+            <Inverter name="LiftNotDone">
+              <LegDone plan="{attempt}" point="top" jtc="{jtc}"/>
+            </Inverter>
+            <ReactiveSequence name="HeldAtTheTop">
+              <ReactionFor plan="{attempt}" point="top" grasp_status="{grasp_status}"
+                           stopping="{stopping}" reaction="{reaction}"/>
+              <SubmitTrajectory motion="{reaction}" jtc="{jtc}" state="{state}" from_rest="false"
+                                executing="{executing}" submission="{submission}"/>
+              <ScoreAttempt plan="{attempt}" point="top" grasp_status="{grasp_status}" reaction="{reaction}" submission="{submission}"
+                            outcome="{outcome}" attempt="{attempt}"/>
+              <ForceSuccess name="RecordTop">
+                <RecordDecision plan="{attempt}" point="top" grasp_status="{grasp_status}" reaction="{reaction}" submission="{submission}"
+                                outcome="{outcome}"/>
+              </ForceSuccess>
+            </ReactiveSequence>
+            <ReactiveSequence name="NothingAtTheTop">
+              <ScoreAttempt plan="{attempt}" point="top" grasp_status="{grasp_status}"
+                            outcome="{outcome}" attempt="{attempt}"/>
+              <ForceSuccess name="RecordTopNothing">
+                <RecordDecision plan="{attempt}" point="top" grasp_status="{grasp_status}" outcome="{outcome}"/>
+              </ForceSuccess>
+            </ReactiveSequence>
+          </ReactiveFallback>
+          <ReactiveFallback name="AtRelease">
+            <Decided outcome="{outcome}" plan="{attempt}" point="release"/>
+            <Inverter name="ReleaseNotDone">
+              <LegDone plan="{attempt}" point="release" jtc="{jtc}"/>
+            </Inverter>
+            <ReactiveSequence name="ScoreTheRelease">
+              <ScoreAttempt plan="{attempt}" point="release" grasp_status="{grasp_status}"
+                            outcome="{outcome}" attempt="{attempt}"/>
+              <ForceSuccess name="RecordRelease">
+                <RecordDecision plan="{attempt}" point="release" grasp_status="{grasp_status}" outcome="{outcome}"/>
+              </ForceSuccess>
+            </ReactiveSequence>
+          </ReactiveFallback>
+        </ReactiveSequence>
+      </ForceSuccess>
+      <ForceSuccess name="MotionLegRow">
+        <SubmitLeg plan="{attempt}" jtc="{jtc}" state="{state}" grasp_status="{grasp_status}" submission="{submission}"/>
+      </ForceSuccess>
+      <ForceSuccess name="CloseRow">
+        <CloseClaw plan="{attempt}" jtc="{jtc}" state="{state}" grasp_status="{grasp_status}" submission="{submission}"/>
+      </ForceSuccess>
+      <ForceSuccess name="ReleaseRow">
+        <ReleaseClaw plan="{attempt}" jtc="{jtc}" state="{state}" grasp_status="{grasp_status}" submission="{submission}"/>
+      </ForceSuccess>
+      <ReactiveFallback name="OpenOrLegsLeft">
+        <OutcomeIs outcome="{outcome}" result="pending"/>
+        <LegsLeft plan="{attempt}" jtc="{jtc}" grasp_status="{grasp_status}"/>
+      </ReactiveFallback>
+    </ReactiveSequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="ExecuteGraspMotion">
+      <input_port name="plan" type="PlanBundle">the pick bundle to hand over and react on</input_port>
+      <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
+      <input_port name="grasp_status" type="GraspStatus">the grasp monitor's verdict of this period</input_port>
+      <input_port name="state" type="JointState">measured joints of this period</input_port>
+      <input_port name="stopping" type="bool" default="false">true: an empty hand goes to ready, never to a re-attempt</input_port>
+      <input_port name="decision_lead_ticks" type="int">1 = decide on the tick whose controller step crosses the decision time</input_port>
+      <inout_port name="executing" type="Executing">the segments the controller names as active and pending</inout_port>
+      <inout_port name="outcome" type="PickOutcome">the latch: which bundle is open, which points are decided, how it ended</inout_port>
+      <inout_port name="attempt" type="PlanBundle">the bundle of the attempt now open: the plan, or the re-attempt a row switched to</inout_port>
+      <output_port name="submission" type="Submission">the controller's answer to the last submit</output_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>
