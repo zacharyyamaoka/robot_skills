@@ -128,7 +128,11 @@ class HiddenCell:
                 "camera_error": self.conveyor.camera_error, "hand_eye_error": self.conveyor.hand_eye_error}
 
 
-def draw_cell(seed: int, fivebar_offsets_deg: Mapping[str, float] | None = None) -> HiddenCell:
+def draw_cell(seed: int, fivebar_offsets_deg: Mapping[str, float] | None = None, homing_start: str = "drawn") -> HiddenCell:
+    """`homing_start` "drawn" (default): each power cycle's start cell drawn from the ruler's READY family; "calibration":
+    every homing starts from routine_check.CALIBRATION_START (power lost at READY, claw plumb; cell -1). WHY the second
+    (setup-routines-sim, 2026-12-06): the stock row homes 51.5 % of the drawn starts (sim2real data/homing_routine_2026-11-13
+    card, 12 trips), so a seed can test the start's luck instead of the offsets; the draws below stay in the same order."""
     from sim2real.sim.homing import routine_ruler as ruler
 
     rng = np.random.default_rng([seed, 2026_12_03])
@@ -137,6 +141,10 @@ def draw_cell(seed: int, fivebar_offsets_deg: Mapping[str, float] | None = None)
     # WHY 0.4-0.8 deg: well over the repeatability gate's 0.1 deg fail (a real slip, not noise), and small enough that
     # the arm still reaches every planned stop and touch in its new frame
     shift = float(rng.uniform(0.4, 0.8) * rng.choice([-1.0, 1.0]))
+    if homing_start == "calibration":
+        starts = dict.fromkeys(starts, -1)
+    elif homing_start != "drawn":
+        raise ValueError(f"homing_start: 'drawn' or 'calibration', not {homing_start!r}")
     return HiddenCell(seed, starts, shift, conveyor.draw_world(seed), fivebar_offsets_deg)
 
 
@@ -737,12 +745,14 @@ def main(argv=None) -> int:
     ap.add_argument("--only", nargs="*", default=None, help="run only these scenarios (in order; the folder carries over)")
     ap.add_argument("--fivebar-offsets-deg", nargs="*", default=None, metavar="ROLE=DEG",
                     help="hide these five-bar power-up encoder offsets (J1=.. J2=.. C1=..); default: sim2real's fixed ones")
+    ap.add_argument("--homing-start", choices=("drawn", "calibration"), default="drawn",
+                    help="drawn: a READY-family start per power cycle (default); calibration: CALIBRATION_START every time")
     a = ap.parse_args(argv)
     offsets = None if a.fivebar_offsets_deg is None else {k: float(v) for k, v in (x.split("=", 1) for x in a.fivebar_offsets_deg)}
     out = Path(a.out).resolve()
     if out.exists():
         shutil.rmtree(out)
-    hidden = draw_cell(a.seed, offsets)
+    hidden = draw_cell(a.seed, offsets, a.homing_start)
     (out / "truth").mkdir(parents=True)
     (out / "truth" / "hidden_cell.json").write_text(json.dumps(hidden.to_dict(), indent=1, default=float) + "\n")
     folder = DeploymentFolder(out / "deployment" / ROBOT)

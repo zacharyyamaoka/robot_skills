@@ -22,7 +22,7 @@ def test_default_off_keeps_the_plants_offsets():
         assert plant.FIVEBAR_HIDDEN_RAD == before
     assert used == {"J1": pytest.approx(math.degrees(before["revolute_3"])), "J2": pytest.approx(math.degrees(before["revolute_6"])),
                     "C1": pytest.approx(math.degrees(before["revolute_7"]))}
-    assert P.draw_cell.__defaults__ == (None,)
+    assert P.draw_cell.__defaults__ == (None, "drawn")
 
 
 def test_given_offsets_are_hidden_then_restored():
@@ -31,3 +31,14 @@ def test_given_offsets_are_hidden_then_restored():
         assert plant.FIVEBAR_HIDDEN_RAD["revolute_6"] == pytest.approx(math.radians(-120.0))
         assert used == pytest.approx({"J1": 10.0, "J2": -120.0, "C1": 45.0})
     assert plant.FIVEBAR_HIDDEN_RAD == before
+
+
+def test_homing_start_calibration_keeps_every_other_draw():
+    pytest.importorskip("sim2real.fit.conveyor_model")
+    drawn, fixed = P.draw_cell(11), P.draw_cell(11, None, "calibration")
+    assert set(fixed.homing_start_cell.values()) == {-1}
+    assert set(drawn.homing_start_cell) == set(fixed.homing_start_cell)
+    assert fixed.j1_reference_shift_deg == drawn.j1_reference_shift_deg
+    assert fixed.conveyor.params == drawn.conveyor.params
+    with pytest.raises(ValueError):
+        P.draw_cell(11, None, "anywhere")

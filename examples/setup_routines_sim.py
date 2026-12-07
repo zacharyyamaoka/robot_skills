@@ -237,7 +237,8 @@ def write_tables(out: Path, seeds: Sequence[int], rows: Sequence[Mapping], verdi
            "not_runnable": [dict(g) for g in NOT_RUNNABLE], **extra}
     (out / "truth_table.json").write_text(json.dumps(doc, indent=1, default=str) + "\n")
     lines = [f"# Setup routines on the bam_fb_v2 sim twin: {'ALL PASS' if passed else 'NOT ALL PASS'}", "",
-             f"Seeds {', '.join(map(str, seeds))}; PowerOn's cold plug-in per seed (examples/power_on_sim.py --only cold).", "",
+             f"Seeds {', '.join(map(str, seeds))}; PowerOn's cold plug-in per seed (examples/power_on_sim.py --only cold); "
+             f"notes {json.dumps(extra.get('notes') or {})}.", "",
              "## Verdicts", "", "| seed | routine | verdict | why |", "|---|---|---|---|"]
     lines += [f"| {v['seed']} | {v['routine']} | {'pass' if v['passed'] else 'FAIL'} | {v['why']} |" for v in verdicts]
     lines += ["", "## Hidden truth vs recovered", "",
@@ -259,12 +260,12 @@ def write_tables(out: Path, seeds: Sequence[int], rows: Sequence[Mapping], verdi
 Runner = Callable[[int, Path, Mapping[str, float]], Path]
 
 
-def power_on_runner(workers: int = 2) -> Runner:
+def power_on_runner(workers: int = 2, homing_start: str = "drawn") -> Runner:
     """Each seed in its own process through power_on_sim.sh (the twin's Python), its log beside its folder."""
     def run(seed: int, seed_out: Path, fivebar_offsets_deg: Mapping[str, float]) -> Path:
         log = seed_out.with_suffix(".log")
         command = ["bash", str(HERE / "power_on_sim.sh"), "--seed", str(seed), "--out", str(seed_out), "--only", "cold",
-                   "--workers", str(workers), "--fivebar-offsets-deg", *(f"{j}={v}" for j, v in fivebar_offsets_deg.items())]
+                   "--workers", str(workers), "--homing-start", homing_start, "--fivebar-offsets-deg", *(f"{j}={v}" for j, v in fivebar_offsets_deg.items())]
         began = time.time()
         with log.open("w") as stream:
             code = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT).returncode
@@ -274,7 +275,7 @@ def power_on_runner(workers: int = 2) -> Runner:
     return run
 
 
-def run(seeds: Sequence[int], out: Path, runner: Runner) -> int:
+def run(seeds: Sequence[int], out: Path, runner: Runner, notes: Mapping | None = None) -> int:
     seeds = [int(s) for s in seeds]
     if len(seeds) < 3 or len(set(seeds)) != len(seeds):
         raise ValueError(f"three or more distinct seeds, each a different hidden cell (got {seeds})")
@@ -295,7 +296,7 @@ def run(seeds: Sequence[int], out: Path, runner: Runner) -> int:
                            "code": summary.get("code")}
         for v in seed_verdicts:
             print(f"   {v['routine']}: {'pass' if v['passed'] else 'FAIL ' + v['why']}", flush=True)
-    passed = write_tables(out, seeds, rows, verdicts, {"runs": runs})
+    passed = write_tables(out, seeds, rows, verdicts, {"runs": runs, "notes": dict(notes or {})})
     print(f"{'ALL PASS' if passed else 'NOT ALL PASS'}: {out / 'truth_table.md'}", flush=True)
     return 0 if passed else 1
 
@@ -305,8 +306,10 @@ def main(argv=None) -> int:
     ap.add_argument("--seeds", type=int, nargs="+", default=list(DEFAULT_SEEDS))
     ap.add_argument("--out", required=True, help="the run folder (one seed_<n>/ per seed, truth_table.json/.md)")
     ap.add_argument("--workers", type=int, default=2, help="touch twin processes per seed")
+    ap.add_argument("--homing-start", choices=("drawn", "calibration"), default="drawn",
+                    help="power_on_sim's homing start: a drawn READY-family pose per seed (default) or CALIBRATION_START")
     a = ap.parse_args(argv)
-    return run(a.seeds, Path(a.out).resolve(), power_on_runner(a.workers))
+    return run(a.seeds, Path(a.out).resolve(), power_on_runner(a.workers, a.homing_start), {"homing_start": a.homing_start})
 
 
 if __name__ == "__main__":

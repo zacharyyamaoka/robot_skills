@@ -192,3 +192,11 @@ def test_the_not_runnable_list_names_the_missing_piece_and_the_fix():
     assert S.NOT_RUNNABLE
     for gap in S.NOT_RUNNABLE:
         assert set(gap) == {"what", "missing", "smallest_fix"} and all(str(v).strip() for v in gap.values())
+
+
+def test_the_run_notes_reach_the_table(tmp_path):
+    seeds = (7, 11, 23)
+    assert S.run(seeds, tmp_path, fake_runner({s: cold_summary(s) for s in seeds}), {"homing_start": "calibration"}) == 0
+    table = json.loads((tmp_path / "truth_table.json").read_text())
+    assert table["notes"] == {"homing_start": "calibration"}
+    assert "calibration" in (tmp_path / "truth_table.md").read_text()
