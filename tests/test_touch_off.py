@@ -470,3 +470,37 @@ def test_a_leg_into_a_touch_passes_through_its_vias():
     assert all(math.dist(leg[i][2:], v) < 1e-9 for i, v in zip(hits, vias)), "the leg must pass through each via"
     assert hits == sorted(hits), "in order"
     assert len(c.calls) == 2 and c.calls[1]["out"]["stopped_by"] == "force"
+
+
+# ---- setup-routines-fixes (2026-12-06): the conveyor sim's seed 23 pressed the belt unread / never broke away ----
+# On the bam_fb_v2 contact twin, 9 of seed 23's 26 conveyor touches stopped on press_timeout: b12 / rs0 never left the start
+# (the tool held 3.9 mm above its command by friction, the breakaway bound only 5.9 mm of lead), b11 / b14 / b15 / rt1 / rs1
+# rode a free-air lead of 4.4 mm into max_force_n / k = 4.7 mm, so the press on the belt added 0.3 mm (~0.4 N) and never
+# reached the 0.35 N.m trip. The force bounds counted the lead friction and the model take in free air as force on the surface.
+
+def _friction_spec(**overrides):
+    # the slide's friction takes 2 N (5 mm of lead at KP_N_M); the trip needs 1.5 N on the surface
+    base = dict(samples=1, servo_stiffness_n_m=KP_N_M, stop_residual_nm={"z_slide": 1.5}, push_force_n=2.5,
+                max_force_n=3.0, breakaway_force_n=3.0, sample_timeout_s=60.0)
+    return _spec(**{**base, **overrides})
+
+
+def test_friction_held_at_the_start_does_not_eat_the_breakaway_bound():
+    """Breakaway bound 1.5 N over a start the tool holds 5 mm (2 N of friction) behind its command: it must still break
+    away (the bound is force ABOVE the free-air hold) and read the belt."""
+    plant = _Slide(0.0, seed=4)
+    c, rows = _run_rows(_friction_spec(breakaway_force_n=1.5), plant)
+    call = c.calls[0]
+    assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
+    assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4
+
+
+def test_free_air_lead_does_not_eat_the_push_bound():
+    """max_force_n 3 N, friction 2 N: an absolute max bound left the press 1 N, under the 1.5 N trip, so the tool pressed the
+    belt unread until the press timeout. The push is force ABOVE the tared free-air lead, and the belt sees no more than it."""
+    plant = _Slide(0.0, seed=4)
+    c, rows = _run_rows(_friction_spec(), plant)
+    call = c.calls[0]
+    assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
+    assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4
+    assert plant.peak_n <= 2.5 + 0.5, f"peak {plant.peak_n:.2f} N over the 2.5 N push"
