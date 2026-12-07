@@ -79,10 +79,13 @@ NOT_RUNNABLE: tuple[Mapping[str, str], ...] = (
      "smallest_fix": "an exporter that writes the sim run's records as a PICK_LOOP_RIG_FIXTURE folder (path-mirrored, the rig's "
                      "schemas), which open_rig already accepts as `PICK_LOOP_RIG_FIXTURE=<folder>`; needs the conveyor twin's "
                      "frame to be the rig's first (row above)"},
-    {"what": "the hand-eye's hidden belt",
-     "missing": "the hand-eye world's true belt is fixed (the 12-01 look_1201 plane) on every seed; only its camera, arm zeros "
-                "and noise are drawn per seed. The hidden conveyor that probing recovers is conveyor_cell_sim's, drawn per seed",
-     "smallest_fix": "draw TRUE_BELT per seed in the box's hand_eye_subtree_sim.World (one field) once both sims share a frame"},
+    {"what": "a different hidden camera pose per seed",
+     "missing": "the hand-eye world's TRUE camera (belt_hover_sim truth T_cam) and its true belt (the 12-01 look_1201 plane) "
+                "are the same on every seed; per seed only the prior the calibration starts from (the ruler's 1 deg / 10 mm "
+                "cam_seed_err), the arm's hidden zeros and the noise are drawn. The hidden conveyor that probing recovers "
+                "is conveyor_cell_sim's, drawn per seed",
+     "smallest_fix": "in the hand-eye box's hand_eye_subtree_sim.World, draw a small per-seed transform onto tr['T_cam'] "
+                     "(and TRUE_BELT) in __post_init__; every render already reads world.true_camera"},
     {"what": "PowerOn on origin/main",
      "missing": "the PowerOn tree, power_on.py and these sims (robot_skills ef2ee09) live on branch power-on-sim, never merged; "
                 "the main checkout carries them as untracked copies",
