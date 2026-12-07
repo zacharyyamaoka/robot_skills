@@ -20,6 +20,10 @@ are unchanged: with no classifier the wiring table holds the cell's own detect.
 
 The `item` a classifier gets is the look's `GraspCandidate` (object_id, xyz, height_m, the grasp, seen_s). A cell whose
 object ids are per look (a heightmap detector's "stamp/rank") passes `key=` to say which proposals are the same item.
+Its answer goes through `item_class`: "recycling" is recyclable, and anything that is not glass or recyclable is residue. The
+scanner lane's function plugs in by a lambda the cell writes (no import of it here), e.g.
+
+    classify = lambda item: class_at(detections(), belt_position_mm(), *along_across_mm(item))
 """
 
 from __future__ import annotations
@@ -37,6 +41,10 @@ SKIP_CLASSES = frozenset({RESIDUE})
 BIN_LEFT, BIN_RIGHT = "bin_left", "bin_right"
 #: class -> place, in PickLoopConfig.place_for_class's shape (a cell adds its "" default, e.g. DROP_AT_LIFT)
 PLACE_FOR_CLASS: Mapping[str, str] = MappingProxyType({GLASS: BIN_LEFT, RECYCLABLE: BIN_RIGHT})
+#: other words a classifier may answer with, as this module's classes. WHY (the scanner lane's function, hyper_rgb af56c69,
+#: 2026-12-06: scanstation.consumer.class_at(...) -> "glass" | "recycling" | "unknown"): its words map here, and ANY answer that is
+#: not glass or recyclable (unknown, waste, a typo) is residue - never picked, it rides off
+CLASS_ALIASES: Mapping[str, str] = MappingProxyType({"recycling": RECYCLABLE, "unknown": RESIDUE, "waste": RESIDUE})
 
 Classify = Callable[[Any], str]
 #: on_look(kept, skipped, stamp_s): what a sorted look kept and left out (the cell's records; never read by a tree)
@@ -49,6 +57,13 @@ def place_for(class_id: str, place_for_class: Mapping[str, str] = PLACE_FOR_CLAS
     return place_for_class.get(class_id, place_for_class.get("", default))
 
 
+def item_class(label: Any) -> str:
+    """A classifier's answer as one of ITEM_CLASSES: glass and recyclable as they are, CLASS_ALIASES mapped, anything else residue."""
+    word = str(label).strip().lower()
+    word = CLASS_ALIASES.get(word, word)
+    return word if word in (GLASS, RECYCLABLE) else RESIDUE
+
+
 def sort_proposals(proposals: Any, classify: Classify | None, *, skip: frozenset[str] | set[str] = SKIP_CLASSES,
                    on_look: OnLook | None = None) -> Any:
     """`proposals` with each candidate's `class_id` set to `classify(candidate)` and the `skip` classes left out; everything
@@ -57,7 +72,7 @@ def sort_proposals(proposals: Any, classify: Classify | None, *, skip: frozenset
         return proposals
     kept, skipped = [], []
     for found in proposals.candidates:
-        classed = replace(found, class_id=str(classify(found)))
+        classed = replace(found, class_id=item_class(classify(found)))
         (skipped if classed.class_id in skip else kept).append(classed)
     if on_look is not None:
         on_look(tuple(kept), tuple(skipped), float(proposals.stamp_s))
@@ -94,5 +109,5 @@ def random_classifier(seed: int, classes: Sequence[str] = ITEM_CLASSES, *,
     return classify
 
 
-__all__ = ["BIN_LEFT", "BIN_RIGHT", "GLASS", "ITEM_CLASSES", "PLACE_FOR_CLASS", "RECYCLABLE", "RESIDUE", "SKIP_CLASSES",
+__all__ = ["BIN_LEFT", "BIN_RIGHT", "CLASS_ALIASES", "GLASS", "ITEM_CLASSES", "item_class", "PLACE_FOR_CLASS", "RECYCLABLE", "RESIDUE", "SKIP_CLASSES",
            "place_for", "random_classifier", "sort_proposals", "sorting_detect"]

@@ -169,3 +169,27 @@ def test_the_same_tray_without_a_classifier_picks_every_item(tree_folder):
     run = run_scenario(tree_folder, spec)
     check_always(run)
     assert sorted(run.world.placed) == ["a", "b", "c"] and run.board.get("history").attempts == 3
+
+
+# ------------------------------------------------------------------------------------------------ v2: the scanner's words
+
+
+def test_a_scanners_words_map_to_the_bins_and_anything_else_rides_off():
+    """A stub with the scanner lane's signature and words (hyper_rgb scanstation.consumer.class_at -> "glass" | "recycling" |
+    "unknown"), wrapped by a plain lambda the cell writes: recycling goes right, unknown and waste are never picked."""
+    words = {"a": "glass", "b": "unknown", "c": "recycling", "d": "waste", "e": "Glass "}
+    asked = []
+
+    def class_at(detections, belt_position_mm, along_mm, across_mm, *, gate_mm=20.0, ambiguity_mm=8.0, commit=None):
+        asked.append((detections, belt_position_mm, along_mm, across_mm))
+        return words[detections]
+
+    classify = lambda item: class_at(item.object_id, 1000.0, 1e3 * item.xyz[0], 1e3 * item.xyz[1])  # noqa: E731
+    seen = []
+    detect = sorting.sorting_detect(look, classify, on_look=lambda kept, skipped, stamp_s: seen.append(skipped))
+    proposals = detect(Photo("abcde"))
+    assert [(c.object_id, c.class_id) for c in proposals.candidates] == [("a", "glass"), ("c", "recyclable"), ("e", "glass")]
+    assert [(c.object_id, c.class_id) for c in seen[0]] == [("b", "residue"), ("d", "residue")]
+    assert [sorting.place_for(c.class_id) for c in proposals.candidates] == ["bin_left", "bin_right", "bin_left"]
+    assert len(asked) == 5 and asked[0] == ("a", 1000.0, 400.0, 100.0)
+    assert sorting.item_class("anything else") == "residue" and sorting.item_class("recyclable") == "recyclable"
