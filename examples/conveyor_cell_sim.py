@@ -329,10 +329,19 @@ def safety_trip():
                       short_nm={j: SHORT_LOAD_NM[c] for j, c in CAN.items()})
 
 
+# W1 watched too, at the rig's own W1 levels (bam_ws memory belt-touch-window, 2026-12-02: the real kit's belt homing read every
+# point on W1's onset - a "soft stop" at 0.15 N.m when the tool never stalled, the contact detector at 0.393 N.m). WHY
+# (setup-routines-fixes, the power-on sim's seed 23, 2026-12-06): on a side touch the claw meets the rail face and the soft wrist
+# yields - the commanded extra lead went into W1 (0.2 -> 1.0 deg) while J2 / C1's lead did not grow, so a touch watching J2 / C1
+# alone pressed the face unread until the press timeout (rs0, rs1, rt1 on both flights).
+W1_STOP_NM, W1_UNGATED_NM = 0.15, 0.393
+
+
 def touch_settings() -> dict:
     """The touch-driver lane's default touch (bed level eab93c7, [ba1256]'s review): one sample, 2 mm/s, trip at 0.35 N.m on
-    J2 / C1 plus the ungated line, a 4 N push, the 5 s press timeout."""
-    return {"stop_residual_nm": dict.fromkeys(WATCH, 0.35), "ungated_stop_nm": dict(UNGATED_NM), "safety": safety_trip(),
+    J2 / C1 plus the ungated line, W1 at the rig's levels, a 4 N push, the 5 s press timeout."""
+    return {"stop_residual_nm": {**dict.fromkeys(WATCH, 0.35), "revolute_11": W1_STOP_NM},
+            "ungated_stop_nm": {**UNGATED_NM, "revolute_11": W1_UNGATED_NM}, "safety": safety_trip(),
             "speed_m_s": 0.002, "samples": 1, "push_force_n": 4.0, "max_force_n": 6.0, "stall_fraction": 0.3}
 
 
@@ -936,8 +945,11 @@ def main(argv=None) -> int:
     run = calibrate_conveyor(cell, load_state(state_path), use_charuco=a.charuco, trace=work / "trace_run1.jsonl")
     save_state(state_path, run)
     print(f"run 1: {run.result} in {time.time() - wall:.0f} s; ran {list(run.ran)}; touches flown {cell.touches_flown}")
-    if run.conveyor is None:
-        print("no result:", run.last_error)
+    if run.conveyor is None or not run.conveyor.ok:     # a refused fit has a result that says why, and no record to score
+        print("no result:", run.last_error or (run.conveyor.detail if run.conveyor is not None else ""))
+        (work / "score.json").write_text(json.dumps({"seed": a.seed, "result": run.result, "ran": list(run.ran),
+                                                     "detail": run.conveyor.detail if run.conveyor is not None else run.last_error},
+                                                    indent=1) + "\n")
         return 1
     print(f"record: {run.conveyor.record}")
     result = score(cell.world, run.conveyor)
