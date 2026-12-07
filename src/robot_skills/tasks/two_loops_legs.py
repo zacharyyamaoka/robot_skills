@@ -83,7 +83,9 @@ def next_leg(legs: Sequence[Any], done: Iterable[str], live: str, grasp_status: 
     if refused:
         return next((leg for leg in legs if getattr(leg, "when", "") == "refused" and getattr(leg, "role", "") not in done), None)
     closed = any(getattr(leg, "kind", "") == "close" and getattr(leg, "role", "") in done for leg in legs)
-    verdict = verdict_of(grasp_status) if closed else None
+    # a branch once taken is kept: the verdict after the close picks it, a later verdict (held at the top, or not) never switches it
+    taken = next((getattr(leg, "when", "") for leg in legs if getattr(leg, "role", "") in done and getattr(leg, "when", "") in ("held", "empty")), None)
+    verdict = taken or (verdict_of(grasp_status) if closed else None)
     for leg in legs:
         role, when = getattr(leg, "role", ""), getattr(leg, "when", "always")
         if role in done:

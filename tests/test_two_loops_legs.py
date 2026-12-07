@@ -67,6 +67,7 @@ def test_next_leg_in_order_branch_after_the_close_refused_and_cancelled():
     assert nxt(LEGS, done, "", HELD).role == "grasp->lift"
     assert nxt(LEGS, done, "", EMPTY).role == "release (missed)"
     assert nxt(LEGS, (*done, "release (missed)"), "", EMPTY).role == "grasp->retreat"
+    assert nxt(LEGS, (*done, "grasp->lift"), "", EMPTY).role == "release"  # dropped in the lift: the held branch goes on, never switches
     assert nxt(LEGS, ("park->hover",), "", None, refused="refused").role == "hover->park (refused)"
     assert nxt(LEGS, ("park->hover",), "", None, refused="cancelled") is None
 
