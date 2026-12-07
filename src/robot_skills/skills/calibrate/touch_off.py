@@ -273,6 +273,24 @@ def contact_travel(trace: Mapping[str, Any], low_sigma: float = 2.0, low_n: floa
     return value, max(math.sqrt(var), 2e-6), float(stiffness)
 
 
+def contact_joints(trace: Mapping[str, Any], contact_s: float, joint_names: Sequence[str] | None = None) -> dict[str, float]:
+    """The joints MEASURED when the tool met the surface: each joint's measured angle interpolated at `contact_s` on the
+    sample's measured travel axis (`s_m`, made monotone by its running maximum: a press's 20-300 um jitter never re-crosses).
+
+    WHY (Zach, 2026-12-02: the belt "in joint space as well, to avoid any cartesian issues"): a contact stored as measured
+    joints replays exactly whatever the arm's kinematic error; `contact_s` is on the measured axis (contact_travel reads it
+    there), so this is the joint vector at the contact instant, not at the trip and not at the command. The runner's
+    W1-onset points left it empty (bam_ws fullarm_touch point_fields, 2026-12-02): every contact carries it here."""
+    import numpy as np
+
+    s = np.maximum.accumulate(np.asarray(trace["s_m"], float))
+    q = np.asarray(trace["q_rad"], float)
+    names = list(joint_names if joint_names is not None else trace.get("joint_names") or range(q.shape[1]))
+    if len(s) == 0 or q.ndim != 2 or q.shape[0] != len(s):
+        raise ValueError("a contact's joints need the sample's measured travel and joints, one row per exchange")
+    return {str(j): float(np.interp(float(contact_s), s, q[:, c])) for c, j in enumerate(names[: q.shape[1]])}
+
+
 class _Window:
     """A causal mean over the last `seconds` of (t, value)."""
 
@@ -830,12 +848,17 @@ class TouchOffController:
         spread = (max(contacts) - min(contacts)) if len(contacts) > 1 else (0.0 if contacts else None)
         stopped = self._samples[-1]["stopped_by"] if self._samples else "safety"
         stiff = [s["contact_stiffness_n_m"] for s in self._samples if s.get("contact_stiffness_n_m") is not None]
+        # the joints at THIS touch's contact: the last sample that read one, interpolated at the touch's contact (the median)
+        # on its measured travel (contact_joints' WHY); None only for a touch with no contact
+        read = [s for s in self._samples if s.get("contact_s_m") is not None]
+        contact_q = (contact_joints(read[-1], contact, self.joint_names) if contact is not None and read else None)
         self.calls.append({"i": len(self.calls), "name": touch.name, "surface": touch.surface,
                            "start_xyz_m": list(self._start), "direction": list(self._dir), "speed_m_s": spec.speed_m_s,
                            "stop_residual_nm": dict(spec.stop_residual_nm), "stop_force_n": float("nan"),
                            "max_travel_m": spec.max_travel_m, "retract_m": spec.retract_m, "samples": len(contacts),
                            "contact_s_m": contact, "spread_m": spread, "retries": self._retries,
                            "contact_stiffness_n_m": _median(stiff) if stiff else None,
+                           "contact_q_rad": contact_q,
                            "out": {"stopped_by": stopped, "traces": list(self._samples)}})
         self._emit("touch_done", t, contact_s_m=contact, spread_m=spread, samples=len(contacts))
         if stopped == "press_timeout" and spec.abort_on_press_timeout and self._queue:
@@ -883,5 +906,5 @@ def run_touch_off(hw, rd, spec: TouchOffSpec, *, effort_filter: Callable[[Sequen
     return controller
 
 
-__all__ = ["SPEC_SCHEMA", "SafetyTrip", "Touch", "TouchCommand", "TouchOffController", "TouchOffSpec", "contact_travel",
-           "normal_force", "run_touch_off"]
+__all__ = ["SPEC_SCHEMA", "SafetyTrip", "Touch", "TouchCommand", "TouchOffController", "TouchOffSpec", "contact_joints",
+           "contact_travel", "normal_force", "run_touch_off"]

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Power on: plug the robot in and it does what is needed, whatever state it was left in.
+     Zach, 2026-12-03: "as soon as we plug in the robot, it will basically do the correct behavior, whether that is homing,
+     recalibrating the conveyor belt, or whatever it needs to do based on what's going on" and "The routines just run, and
+     they output/save their results into the deployment folder".
+     This tree holds the ORDER and the LIFECYCLE only. Whether each step runs is decided by the shared rules of
+     robot_skills.tasks.power_on.power_on_plan (Zach's functional-core review, 2026-12-03), which its leaves call:
+       HandlePowerCycle     the boards rebooted (or cannot tell) -> forget the homing
+       EnsureHomed          not homed -> home; a homing whose zero MOVED (HomingRepeated) starts the next zero generation
+       HandEyeCalibration   kept while fresh, checked and on the current zero generation; else touch the belt, fly, fit,
+                            check, install
+       CalibrateConveyor    the empty-belt background (kept on the installed camera pose) and the felt conveyor (kept on
+                            the current zero generation), each < 24 h, then the fit
+     A re-homing that lands on the same zero keeps the hand-eye and the belt; one that moved redoes them.
+     WHY not PreflightCheck: that tree is per script (capabilities, the scene check, the electrical warm-up, the old
+     CalibrateCamera leaf); power-on is the cell's own calibrations, so it reuses PreflightCheck's subtrees, not the tree.
+     State in and out is the deployment folder (homing/, calibration/hand_eye|background|conveyor/latest.json): the cell
+     driver loads it onto the blackboard before the tick and writes each routine's result back. -->
+<root BTCPP_format="4" main_tree_to_execute="PowerOn">
+  <BehaviorTree ID="PowerOn">
+    <Sequence name="PowerOn">
+      <SubTree ID="HandlePowerCycle" _autoremap="true"/>
+      <SubTree ID="EnsureHomed" _autoremap="true"/>
+      <SubTree ID="HandEyeCalibration" _autoremap="true"/>
+      <SubTree ID="CalibrateConveyor" _autoremap="true"/>
+      <Fallback name="LowerFlagOnceCaughtUp">
+        <Inverter name="FlagNotSet">
+          <IsPowerCycleFlagSet/>
+        </Inverter>
+        <ClearPowerCycleFlag/>
+      </Fallback>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="ClearPowerCycleFlag" _mock_duration_ms="0"/>
+    <Condition ID="IsPowerCycleFlagSet" _mock_duration_ms="0"/>
+    <SubTree ID="CalibrateConveyor">
+      <input_port name="use_charuco" type="bool" default="false">sweep a ChArUco board too (off: the default)</input_port>
+      <inout_port name="background" type="CalibrationCapture">the empty-belt map: kept while valid, else captured</inout_port>
+      <inout_port name="charuco" type="CalibrationCapture">the swept board: kept while valid, else swept (only when on)</inout_port>
+      <inout_port name="touch_set" type="CalibrationCapture">the contacts: kept while valid, else felt</inout_port>
+      <output_port name="conveyor" type="ConveyorCalibration">the fit and its record folder</output_port>
+    </SubTree>
+    <SubTree ID="EnsureHomed"/>
+    <SubTree ID="HandEyeCalibration"/>
+    <SubTree ID="HandlePowerCycle"/>
+  </TreeNodesModel>
+</root>

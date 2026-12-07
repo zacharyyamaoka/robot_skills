@@ -20,9 +20,10 @@ MOCK_DURATION_S = 0.0
 
 
 def tick(blackboard, params):
-    from robot_skills.skills.calibrate.hand_eye_report import DAY_S, belt_felt_is_fresh
+    from robot_skills.skills.calibrate.hand_eye_report import DAY_S
+    from robot_skills.skills.calibrate.validity import belt_touches_stale_reason
 
-    homed = params.get("homed_at_s")
-    fresh = belt_felt_is_fresh(params.get("touches"), homed_at_s=None if homed is None else float(homed),
-                               now_s=float(params["now_s"]), max_age_s=float(params.get("max_age_s") or DAY_S))
-    return "SUCCESS" if fresh else "FAILURE"
+    homed = params.get("homed_at_s")     # when the arm's current zero generation began (Home / ClearCameraCalibration)
+    why = belt_touches_stale_reason(params.get("touches"), zero_since_s=None if homed is None else float(homed),
+                                    now_s=float(params["now_s"]), max_age_s=float(params.get("max_age_s") or DAY_S))
+    return "FAILURE" if why else "SUCCESS"
