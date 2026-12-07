@@ -516,3 +516,27 @@ def test_a_deep_belt_still_gets_its_push_past_the_free_air_lead():
     call = c.calls[0]
     assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
     assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4
+
+
+class _BumpedSlide(_Slide):
+    """A slide whose drive reads a short torque excursion in free air the way a press would NOT: more effort while the tool
+    runs on (a press on a belt UNDER the tool takes effort away from the drive: delta = -J^T F n with F > 0)."""
+
+    def __init__(self, *args, bump_n=2.5, bump_at_s=(4.0, 4.4), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.bump_n, self.bump_at_s = bump_n, bump_at_s
+
+    def effort(self, t):
+        bump = self.bump_n if self.bump_at_s[0] <= t < self.bump_at_s[1] else 0.0
+        return super().effort(t) + bump
+
+
+def test_a_residual_excursion_against_the_press_direction_is_not_a_contact():
+    """The conveyor sim's seed 53 b12 (2026-12-06): the ungated line tripped in free air on C1's residual swinging the
+    UNLOADING way (-0.47 N.m, the force estimate negative), 3.9 mm over the belt; the fit's screen threw it out, but a trip
+    must mean the surface pushes back. Both lines judge only an excursion whose force along the approach's normal is positive."""
+    plant = _BumpedSlide(-0.004, seed=6)
+    c, rows = _run_rows(_spec(samples=1, ungated_stop_nm={"z_slide": 1.0}, sample_timeout_s=60.0), plant)
+    call = c.calls[0]
+    assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
+    assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4, f"read {0.010 - call['contact_s_m']:+.5f} m for {plant.belt}"
