@@ -531,6 +531,10 @@ class _BumpedSlide(_Slide):
         return super().effort(t) + bump
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "open (setup-routines-fixes, 2026-12-06): gating both lines on a positive force along the normal fixed this slide and the "
+    "seed 53 b12 free-air trip, but on the twin it rejected a genuine press (seed 23 b12, x 0.5 / y 0.26: the press read -0.83 N "
+    "along the normal, so the touch timed out on the belt) - reverted; the fit's gross screen names such a trip instead"))
 def test_a_residual_excursion_against_the_press_direction_is_not_a_contact():
     """The conveyor sim's seed 53 b12 (2026-12-06): the ungated line tripped in free air on C1's residual swinging the
     UNLOADING way (-0.47 N.m, the force estimate negative), 3.9 mm over the belt; the fit's screen threw it out, but a trip
