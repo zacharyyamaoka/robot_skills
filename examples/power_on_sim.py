@@ -47,6 +47,7 @@ the report draw) and <out>/summary.json.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import math
@@ -115,14 +116,19 @@ class HiddenCell:
     homing_start_cell: Mapping[str, int]
     j1_reference_shift_deg: float
     conveyor: Any
+    # the five-bar drives' power-up encoder offsets (deg, J1/J2/C1); None keeps sim2real's fixed FIVEBAR_HIDDEN_RAD.
+    # WHY optional (setup-routines-sim, 2026-12-06): a seed that draws them proves the homing assumes no offset value
+    fivebar_offsets_deg: Mapping[str, float] | None = None
 
     def to_dict(self) -> dict:
         return {"seed": self.seed, "homing_start_cell": dict(self.homing_start_cell),
-                "j1_reference_shift_deg": self.j1_reference_shift_deg, "conveyor_params": self.conveyor.params,
+                "j1_reference_shift_deg": self.j1_reference_shift_deg,
+                "fivebar_offsets_deg": None if self.fivebar_offsets_deg is None else dict(self.fivebar_offsets_deg),
+                "conveyor_params": self.conveyor.params,
                 "camera_error": self.conveyor.camera_error, "hand_eye_error": self.conveyor.hand_eye_error}
 
 
-def draw_cell(seed: int) -> HiddenCell:
+def draw_cell(seed: int, fivebar_offsets_deg: Mapping[str, float] | None = None) -> HiddenCell:
     from sim2real.sim.homing import routine_ruler as ruler
 
     rng = np.random.default_rng([seed, 2026_12_03])
@@ -131,7 +137,7 @@ def draw_cell(seed: int) -> HiddenCell:
     # WHY 0.4-0.8 deg: well over the repeatability gate's 0.1 deg fail (a real slip, not noise), and small enough that
     # the arm still reaches every planned stop and touch in its new frame
     shift = float(rng.uniform(0.4, 0.8) * rng.choice([-1.0, 1.0]))
-    return HiddenCell(seed, starts, shift, conveyor.draw_world(seed))
+    return HiddenCell(seed, starts, shift, conveyor.draw_world(seed), fivebar_offsets_deg)
 
 
 def _rotation_about(axis, angle_rad) -> np.ndarray:
@@ -186,6 +192,23 @@ def seen_by_shifted_arm(world, j1_shift_deg: float):
     R_err = camera.T_cad[:3, :3].T @ T_true[:3, :3]
     camera_error = {"xyz_m": tuple(float(v) for v in T_true[:3, 3] - camera.T_cad[:3, 3]), "rpy_rad": _rpy_of(R_err)}
     return replace(world, params={k: float(v) for k, v in params.items()}, camera_error=camera_error)
+
+
+@contextlib.contextmanager
+def hidden_fivebar_offsets(offsets_deg: Mapping[str, float] | None):
+    """sim2real's full-arm plant with these five-bar power-up offsets (its module constant FIVEBAR_HIDDEN_RAD, read only by
+    the plant's reset: the truth side, never a procedure), restored after; yields the offsets in force (deg, by role)."""
+    from sim2real.sim.homing import fullarm_plant as plant
+
+    roles = {"revolute_3": "J1", "revolute_6": "J2", "revolute_7": "C1"}
+    before = dict(plant.FIVEBAR_HIDDEN_RAD)
+    if offsets_deg is not None:
+        by_role = {role: joint for joint, role in roles.items()}
+        plant.FIVEBAR_HIDDEN_RAD = {**before, **{by_role[r]: math.radians(float(v)) for r, v in offsets_deg.items()}}
+    try:
+        yield {roles.get(j, j): math.degrees(v) for j, v in plant.FIVEBAR_HIDDEN_RAD.items()}
+    finally:
+        plant.FIVEBAR_HIDDEN_RAD = before
 
 
 # =============================================================================================================== the worlds
@@ -353,7 +376,8 @@ class PowerOnSimCell:
 
         cell = self.hidden.homing_start_cell[self.scenario.name]
         wall = time.time()
-        report, _ = media.traced(HOMING_ROW, "nominal", cell, every=10)
+        with hidden_fivebar_offsets(self.hidden.fivebar_offsets_deg) as offsets_deg:
+            report, _ = media.traced(HOMING_ROW, "nominal", cell, every=10)
         model = FullArmHomingPlant(**rc.plant_kwargs("nominal"), **rc.j1_plant([HOMING_ROW])).rig.model
         trace = report.pop("trace") or {}
         sticks = media.stick(model, trace.get("qpos") or [])
@@ -370,7 +394,7 @@ class PowerOnSimCell:
         self.homings.append({"scenario": self.scenario.name, "cell": cell, "start": report.get("start"), "homed": homed,
                              "outcome": report.get("outcome_class"), "zero_error_deg": report.get("zero_error_deg"),
                              "reference_deg": reading, "time_s": report.get("time_s"), "wall_s": time.time() - wall,
-                             "j1_shift_deg": self.j1_shift_deg, "stamp_s": self.t})
+                             "j1_shift_deg": self.j1_shift_deg, "stamp_s": self.t, "fivebar_hidden_offset_deg": offsets_deg})
         self.event("homing", t0=start_t, start=report.get("start"), outcome=report.get("outcome_class"),
                    trace={"t": trace.get("t"), "step": trace.get("step"), "link_deg": trace.get("link_deg"), "sticks": sticks,
                           "qpos": trace.get("qpos")})
@@ -611,7 +635,8 @@ def prove(cell: PowerOnSimCell, row: dict, out: Path) -> dict:
         proof["homing"] = {"outcome": homing["outcome"], "start": homing["start"], "zero_error_deg": errors, "worst_deg": worst,
                            "gate_deg": ruler.GATE_DEG, "passed": homing["homed"] and worst is not None and worst <= ruler.GATE_DEG,
                            "repeat": homing.get("repeat"), "j1_reference_shift_deg": homing["j1_shift_deg"],
-                           "zero_generation": homing.get("zero_generation"), "time_s": homing["time_s"], "wall_s": homing["wall_s"]}
+                           "zero_generation": homing.get("zero_generation"), "time_s": homing["time_s"], "wall_s": homing["wall_s"],
+                           "fivebar_hidden_offset_deg": homing.get("fivebar_hidden_offset_deg")}
     driver = cell.hand_eye_driver
     if "hand_eye" in row["ran"] and driver.saved:
         _, run_tools = hand_eye_box()
@@ -710,11 +735,14 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True, help="the run folder (the deployment folder is <out>/deployment/bam_fb_v2)")
     ap.add_argument("--workers", type=int, default=4, help="touch twin processes (each touch is one MuJoCo world)")
     ap.add_argument("--only", nargs="*", default=None, help="run only these scenarios (in order; the folder carries over)")
+    ap.add_argument("--fivebar-offsets-deg", nargs="*", default=None, metavar="ROLE=DEG",
+                    help="hide these five-bar power-up encoder offsets (J1=.. J2=.. C1=..); default: sim2real's fixed ones")
     a = ap.parse_args(argv)
+    offsets = None if a.fivebar_offsets_deg is None else {k: float(v) for k, v in (x.split("=", 1) for x in a.fivebar_offsets_deg)}
     out = Path(a.out).resolve()
     if out.exists():
         shutil.rmtree(out)
-    hidden = draw_cell(a.seed)
+    hidden = draw_cell(a.seed, offsets)
     (out / "truth").mkdir(parents=True)
     (out / "truth" / "hidden_cell.json").write_text(json.dumps(hidden.to_dict(), indent=1, default=float) + "\n")
     folder = DeploymentFolder(out / "deployment" / ROBOT)
