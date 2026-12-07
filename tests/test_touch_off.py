@@ -504,3 +504,15 @@ def test_free_air_lead_does_not_eat_the_push_bound():
     assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
     assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4
     assert plant.peak_n <= 2.5 + 0.5, f"peak {plant.peak_n:.2f} N over the 2.5 N push"
+
+
+def test_a_deep_belt_still_gets_its_push_past_the_free_air_lead():
+    """The power-on sim's seed 23 b13 (2026-12-06, after the bounds moved above the free-air lead): the belt 19.9 mm into a 28 mm
+    travel, 10.3 mm of free-air lead, so the push needed the command 39 mm along the path while the path's table ended at 31 mm
+    (max_travel + 3 mm): the command froze at the table's end, the press added nothing, and the touch timed out on the belt. The
+    table must reach as far as the bounds let the command lead the furthest tool."""
+    plant = _Slide(-0.009, seed=4)                  # the belt 19 mm under the start, 1 mm short of the 20 mm travel
+    c, rows = _run_rows(_friction_spec(), plant)
+    call = c.calls[0]
+    assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
+    assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4
