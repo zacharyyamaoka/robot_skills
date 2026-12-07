@@ -201,7 +201,7 @@ def _median(values: Sequence[float]) -> float:
 def normal_force(rd, positions: Mapping[str, float], delta_nm: Mapping[str, float], normal: Sequence[float],
                  step_rad: float = 1e-6) -> float:
     """The force along `normal` (N, + = pushing the tool back along it) that explains the watched drives' torque change
-    `delta_nm` through the nominal tool Jacobian: J^T F = -delta, F the least-norm solution in the drives' span."""
+    `delta_nm` through the nominal tool Jacobian: -J^T n F = delta, F the least-squares scalar (the normal is known)."""
     import numpy as np
 
     joints = list(delta_nm)
@@ -217,8 +217,12 @@ def normal_force(rd, positions: Mapping[str, float], delta_nm: Mapping[str, floa
 def _force_from(J_watch, delta, normal) -> float:
     import numpy as np
 
-    force = -np.linalg.pinv(np.asarray(J_watch, float).T) @ np.asarray(delta, float)
-    return float(np.dot(force, np.asarray(normal, float)))
+    # WHY a scalar along the known normal, not the least-norm 3-D force projected on it (setup-routines-fixes, 2026-12-06): with
+    # W1 watched too, its tool-point column is nearly parallel to the five-bar's at some poses and the pseudo-inverse read
+    # -7e6 N from 0.5 N.m (the conveyor sim's seed 53 b12); the touch knows which way the surface pushes
+    a = -np.asarray(J_watch, float).T @ np.asarray(normal, float)
+    norm = float(a @ a)
+    return float(a @ np.asarray(delta, float)) / norm if norm > 0.0 else 0.0
 
 
 def contact_travel(trace: Mapping[str, Any], low_sigma: float = 2.0, low_n: float = 0.3, tail_s: float = 0.3,
@@ -759,9 +763,12 @@ class TouchOffController:
             judged = spec.measure and self._baseline is not None and not lapsed and self._broke
             # the stall-gated line: a contact stops the tool while the command runs on; the ripple never does
             stalled = spec.stall_fraction is None or speed_now < spec.stall_fraction * self._speed
-            over = judged and stalled and any(abs(smooth[j]) > spec.stop_residual_nm[j] for j in self.watch)
+            # WHY only a push back along the normal (the conveyor sim's seed 53 b12, 2026-12-06): a residual swinging the
+            # unloading way in free air tripped the ungated line 3.9 mm over the belt; a contact is a surface pushing back
+            pushed = _force_from(J[:, self._wi], [smooth[j] for j in self.watch], [-v for v in self._dir]) > 0.0
+            over = judged and pushed and stalled and any(abs(smooth[j]) > spec.stop_residual_nm[j] for j in self.watch)
             # the ungated line, above the ripple's peak-to-peak: a surface softer than the servo never stalls the tool
-            over_ungated = judged and spec.ungated_stop_nm is not None and any(
+            over_ungated = judged and pushed and spec.ungated_stop_nm is not None and any(
                 abs(smooth[j]) > spec.ungated_stop_nm[j] for j in self.watch)
             self._over = self._over + 1 if over else 0
             self._over_ungated = self._over_ungated + 1 if over_ungated else 0

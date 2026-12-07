@@ -158,7 +158,10 @@ def belt_fit_refusal(touch_set: Mapping[str, Any], nominal) -> str:
     fit = fit_conveyor(P, nominal, labels=["belt"] * len(P), sigma_m=REFERENCE_CONTACT_SIGMA_M)
     u = np.sort(ConveyorModel(nominal).to_uvw(P)[:, 0])
     stations = 1 + int(np.sum(np.diff(u) > STATION_GAP_M))
-    stated = fit.extra.get("sigma_stated", {})
+    if "sigma_stated" not in fit.extra:     # fail closed: a fitter that cannot say how well it is determined is never trusted
+        return ("refused: sim2real's fit_conveyor reports no determination (fit.extra['sigma_stated']; sim2real "
+                "claude/setup-routines-fixes-local or later)")
+    stated = fit.extra["sigma_stated"]
     bad = [(name, math.degrees(stated[key])) for name, key in (("tilt along", "pitch_rad"), ("tilt across", "roll_rad"))
            if key in stated and not math.degrees(stated[key]) <= MAX_TILT_SIGMA_DEG]
     if not bad:
