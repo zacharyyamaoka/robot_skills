@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import html
 import json
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -49,10 +50,22 @@ def bars(kinds: list[dict], key: str) -> str:
 LEDGER = Path("/archive/datasets/bam_rig/pick_uptime/uptime.jsonl")
 
 
-def elsewhere_banner() -> str:
+PULL_STATUS = Path("/archive/datasets/bam_rig/minipc/pull_status.json")
+STALE_FEED_S = 30 * 60
+
+
+def minipc_feed_age_s() -> float | None:
+    """Seconds since the mini PC pull last succeeded (pull_status.json last_ok), None when unreadable."""
+    try:
+        return time.time() - float(json.loads(PULL_STATUS.read_text())["last_ok"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def elsewhere_banner(census: dict | None = None) -> str:
     """WHY (uptime loop 2026-12-06): since 2026-12-04T21:22Z the arm runs on the mini PC (cell-3lf70284). The workstation's
-    ledger then logs up=false every 10 min, so the numbers above count the box's picking time as downtime. Say so on the page
-    instead of showing a false uptime."""
+    ledger then logs up=false every 10 min. Since 2026-12-07 the census counts the mini PC's pulled runs, so the banner only
+    stays when that feed is not being counted or is stale (pull_status.json last_ok older than 30 min)."""
     try:
         last = json.loads(LEDGER.read_text().strip().splitlines()[-1])
     except (OSError, ValueError, IndexError):
@@ -60,9 +73,32 @@ def elsewhere_banner() -> str:
     pause = str(last.get("pause") or "")
     if "MINI PC" not in pause.upper():
         return ""
-    return ("<p class='warn'><b>Not measured here since the cutover:</b> " + esc(pause) + " The workstation can't see the box's runs "
-            "yet, so uptime and attempts above stop at the cutover and count the box's time as downtime. A read-only mirror of the "
-            "box's runs is requested.</p>")
+    age = minipc_feed_age_s()
+    counted = bool(((census or {}).get("minipc") or {}).get("runs_total"))
+    if counted and age is not None and age <= STALE_FEED_S:
+        return ""
+    why = ("The mini PC feed is stale (last successful pull " + (f"{age / 60:.0f} min ago" if age is not None else "unknown")
+           + ", limit 30 min), so the numbers above may miss its latest runs." if counted
+           else "The census found no mini PC runs, so uptime and attempts above stop at the cutover and count the box's time as downtime.")
+    return "<p class='warn'><b>Not fully measured since the cutover:</b> " + esc(pause) + " " + esc(why) + "</p>"
+
+
+def minipc_section(census: dict) -> str:
+    """Zero-attempt sessions of the mini PC (from its pulled runs): the box ends many sessions with 0 attempts (belt off)."""
+    data = census.get("minipc") or {}
+    rows = []
+    for label, key in (("last 24 h", "24h"), ("last 7 days", "7d")):
+        w = data.get(key) or {}
+        if not w.get("sessions"):
+            continue
+        rows.append(f"<tr><td>{label}</td><td>{w['sessions']}</td><td>{w['zero_attempt']}</td><td>{w['zero_share_pct']:.0f} %</td>"
+                    f"<td>{w['wall_s_zero_attempt'] / 3600:.1f} h of {w['wall_s_all'] / 3600:.1f} h</td><td>{w['attempts']}</td></tr>")
+    if not rows:
+        return ""
+    return ("<h2>Mini PC: sessions with zero attempts</h2><p class='mut'>From the box's pulled runs "
+            "(/archive/datasets/bam_rig/minipc/runs). A session counts when it ended in the window; zero means no cycle descended "
+            "and closed the claw (its belt is off).</p><table><tr><th>window</th><th>sessions</th><th>0 attempts</th><th>share</th>"
+            f"<th>session wall time in them</th><th>attempts</th></tr>{''.join(rows)}</table>")
 
 
 LOOP_LOG = Path.home() / ".local/share/bam_rig_plans/pick_fast/coordinator/lift_drop_loop.log"
@@ -152,10 +188,11 @@ svg{{width:100%}} .lbl{{fill:var(--fg);font-size:12px}} .bar{{fill:var(--bar)}} 
 <p class="mut">Utilisation = uptime × attempts per picking-minute: both have to rise. Attempts per wall-minute is the product, the number the arm actually delivers.</p>
 <p><b>Why it is low:</b> today every arm trip ends the pick session and a new one takes 10–20 min to start. At 99.9 % the whole
 day's budget is about one and a half minutes, so each fault has to be recovered inside the running session in seconds.</p>
-{elsewhere_banner()}
+{elsewhere_banner(census)}
 <h2>Downtime by kind, last 24 h</h2>{bars(kinds, 'downtime_s_24h')}
 <h2>Every fault kind and its recovery</h2>
 <table><tr><th>kind</th><th>count 24 h</th><th>downtime 24 h</th><th>recovered today by</th><th>tree recovery</th><th>sim time to recover</th><th>real arm</th><th>branch</th></tr>{''.join(table)}</table>
+{minipc_section(census)}
 {zero_attempt_section()}
 {restart_section()}
 <h2>What still ends a run on purpose</h2><p class="mut">The tree asks the cell to clear; these the cell refuses, and the run ends with its reason.</p><ul>{''.join(f"<li>{esc(item if isinstance(item, str) else (item.get('kind', '') + ': ' + item.get('why', item.get('when', ''))))}</li>" for item in stops)}</ul>
