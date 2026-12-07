@@ -284,3 +284,61 @@ def test_a_belt_contact_grossly_off_the_others_is_rejected_not_fitted():
     assert " mm off the median plane" in next(t["rejected"] for t in out["touches"] if t["name"] == "bad")
     assert not any(t.get("rejected") for t in touches)            # a copy: the caller's set is untouched
     assert screen_belt_contacts({"touches": touches[:3] + touches[-2:-1]})["touches"][-1].get("rejected") is None  # < 4: no screen
+
+
+# ---- setup-routines-fixes (2026-12-06): a touch set the fit cannot resolve is refused by name, then touched again once ----
+# The power-on sim's seed 23 (setup-routines-sim run3): a row of press timeouts left the belt contacts at 3 stations along
+# travel, a false rail-top trip 13 mm high at the fourth carried the tilt, and FitConveyor accepted tilt along 2.26 deg off.
+
+class RefusingCell(ScriptedCell):
+    """A cell whose fit refuses the first `refusals` touch sets (as conveyor_record.fit_and_record refuses a sparse one)."""
+
+    def __init__(self, refusals):
+        super().__init__()
+        self.refusals = refusals
+
+    def fit_conveyor(self, *, background=None, charuco=None, touch_set=None):
+        result = super().fit_conveyor(background=background, charuco=charuco, touch_set=touch_set)
+        if self.fits <= self.refusals:
+            return ConveyorCalibration(ok=False, detail="refused: the belt contacts do not determine the belt's tilt along")
+        return result
+
+
+def test_a_refused_fit_touches_the_conveyor_again_once_and_fits():
+    cell = RefusingCell(refusals=1)
+    run = calibrate_conveyor(cell)
+    assert run.result == "SUCCESS", run.last_error
+    assert run.ran == ("CaptureBackground", "NewestBackground", "FeelConveyor", "FeelConveyor", "FitConveyor"), run.ran
+    assert cell.fits == 2 and len(cell.sets) == 2
+    assert run.captures["touch_set"]["path"] == "/touch_sets/2.json"     # the set kept is the one that fitted
+
+
+def test_a_fit_refused_twice_stops_and_names_why():
+    cell = RefusingCell(refusals=2)
+    run = calibrate_conveyor(cell)
+    assert run.result == "FAILURE" and cell.fits == 2 and len(cell.sets) == 2
+    assert run.conveyor is not None and not run.conveyor.ok and run.conveyor.detail.startswith("refused:"), run.conveyor
+
+
+def _belt_touch_set(truth, stations_y, xs=(0.2, 0.3, 0.4, 0.5), extra=()):
+    tips = [(x, y, float(truth.surface_z(x, y))) for y in stations_y for x in xs] + list(extra)
+    touches = [{"name": f"b{i:02d}", "surface": "belt", "approach_dir": [0.0, 0.0, -1.0], "q_contact_rad": {"j1": 0.0},
+                "tip_nominal_m": list(p), "contact_sigma_m": 2e-6} for i, p in enumerate(tips)]
+    return {"touches": touches, "joint_names": ["j1"]}
+
+
+def test_the_fit_refuses_belt_contacts_that_cannot_see_the_tilt_along_travel():
+    pytest.importorskip("sim2real.fit.conveyor_model", reason="sim2real's shared fitter")
+    from sim2real.fit.conveyor_model import ConveyorModel, ConveyorNominal
+
+    from robot_skills.tasks.conveyor_record import belt_fit_refusal
+
+    nominal = ConveyorNominal(ref_xyz_m=(0.35, 0.04, 0.082), travel_yaw_rad=math.pi / 2, belt_width_m=0.45, rail_inner_m=0.225,
+                              rail_top_above_belt_m=0.025, rail_top_width_m=0.030, idler_pitch_m=0.30, belt_length_m=0.90,
+                              rail_edge_height_m=0.003)
+    truth = ConveyorModel(nominal, height_m=3e-4, roll_rad=0.0084, pitch_rad=0.0016, crown_m=6e-4, sag_cos_m=-3.1e-4,
+                          sag_sin_m=0.6e-4)
+    seed23 = _belt_touch_set(truth, (-0.08, 0.033333, 0.146667))           # the fourth row (y 0.26) pressed unread
+    why = belt_fit_refusal(seed23, nominal)
+    assert why.startswith("refused:") and "tilt along" in why and "3 stations along travel" in why, why
+    assert belt_fit_refusal(_belt_touch_set(truth, (-0.08, 0.033333, 0.146667, 0.26)), nominal) == ""
