@@ -764,8 +764,10 @@ class SimConveyorCell:
         jobs = [{"touch": {"name": t.name, "start_xyz_m": list(t.start_xyz_m), "approach_dir": list(t.approach_dir),
                            "surface": t.surface},
                  "vertex": self._vertices.get(t.name), "geom": contact_geom(truth, {"start_xyz_m": t.start_xyz_m, "surface": t.surface}),
-                 "seed": self.world.seed * 1000 + k, "settings": settings, "travel_m": spec.max_travel_m}
+                 "seed": self.world.seed * 1000 + self.touches_flown + k, "settings": settings, "travel_m": spec.max_travel_m}
                 for k, t in enumerate(spec.touches)]
+        # WHY + touches_flown (setup-routines-fixes, 2026-12-06): a second flight (CalibrateConveyor's touch-again after a refused
+        # fit) draws its own noise, friction and belt softness, as a real second touch would; the first flight's seeds are unchanged
         self.touches_flown += len(jobs)
         with ProcessPoolExecutor(self.workers, max_tasks_per_child=1) as pool:
             results = list(pool.map(_touch_job, jobs))

@@ -8,7 +8,10 @@
      1. the empty-belt background: else CaptureBackground (the camera's builder) and read the map it saved;
      2. the ChArUco sweep: OFF unless the tree's setting use_charuco is on (missing reads off), else valid, else sweep;
      3. the conveyor felt: else FeelConveyor (a grid over the pick area plus both rails' tops and inner side faces).
-     Then FitConveyor writes the bam-calibration-evidence/1 record folder and hands back `conveyor`.
+     Then FitConveyor writes the bam-calibration-evidence/1 record folder and hands back `conveyor`. A fit that fails (a touch
+     set it refuses by name: belt contacts that cannot pin the belt's tilts, too few belt contacts) feels the conveyor ONCE
+     more and fits again; a second failure ends the tree FAILURE with `conveyor.detail` saying why. WHY (setup-routines-fixes,
+     2026-12-06): the power-on sim's seed 23 accepted a plane 2.26 deg off from a set missing a row; never a silent wrong plane.
      A second run with valid captures touches nothing; a re-homed arm or a capture over 24 h old touches again. -->
 <root BTCPP_format="4">
   <BehaviorTree ID="CalibrateConveyor">
@@ -29,8 +32,15 @@
         <IsCaptureValid name="ConveyorStillFelt" capture="{touch_set}" why="{touch_why}"/>
         <FeelConveyor touch_set="{touch_set}"/>
       </Fallback>
-      <FitConveyor background="{background}" charuco="{charuco}" use_charuco="{use_charuco}" touch_set="{touch_set}"
-                   conveyor="{conveyor}"/>
+      <Fallback name="FitOrTouchAgainOnce">
+        <FitConveyor background="{background}" charuco="{charuco}" use_charuco="{use_charuco}" touch_set="{touch_set}"
+                     conveyor="{conveyor}"/>
+        <Sequence name="TouchAgainAndFit">
+          <FeelConveyor touch_set="{touch_set}"/>
+          <FitConveyor background="{background}" charuco="{charuco}" use_charuco="{use_charuco}" touch_set="{touch_set}"
+                       conveyor="{conveyor}"/>
+        </Sequence>
+      </Fallback>
     </Sequence>
   </BehaviorTree>
   <TreeNodesModel>

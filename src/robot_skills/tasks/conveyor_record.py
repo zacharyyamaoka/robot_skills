@@ -131,6 +131,45 @@ def screen_belt_contacts(touch_set: Mapping[str, Any], gross_m: float = GROSS_BE
     return doc
 
 
+#: the belt contacts must pin the belt's tilts: their 1-sigma from REFERENCE_CONTACT_SIGMA_M per contact (geometry alone) at most
+#: this. WHY 0.013 deg: 3 sigma of tilt over the touched patch's ~0.15 m half-length is 0.10 mm, bed level ruler v2's hover
+#: target; a full 4 x 4 grid reads 0.003-0.005 deg, the seed-23 set with a row missing 0.37 deg (setup-routines-fixes, 2026-12-06)
+MAX_TILT_SIGMA_DEG = 0.013
+REFERENCE_CONTACT_SIGMA_M = 30e-6     # a touch's read noise as sim2real's conveyor tests draw it (the judgement is geometric)
+STATION_GAP_M = 0.02                  # contacts closer than this along travel are one station
+
+
+def belt_fit_refusal(touch_set: Mapping[str, Any], nominal) -> str:
+    """"" when the belt contacts alone determine the belt the fit frees, else why not, beginning "refused:".
+
+    Fits the belt contacts alone (labels "belt", every contact at REFERENCE_CONTACT_SIGMA_M) with sim2real's fitter and reads
+    each tilt's 1-sigma from that noise through the full inverse (fit.extra["sigma_stated"]: infinite along a direction the
+    contacts cannot see). WHY the belt contacts alone (setup-routines-fixes, the power-on sim's seed 23, 2026-12-06): a row of
+    press timeouts left the belt contacts at 3 stations along travel, which cannot separate the tilt along travel from the
+    idler sag; one rail-top contact - a false trip 13 mm over the rail - then carried the tilt (its leverage 1.0), and the fit
+    returned tilt along 2.26 deg off at a stated sigma of 0.016 deg. Rail tops ride on the belt; they must not be what sets it."""
+    from sim2real.fit.conveyor_model import ConveyorModel, fit_conveyor
+
+    belt = [t for t in touch_set["touches"] if t.get("surface") == "belt" and t.get("q_contact_rad") and t.get("tip_nominal_m")
+            and not t.get("rejected")]
+    if len(belt) < 3:
+        return f"refused: only {len(belt)} belt contacts (a belt needs 3)"
+    P = np.array([t["tip_nominal_m"] for t in belt], float)
+    fit = fit_conveyor(P, nominal, labels=["belt"] * len(P), sigma_m=REFERENCE_CONTACT_SIGMA_M)
+    u = np.sort(ConveyorModel(nominal).to_uvw(P)[:, 0])
+    stations = 1 + int(np.sum(np.diff(u) > STATION_GAP_M))
+    stated = fit.extra.get("sigma_stated", {})
+    bad = [(name, math.degrees(stated[key])) for name, key in (("tilt along", "pitch_rad"), ("tilt across", "roll_rad"))
+           if key in stated and not math.degrees(stated[key]) <= MAX_TILT_SIGMA_DEG]
+    if not bad:
+        return ""
+    words = ", ".join(f"{name} 1-sigma {sigma:.3f} deg" for name, sigma in bad)
+    return (f"refused: the belt contacts do not determine the belt's {' or '.join(n for n, _ in bad)} ({words} from "
+            f"{REFERENCE_CONTACT_SIGMA_M / MM * 1e3:.0f} um contacts, over {MAX_TILT_SIGMA_DEG} deg): {len(belt)} belt contacts at "
+            f"{stations} stations along travel, fitting {', '.join(fit.free)}; least-seen combination {fit.extra.get('weakest')}. "
+            "Touch the belt again over the whole pick area")
+
+
 def touch_source(out: Path, touch_set: Mapping[str, Any], nominal, kinematics: ArmKinematics, *, arm_kinematics_m: float,
                  label: str, sim_kind: str):
     """The touch source: every contact's probe point (nominal FK of its measured joints), labelled by surface, fitted."""
@@ -368,6 +407,9 @@ def fit_and_record(out_dir, *, nominal, touch_set: Mapping[str, Any], kinematics
     out.mkdir(parents=True, exist_ok=True)
     touch_set = screen_belt_contacts(touch_set)
     (out / "touches.json").write_text(json.dumps(touch_set, indent=1, default=float) + "\n")
+    refusal = belt_fit_refusal(touch_set, nominal)
+    if refusal:     # never a silent wrong plane: the tree touches again or stops on this (CalibrateConveyor.xml)
+        return ConveyorCalibration(ok=False, detail=refusal, captures={k: c.stamp_utc for k, c in (captures or {}).items()})
     sources, problems = [], []
     if background is not None:
         try:
@@ -452,5 +494,5 @@ def _comparison(rows, fit, sources) -> list[dict[str, Any]]:
     return out
 
 
-__all__ = ["ARM_REACH_M", "DEPTH_SIGMA", "GROSS_BELT_M", "TOUCH_SET_SCHEMA", "ArmKinematics", "depth_points", "fit_and_record",
+__all__ = ["ARM_REACH_M", "DEPTH_SIGMA", "GROSS_BELT_M", "TOUCH_SET_SCHEMA", "ArmKinematics", "belt_fit_refusal", "depth_points", "fit_and_record",
            "joint_space_document", "screen_belt_contacts"]
