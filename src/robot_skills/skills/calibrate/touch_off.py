@@ -314,7 +314,9 @@ class _Table:
     """A touch's straight path, tabled once: per node s (m along the approach from the start; negative = above it) the
     joints, the feed-forward, the tool point and the tool Jacobian of the drives. A tick interpolates (no IK)."""
 
-    def __init__(self, rd, names, start, direction, s_min, s_max, step):
+    def __init__(self, rd, names, start, direction, s_min, s_max, step, s_reach: float | None = None):
+        """`s_reach`: past this the table may end early where the copy's IK gives out (the command's room to lead the tool
+        beyond the travel guard); up to it every node must solve."""
         import numpy as np
 
         self.names, self.dir = tuple(names), np.asarray(direction, float)
@@ -326,9 +328,16 @@ class _Table:
         for order in (np.flatnonzero(self.s >= 0), np.flatnonzero(self.s < 0)[::-1]):   # walk out from the start (continuation)
             seed = dict(q0)
             for i in order:
-                q = rd.inverse_kinematics(tuple(self.start + self.s[i] * self.dir), seed=seed)
+                try:
+                    q = rd.inverse_kinematics(tuple(self.start + self.s[i] * self.dir), seed=seed)
+                except ValueError:
+                    if s_reach is None or self.s[i] <= s_reach:
+                        raise
+                    break                 # the lead room beyond the travel guard ends where the arm's reach does
                 rows[int(i)] = q
                 seed = q
+        n = 1 + max(rows)
+        self.s = self.s[:n]
         self.q = np.array([[float(rows[i][j]) for j in self.names] for i in range(n)])
         self.ff = np.array([[float(g[j]) for j in self.names] for g in (rd.gravity_effort(rows[i]) for i in range(n))])
         self.p = np.array([np.asarray(rd.tool_position(rows[i]), float) for i in range(n)])
@@ -409,8 +418,14 @@ class TouchOffController:
         self.calls: list[dict[str, Any]] = []
         self.events: list[dict[str, Any]] = []
         above = -(spec.travel_z_m if spec.travel_z_m is not None else spec.retract_m + 0.004)
+        # WHY the table runs past the travel guard by the most the command may lead the tool (setup-routines-fixes, the power-on
+        # sim's seed 23 b13, 2026-12-06): the bounds sit above the free-air lead, so on a belt 20 mm into a 28 mm travel under
+        # 10 mm of free-air lead the push needed the command at 39 mm; a table ending at max_travel + 3 mm froze it at 31 mm and
+        # the press added nothing. Past max_travel + 3 mm the table ends early only where the copy's IK does.
+        reach = spec.max_travel_m + 0.003
         self._tables = {t.name: _Table(rd, self.joint_names, t.start_xyz_m, _unit(t.approach_dir), above,
-                                       spec.max_travel_m + 0.003, spec.table_step_m) for t in spec.touches}
+                                       reach + spec.lead("max") + spec.lead("leg"), spec.table_step_m, s_reach=reach)
+                        for t in spec.touches}
         # the vias' joints, solved here (no IK in a tick), each seeded from the next point along the leg (back from the top)
         self._vias: dict[str, list[tuple[Any, Any]]] = {}
         for t in spec.touches:
@@ -698,7 +713,7 @@ class TouchOffController:
             else:
                 rate = max(self._speed, spec.breakaway_speed_m_s)
                 cap = free + spec.lead("breakaway")
-            self._s_cmd = min(self._s_cmd + rate * dt, s_meas + cap)
+            self._s_cmd = min(self._s_cmd + rate * dt, s_meas + cap, float(tab.s[-1]))
             settled_now = moved and speed_now <= 1.5 * self._speed and not lapsed
             self._settled = self._settled or settled_now
             # A RUNNING tare (the cogging twin at the runner's gains, 2026-12-01): over a 20 mm descent the J2 residual
