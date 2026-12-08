@@ -504,7 +504,8 @@ def _take_down(wiring: CellWiring, memory: ControlMemory, board: Any, down: Any,
     if request is not None and not stalled and (memory.execute is None or request.id != memory.execute.id):
         memory.execute, memory.execute_over = request, False  # latest id wins (TWO_LOOPS.md 2.2)
         for port, value in request.inputs.items():
-            board[down_key(EXECUTE, port)] = value
+            if port != "stopping":  # written right below, as a bool only
+                board[down_key(EXECUTE, port)] = value
     if memory.execute is not None:
         # WHY OR (Zach, 2026-12-02, ruling R18; TWO_LOOPS.md 3.3): `stopping` reaches the open attempt from the period the planning tick saw a
         # stop, while WindDown's cancel round trip runs; a stalled planning loop forces it
@@ -537,8 +538,11 @@ def _due_rows(memory: ControlMemory, board: Any) -> dict:
     for subtree in ONE_SHOTS:
         if board.get(down_key(subtree, "due")):
             due[subtree] = memory.run_ids[subtree]
+    # WHY removed, not set to "": the row's stock SetBlackboard must create the key itself. On BehaviorTree.CPP a key
+    # an owner first writes as a string is untyped, and SetBlackboard then stores nothing there (robot_bt
+    # cpp/CONFORMANCE.md D7; tests/test_control_period_typed_keys.py), so a one-shot's only answer was lost.
     for subtree in ADDRESSED:
-        board[down_key(subtree, "answer")] = ""
+        board.pop(down_key(subtree, "answer"), None)
     return due
 
 
