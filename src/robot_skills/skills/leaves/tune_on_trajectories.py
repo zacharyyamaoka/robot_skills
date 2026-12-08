@@ -16,7 +16,7 @@ PORTS = {
     "pid_ff_only": {"type": "", "default": "{pid_ff_only}", "description": "score FF only: unset = on a simulated backend, true = insist, false = skip"},
     "pid_allow_board_write": {"type": "", "default": "{pid_allow_board_write}", "description": "a real board may be written (unset: false)"},
     "pid_joints": {"type": "", "default": "{pid_joints}", "description": "only these joints (unset: every joint of the targets the robot drives)"},
-    "pid_tuned": {"type": "", "direction": "output", "description": "{joint: {kp, kd, ki, ilimit, data_source, document}} until recorded"},
+    "pid_tuned": {"type": "", "direction": "output", "default": "{=}", "description": "{joint: {kp, kd, ki, ilimit, data_source, document}} until recorded"},
     "pid_tuning_report": {"type": "", "direction": "inout", "default": "{pid_tuning_report}", "description": "this run's report"},
 }
 MOCK_DURATION_S = 0.0

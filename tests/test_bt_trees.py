@@ -194,6 +194,28 @@ def test_the_pick_trees_stay_inside_what_both_engines_agree_on():
                         f"{path.name}: SubTree {entry.get('ID')} port {port.get('name')} has a numeric default")
 
 
+def test_every_leaf_output_reaches_a_key_on_stock_behaviortree_cpp():
+    """robot_bt cpp/CONFORMANCE.md D6 / H1: stock BehaviorTree.CPP writes an output port only where the XML connects it
+    or the leaf's default is a blackboard pointer ("{=}" or "{key}"); robot_bt's engine writes the port's own name anyway.
+    WHY in every tree (2026-12-08): TuneOnTrajectories' `pid_tuned` and ProposeFromLogs' `pid_proposal` had neither, so
+    on the stock engine the bench wrote nothing to the board ("kept as found, nothing written: ") and the tune-gains
+    acceptance tests went red while robot_bt's engine stayed green."""
+    repo = Repo.load(TREES)
+    unwritten = []
+    for path in tree_files(TREES):
+        for body in ET.parse(path).getroot().iter("BehaviorTree"):
+            for node in body.iter():
+                leaf = repo.leaves.get(node.tag)
+                if leaf is None:
+                    continue
+                for name, port in leaf.ports.items():
+                    default = str(port.get("default") or "")
+                    if (port.get("direction") in ("output", "inout") and name not in node.attrib
+                            and not (default.startswith("{") and default.endswith("}"))):
+                        unwritten.append(f"{path.name}: <{node.tag} name={node.get('name')!r}> {name}")
+    assert unwritten == [], "declare the port's default \"{=}\" or connect it in the XML"
+
+
 def test_monitors_are_reactive_guards_never_children_of_a_parallel():
     """Ruling R9: a Parallel never ticks a completed child again, so a condition beside an action there is asked once."""
     repo = Repo.load(TREES)
