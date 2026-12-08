@@ -14,9 +14,8 @@ PORTS = {
                     "description": "the installed camera pose, base from camera, stamped"},
     "check": {"direction": "input", "type": "HandEyeCheck", "default": "{camera_pose_check}",
               "description": "the last check of that pose: passed, camera_pose_stamp, stamp"},
-    "max_age_s": {"direction": "input", "type": "double", "default": "2592000",
-                  "description": "younger than this, s (30 days; Zach 2026-12-04: age is yellow, not a reason to "
-                                 "refit daily)"},
+    "max_age_s": {"direction": "input", "type": "double", "default": "86400",
+                  "description": "younger than this, s (24 h)"},
 }
 MOCK_DURATION_S = 0.0
 
