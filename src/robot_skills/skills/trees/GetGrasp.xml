@@ -110,7 +110,7 @@
       <input_port name="jtc" type="JtcStatus">the controller's status as the loop published it before this tick</input_port>
       <input_port name="executing" type="Executing">the segments the controller names as active and pending</input_port>
       <input_port name="plan_timing" type="PlanTiming">recent plan latencies: the lead</input_port>
-      <input_port name="at" type="string">never, end, handover or now: the time on the running segment</input_port>
+      <input_port name="at" type="string">never, end, handover, release_or_rest or now: the time on the running segment (unset: handover)</input_port>
       <input_port name="lead_margin_s" type="double" default="0.05">added to the slowest recent plan</input_port>
       <output_port name="start" type="StartState">the predicted state at that time</output_port>
     </Action>
