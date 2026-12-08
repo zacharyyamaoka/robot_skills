@@ -33,6 +33,8 @@ def record_tier(ledger_path: str, tier: str, documents: Mapping[str, Mapping[str
         updated[joint] = {"kp": float(entry["kp"]), "kd": float(entry["kd"]), "ki": float(entry.get("ki") or 0.0),
                           "ilimit": None if ilimit is None else float(ilimit), "kept_as_found": bool(entry.get("kept_as_found", False)),
                           "tier": tier, "model_digest": model_version, "data_source": data_source, "stamp": stamp, "record": digest}
+        if entry.get("as_found_unsafe"):
+            updated[joint]["as_found_unsafe"] = str(entry["as_found_unsafe"])  # contract §11 R5: why the as-found was not kept
     return updated, digest
 
 

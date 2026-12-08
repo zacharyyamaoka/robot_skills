@@ -25,8 +25,9 @@ from pathlib import Path
 from typing import Any
 
 from . import board as boards
-from .memory import finite, gains_dict, score_dict
+from .memory import finite, gains_dict, objective_dict, score_dict
 from .plant import Hold, RobotPlant
+from .targets import KEEP_GATE_DEFAULT
 
 # WHY 2: the tuner chooses on seed 0 and verifies on seed 1 (pidtuna tune: held_out_seed=1); the comparison uses tapes it never saw
 COMPARISON_SEED = 2
@@ -150,13 +151,15 @@ def as_found_gates(servo: Any, gains: Any, objective: Any) -> dict[str, Any]:
     WHY reported, never acted on (coordinator, 2026-12-02; the keep-vs-replace policy is Zach's call, coupled to contract §12): a keep
     (R3) changes nothing on the board, so when the as-found itself fails these gates the report must say the robot runs a controller no
     candidate would have been allowed to be. The loop model is PD: an as-found integral is not in it."""
-    from pidtuna.analytic import gain_margin  # noqa: PLC0415
+    from pidtuna.analytic import deadband_margin, gain_margin  # noqa: PLC0415
     from pidtuna.gains import bandwidth_of  # noqa: PLC0415
 
     model, loop = servo.priors, servo.loop
     low, high = objective.damping_band
     _, damping = bandwidth_of(gains, model)
     margin = None if loop is None else gain_margin(model.inertia_kg_m2, model.viscous_nm_s_rad, gains, loop, model.stiffness_nm_rad)
+    # contract §11 R5: inside the gears' backlash the board drives the rotor alone (inf when the loop states no rotor friction / backlash)
+    deadband = None if loop is None else deadband_margin(gains, loop)
     failing = []
     if not low - 1e-6 <= damping:
         failing.append("damping floor")
@@ -164,7 +167,9 @@ def as_found_gates(servo: Any, gains: Any, objective: Any) -> dict[str, Any]:
         failing.append("damping ceiling")
     if margin is not None and margin < objective.gain_margin:
         failing.append("gain margin")
-    return finite({"damping": damping, "gain_margin": margin, "band": [low, high], "min_gain_margin": objective.gain_margin,
+    if deadband is not None and deadband < 1.0:
+        failing.append("dead band")
+    return finite({"damping": damping, "gain_margin": margin, "deadband_margin": deadband, "band": [low, high], "min_gain_margin": objective.gain_margin,
                    "passes": not failing, "failing": failing, "judged_on": "the given model (targets priors) and the stated loop; PD terms only",
                    "gain_margin_judged": margin is not None})
 
@@ -181,8 +186,29 @@ def kept_failing_note(joint: str, gates: Mapping[str, Any], objective: Any) -> s
         reasons.append(f"the damping band (zeta {gates['damping']:.2f} > {high:.2f})")
     if "gain margin" in gates["failing"]:
         reasons.append(f"the gain margin ({gates['gain_margin']:.2f} < {gates['min_gain_margin']:.2f})")
+    if "dead band" in gates["failing"]:
+        reasons.append(f"the dead band bound ({gates['deadband_margin']:.2f} < 1)")
     return (f"{joint}: kept as found although it fails {' and '.join(reasons)}: no gated candidate beat it by "
             f"{100 * objective.min_improvement:.0f} %")
+
+
+GATE_FAILURES = {"gain margin": ("gain margin",), "dead band": ("dead band",), "damping band": ("damping floor", "damping ceiling")}
+
+
+def unsafe_bounds(gates: Mapping[str, Any], keep_gate: Any) -> list[str]:
+    """Contract §11 R5: the keep-gate bounds (the joint's `keep_gate`, default gain margin + dead band) the as-found fails; [] = it may
+    be kept. WHY the damping band only where a joint opts in: A11's frozen as-found runs at damping 0.16 and its ruler requires a keep."""
+    return [bound for bound in keep_gate if any(name in gates["failing"] for name in GATE_FAILURES[bound])]
+
+
+def joint_objective(objective: Any, policy: Mapping[str, Any] | None) -> Any:
+    """The run's objective with the joint's own fields over it (contract §11 R6: the targets entry's `objective`)."""
+    stated = (policy or {}).get("objective") or {}
+    if not stated:
+        return objective
+    from .memory import objective_dict, objective_of  # noqa: PLC0415
+
+    return objective_of({**objective_dict(objective), **dict(stated)})
 
 
 def as_found_won(tuning: Any, joint: str) -> bool:
@@ -212,7 +238,8 @@ def tuner_notes(notes: Any, *, kept: bool) -> list[str]:
 
 def tune_bench(robot: Any, targets: Mapping[str, Any], *, objective: Any, compare_feedforward: bool = True, ff_only: Any = None,
                joints: Any = None, log_root: str | Path, scales: Mapping[str, Any] | None = None,
-               allow_board_write: bool = False) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
+               allow_board_write: bool = False, policies: Mapping[str, Mapping[str, Any]] | None = None
+               ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
     """Tune every joint in scope on the robot. Returns (pid_tuned entries, report entries, notes); writes no gain and no memory.
 
     Gains are EFFECTIVE throughout (what the joint runs: stored x `scales`, contract §11 R4). The board's integral is switched per
@@ -239,45 +266,63 @@ def tune_bench(robot: Any, targets: Mapping[str, Any], *, objective: Any, compar
     kind = "simulated" if boards.simulated(robot) else "real"
     for joint in scope:
         # WHY the board's gains, not the file's (contract §2): the as-found gains are what the joint runs now
+        policy = (policies or {}).get(joint) or {}
+        objective_here = joint_objective(objective, policy)
         servo = targets[joint].with_gains(found[joint])
-        seed = seed_of(servo, objective)
-        plant = RobotPlant(robot, servo, holds=holds_for(joint, targets, robot, tuned_gains, start), found=found[joint],
+        seed = seed_of(servo, objective_here)
+        gates = as_found_gates(servo, found[joint], objective_here)
+        unsafe = unsafe_bounds(gates, policy.get("keep_gate") or KEEP_GATE_DEFAULT)
+        # contract §11 R5: an as-found that fails the keep gate is no reference to keep: the tune is referenced to the analytic seed
+        # (it passes every bound by construction) and whatever it delivers is written, the seed itself when nothing beats it
+        reference = servo.with_gains(seed) if unsafe else servo
+        plant = RobotPlant(robot, reference, holds=holds_for(joint, targets, robot, tuned_gains, start), found=found[joint],
                            allow_board_write=allow_board_write, feedforward=feedforward)
         try:
-            ff_fb = tune(servo, plant, objective, feedforward=servo.feedforward, seed=seed, oracle=False)
-            kept = as_found_won(ff_fb, joint)
+            ff_fb = tune(reference, plant, objective_here, feedforward=servo.feedforward, seed=seed, oracle=False)
+            won = as_found_won(ff_fb, joint)
+            kept = won and not unsafe
             # R3: a keep is the board as found, integral included; anything else is the PD the tune scored (integral off)
-            gains = found[joint] if kept else ff_fb.gains[joint]
+            gains = found[joint] if kept else (seed if won else ff_fb.gains[joint])
             before = ff_fb.before.get(joint)
-            after = before if kept else ff_fb.after.get(joint)  # WHY: kept, the board runs the as-found; its own score is the after
+            after = before if won else ff_fb.after.get(joint)  # WHY: when the reference won, it runs; its own score is the after
             log_dir = ff_fb.log.save(Path(log_root) / joint / "ff_fb")
             fb_gains, comparison = None, None
             if compare_feedforward:
-                fb = tune(servo, plant, objective, feedforward=None, seed=seed, oracle=False)
-                fb_gains = found[joint] if as_found_won(fb, joint) else fb.gains[joint]
+                fb = tune(reference, plant, objective_here, feedforward=None, seed=seed, oracle=False)
+                fb_gains = (seed if unsafe else found[joint]) if as_found_won(fb, joint) else fb.gains[joint]
                 fb.log.save(Path(log_root) / joint / "fb_only")
-                comparison = compare(plant, servo, objective, gains, fb_gains, ff_only=with_ff_only)
+                comparison = compare(plant, servo, objective_here, gains, fb_gains, ff_only=with_ff_only)
         finally:
             plant.restore_integral()
         changes, stale, stale_terms = model_drift(servo.priors, ff_fb.models.get(joint))
         source = f"bench: {plant.commands} commands over {plant.runs} tapes on {backend} ({kind})"
-        gates = as_found_gates(servo, found[joint], objective)
+        if unsafe:
+            source += f"; as_found_unsafe: {', '.join(unsafe)}"
         if kept:
             # memory records the controller the board RUNS (§11): the as-found kp, kd, ki and ilimit
             entry = {"kp": float(gains.kp), "kd": float(gains.kd), "ki": float(gains.ki), "ilimit": gains.ilimit, "kept_as_found": True}
             notes.append(f"{joint}: the board as found won the held-out comparison: kept, nothing written")
-            failing = kept_failing_note(joint, gates, objective)
+            failing = kept_failing_note(joint, gates, objective_here)
             if failing:
                 notes.append(failing)
         else:
             # a written PD runs with no integral: ki 0, and ilimit 0 on a board that has an integral (§1, §11)
             integral = any(boards.integral_settings(robot, joint))
             entry = {"kp": float(gains.kp), "kd": float(gains.kd), "ki": 0.0, "ilimit": 0.0 if integral else None, "kept_as_found": False}
+            if unsafe:
+                entry["as_found_unsafe"] = ", ".join(unsafe)
+                number = lambda value: float(value) if isinstance(value, (int, float)) else float("nan")  # noqa: E731
+                measured = (f"dead band margin {number(gates.get('deadband_margin')):.2f}, gain margin {number(gates.get('gain_margin')):.2f}, "
+                            f"damping {gates['damping']:.2f} in band {gates['band'][0]:g}-{gates['band'][1]:g}")
+                notes.append(f"{joint}: the board as found fails the keep gate on {', '.join(unsafe)} ({measured}), so it is not kept (contract "
+                             f"§11 R5): the tune was referenced to the analytic seed and its result is written "
+                             f"({'the seed itself' if won else 'a tuned candidate'})")
         entry.update(data_source=source, document={**_document(ff_fb, servo, gains), "kept_as_found": kept})
         tuned[joint] = entry
         tuned_gains[joint] = gains
         report[joint] = {"as_found": gains_dict(found[joint]), "as_found_integral": {"ki": found[joint].ki, "ilimit": found[joint].ilimit},
-                         "as_found_gates": gates, "seed": gains_dict(seed), "deployed": gains_dict(gains), "kept_as_found": kept,
+                         "as_found_gates": gates, "as_found_unsafe": ", ".join(unsafe) or None, "keep_gate": list(policy.get("keep_gate") or KEEP_GATE_DEFAULT),
+                         "objective": objective_dict(objective_here), "seed": gains_dict(seed), "deployed": gains_dict(gains), "kept_as_found": kept,
                          "before": score_dict(before), "after": score_dict(after),
                          "held_out_tapes": held_out_names(servo), "log_dir": str(log_dir), "comparison": comparison,
                          "model_stale": stale, "drift": {"terms": changes, "outside_95": stale_terms}, "proposal": None, "canary": None,

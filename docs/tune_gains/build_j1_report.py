@@ -142,7 +142,11 @@ def spectrum_figure(results) -> str:
     if "spectrum_as_deployed_6" in oracle:
         s = oracle["spectrum_as_deployed_6"]
         series.append(("as deployed, 6 deg/s return", COLORS["slow"], s["hz"], s["deg"], True))
-    for key, color in (("seed_soft", COLORS["tuned"]), ("seed_contract", COLORS["contract"])):
+    if "spectrum_20" in results.get("bench_r5", {}):
+        s5 = results["bench_r5"]["spectrum_20"]
+        sc5 = results["bench_r5"]["deployed_scales"]
+        series.append((f"TuneGains R5 writes x{sc5['kp']:.2f}/x{sc5['kd']:.2f}, 20 deg/s", COLORS["tuned"], s5["hz"], s5["deg"], False))
+    for key, color in (("seed_soft", COLORS["relief"]), ("seed_contract", COLORS["contract"])):
         if "spectrum_20" in results.get(key, {}):
             s = results[key]["spectrum_20"]
             sc = results[key]["scales"]
@@ -160,7 +164,10 @@ def ring_rows(results) -> list[tuple[str, dict]]:
         rows.append(("as deployed kp x14 / kd x16.8", oracle["as_deployed"]))
     if "relief_x6" in oracle:
         rows.append(("relief kp x14 / kd x6 (being flown)", oracle["relief_x6"]))
-    for key, label in (("seed_soft", "analytic seed, soft band (THE PICK)"), ("seed_contract", "analytic seed, contract band")):
+    if "rings" in results.get("bench_r5", {}):
+        sc = results["bench_r5"]["deployed_scales"]
+        rows.append((f"TuneGains R5 WRITES: kp x{sc['kp']:.2f} / kd x{sc['kd']:.2f}", results["bench_r5"]["rings"]))
+    for key, label in (("seed_soft", "analytic seed, soft band"), ("seed_contract", "analytic seed, contract band")):
         if "rings" in results.get(key, {}):
             sc = results[key]["scales"]
             rows.append((f"{label}: kp x{sc['kp']:.2f} / kd x{sc['kd']:.2f}", results[key]["rings"]))
@@ -233,6 +240,37 @@ def bench_section(results) -> str:
     return "".join(out) or "<p>(bench not run yet)</p>"
 
 
+def r5_section(results) -> str:
+    r5 = results.get("bench_r5")
+    if not r5:
+        return ""
+    sc, g, gates, stored = r5["deployed_scales"], r5["deployed"], r5["gates"], r5["board_stored_after"]
+    c = r5.get("comparison") or {}
+    ref = c.get("reference_score") or {}
+    rows = "".join(f"<tr><td>{label}</td><td>{c[key]['stop_p90_mrad']:.3f}</td><td>{c[key]['tracking_rms_mrad']:.3f}</td></tr>"
+                   for key, label in (("ff_fb", "FF+FB (written)"), ("fb_only", "FB only"), ("ff_only", "FF only")) if c.get(key))
+    before, after = r5.get("before") or {}, r5.get("after") or {}
+    return f"""<h3>After contract §11 R5-R6: TuneGains writes J1 (the result)</h3>
+<p>The bench runs from <code>docs/tune_gains/j1_targets.json</code> (J1's own band 0.40-0.75, a keep gate of gain margin + dead band + damping band,
+and the WHY: Zach 12-08, "just get a good PD to start"). There is no run-wide objective, and the start is the stock board x14 / x16.8.
+The keep gate fails on <b>{esc(r5['as_found_unsafe'])}</b> (as found: dead band margin {r5['as_found_gates']['deadband_margin']:.2f}), so the tune is referenced to the analytic seed
+(kp {r5['seed']['kp']:.1f} / kd {r5['seed']['kd']:.2f}) and its best candidate is written.</p>
+<table class="kv">
+<tr><th>result</th><td>{esc(r5['result'])} in {r5['seconds']:.0f} s, {r5['commands']} commands through the robot; <b>written</b>, memory <code>as_found_unsafe: {esc(r5['as_found_unsafe'])}</code></td></tr>
+<tr><th>written (effective)</th><td><b>kp {g['kp']:.1f} N.m/rad, kd {g['kd']:.2f} N.m.s/rad = kp x{sc['kp']:.2f} / kd x{sc['kd']:.2f}</b> over stored 200 / 4 per rev</td></tr>
+<tr><th>board stored (twin, R4: effective / x14, x16.8)</th><td>{esc(stored)}</td></tr>
+<tr><th>damping / gain margin / dead band margin (stated, twin)</th><td>{gates['zeta']:.2f} / {gates['gain_margin']:.1f} / {gates['deadband_margin_stated']:.3f}, {gates['deadband_margin_twin']:.2f}</td></tr>
+<tr><th>ring sweep (32 twins x 10-40 deg/s)</th><td class="ok">{sum(r5['rings']['ensemble_rings'].values())} / 224 rings; twin of record quiet at every speed</td></tr>
+<tr><th>park error</th><td>twin {r5['rings']['ensemble_worst_rest_deg']:.2f} deg worst; real estimate {r5['park_error_real_deg']:.2f} deg (1.17 N.m / kp; limit 0.30)</td></tr>
+<tr><th>held-out (tune's own tapes)</th><td>seed reference stop p90 {before.get('stop_p90_mrad', float('nan')):.2f} mrad, tracking {before.get('tracking_rms_mrad', float('nan')):.3f}; written {after.get('stop_p90_mrad', float('nan')):.2f} / {after.get('tracking_rms_mrad', float('nan')):.3f} mrad.
+Against the stock as-found (1.25 / 0.863 mrad, earlier run): stop 1.17x, tracking 0.87x, so about the same cost without the ring.</td></tr>
+</table>
+<table class="grid"><tr><th>controller (same held-out tapes)</th><th>stop p90 mrad</th><th>tracking rms mrad</th></tr>
+<tr><td>reference: as found, no FF</td><td>{ref.get('stop_p90_mrad', float('nan')):.3f}</td><td>{ref.get('tracking_rms_mrad', float('nan')):.3f}</td></tr>{rows}</table>
+<details><summary>tuner notes</summary><pre>{esc(json.dumps(r5.get('notes'), indent=1))}</pre></details>
+<p class="note">The four runs below predate R5. They kept the as-found board every time, and that keep is what R5 removes.</p>"""
+
+
 def seeds_table(results) -> str:
     rows = []
     for key, label in (("seed_soft", "soft band (damping 0.55)"), ("seed_contract", "contract band (damping 0.80)")):
@@ -257,11 +295,13 @@ def seeds_table(results) -> str:
 
 def main() -> None:
     results = json.loads(bench.RESULTS.read_text())
-    tuned_scales = results.get("seed_soft", {}).get("scales", {"kp": 7.46, "kd": 9.76})
+    tuned_scales = (results.get("bench_r5") or {}).get("deployed_scales") or results.get("seed_soft", {}).get("scales", {"kp": 7.46, "kd": 9.76})
     phase_svg, pump_svg = loop_figures([("kp x14 / kd x16.8 as deployed", COLORS["deployed"], 14.0, 16.8),
                                         ("kp x14 / kd x6 relief", COLORS["relief"], 14.0, 6.0),
                                         (f"tuned kp x{tuned_scales['kp']:.2f} / kd x{tuned_scales['kd']:.2f}", COLORS["tuned"], tuned_scales["kp"], tuned_scales["kd"])])
     gates_dep = results.get("oracle", {}).get("gates_as_deployed", {})
+    plan_scales = (results.get("bench_r5") or {}).get("deployed_scales") or {"kp": 7.46, "kd": 9.76}
+    plan_kp, plan_kd = f"{plan_scales['kp']:.2f}", f"{plan_scales['kd']:.2f}"
     parity = results.get("parity", {})
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>J1 gains: ring and tune</title><style>
@@ -310,18 +350,21 @@ The ring needs a light tooth load (0 and 0.6+ N.m are quiet), which may explain 
 <h2>4. TuneGains bench on J1's twin, through the robot</h2>
 <p>The run uses <code>run_tune_gains(robot, stage="bench")</code> over a HardwareInterface. The board holds stored gains, and the targets file carries <code>command_gain_scale</code> {{kp: 14, kd: 16.8}} (§11 R4).
 The integral is off, so the board is PD only. The loop now states the PLL, the backlash and the rotor friction (0.42 N.m, the low end of the ensemble). FF+FB, FB-only and FF-only are compared on one common reference.</p>
+{r5_section(results)}
 {bench_section(results)}
 
-<h3>The seeds the corrected loop model gives (what the tune starts from)</h3>
+<h3>Before R5: the seeds the corrected loop model gives (what the tune starts from)</h3>
 {seeds_table(results)}
 
 <h2>5. Real-arm plan (for the arm's owner; nothing here was run on hardware)</h2>
 <p>The carrier is the <b>per-command scales</b> in j1_gains (<code>BAM_PICK_J1_KP_SCALE</code> / <code>BAM_PICK_J1_KD_SCALE</code>), not a board write. The board keeps its stored 200 / 4 per rev,
 the undo is unsetting two variables, and every J1 command already carries its gains (contract §11 R4). Both variables and <code>j1_ring.py</code> are on <b>pin/next89</b> (next88 + the hold fix);
 next87, the rollback that is live now, reads only the kd variable. Slow before fast. ILIMIT_SCALE stays 0 on every command (j1_gains).</p>
-<p><b>No TuneGains real bench.</b> robot_skills has no HardwareBackend for the full arm's J1 (only the twin/pendulum ones). On the twin, the bench keeps the as-found board in every case (section 4), so a real bench would most likely do the same.
-The seed below is the analytic output of the corrected loop model, proven on the twin ensemble.</p>
-<ul>{"".join(f"<li>{esc(label)}<pre>{esc(cmd)}</pre></li>" for label, cmd in PLAN)}</ul>
+<p><b>TuneGains on the real J1 is one call once a backend exists</b>, and there is none for the full arm's J1 yet (not built, by design):
+<code>tune_gains.run_tune_gains(robot, targets_path="/home/bam/bam_ws/src/core/robot_skills/docs/tune_gains/j1_targets.json", stage="bench", allow_board_write=True)</code>.
+The targets file carries J1's loop, band, keep gate and the stock scales x14 / x16.8. Until then, the gains TuneGains wrote on the twin fly as per-command scales,
+<b>kp x{plan_kp} / kd x{plan_kd}</b>, through the commands below.</p>
+<ul>{"".join(f"<li>{esc(label)}<pre>{esc(cmd.replace('7.46', plan_kp).replace('9.76', plan_kd))}</pre></li>" for label, cmd in PLAN)}</ul>
 <p class="note">Baseline from today's sessions with the same checker: 163016Z: 3 rings in 4 exposed returns; 183000Z: 2 of 2; 185221Z: 2 of 2. The relief (kd x6) sessions 191359Z / 191752Z have 1 exposed return so far (quiet), too few to judge.</p>
 
 <h2>6. Provenance</h2>
@@ -329,13 +372,18 @@ The seed below is the analytic output of the corrected loop model, proven on the
 <li>scripts: <code>docs/tune_gains/j1_twin.py</code>, <code>j1_bench.py</code>, <code>build_j1_report.py</code> (robot_skills)</li>
 <li>data: <code>{esc(bench.RESULTS)}</code></li></ul>
 </body></html>"""
-    verdict = ("<b>PARTIAL PASS.</b> The twin now rings as deployed: 127 Hz against 114 Hz real, after returns at 10-40 deg/s, and quiet after a 6 deg/s return. "
-               "That only happens once the model knows the gears' dead band, the rotor-side friction and the board's 200 Hz PLL. "
-               "The corrected loop model's seed, <b>kp x7.46 / kd x9.76</b> (237.4 N.m/rad, 6.21 N.m.s/rad), "
-               "had zero rings in 224 twin runs (32 twins x 7 speeds, 10-40 deg/s). Its damping is 0.55, its gain margin 9.8 and its real park error about 0.28 deg. "
-               "<b>TuneGains itself does not deliver it.</b> On the twin the bench keeps the as-found board, stock or relief, in all four runs. "
-               "Its cost cannot see a 127 Hz ring aliased into a 50 Hz log, and a softer J1 scores 1.2-1.4x worse on tracking and stops, which is the trade Zach accepts. "
-               "Not flown on hardware.")
+    r5 = results.get("bench_r5") or {}
+    if r5:
+        sc, g, gates = r5["deployed_scales"], r5["deployed"], r5["gates"]
+        rings = sum(r5["rings"]["ensemble_rings"].values())
+        verdict = (f"<b>PASS (sim).</b> TuneGains now tunes J1 itself. Under contract §11 R5 (a keep must be safe) the bench on J1's twin finds the stock "
+                   f"board unsafe (dead band margin {r5['as_found_gates']['deadband_margin']:.2f} &lt; 1), tunes from the seed and <b>writes kp x{sc['kp']:.2f} / "
+                   f"kd x{sc['kd']:.2f}</b> ({g['kp']:.1f} N.m/rad, {g['kd']:.2f} N.m.s/rad). Damping {gates['zeta']:.2f} (J1's band 0.40-0.75), gain margin "
+                   f"{gates['gain_margin']:.1f}, dead band margin {gates['deadband_margin_stated']:.2f} stated / {gates['deadband_margin_twin']:.2f} twin. "
+                   f"{rings} rings in 224 twin runs at 10-40 deg/s. Real park error estimate {r5['park_error_real_deg']:.2f} deg (limit 0.30). "
+                   "The twin rings as deployed at 127 Hz against 114 Hz real. Not flown on hardware.")
+    else:
+        verdict = "See sections 2-4."
     page = page.replace("VERDICT", verdict)
     OUT.write_text(page)
     print(OUT, f"{OUT.stat().st_size / 1024:.0f} KB")

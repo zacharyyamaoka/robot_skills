@@ -3,6 +3,7 @@
     save_targets(path, [servo, ...], command_gain_scale={joint: {"kp": 2.0, "kd": 2.0}})   # schema "robot_skills/pid-targets-1"
     load_targets(path)[joint] == servo    # field for field
     load_gain_scales(path)[joint]         # the command path's GainScale (contract §11 R4; 1.0 when the entry states none)
+    load_policies(path)[joint]            # the joint's objective / keep_gate / why (contract §11 R6; defaults when unstated)
     model_digest(path)                    # first 16 hex of sha256 of the file's canonical JSON
 
 WHY read-only (Zach, 2026-12-02: kinematics and inertia are already calibrated, so the tuner may NOT touch the model, only the PD
@@ -35,6 +36,11 @@ from typing import Any
 
 SCHEMA = "robot_skills/pid-targets-1"
 SCALE_KEY = "command_gain_scale"  # an entry's optional {kp, kd}: the command path's multiplier on the board's stored gains
+# contract §11 R6: an entry's own policy - `objective` (pidtuna Objective fields over the run's pid_objective), `keep_gate` (the bounds a
+# kept as-found must pass, R5) and `why` (whose words set them)
+OBJECTIVE_KEY, KEEP_GATE_KEY, WHY_KEY = "objective", "keep_gate", "why"
+KEEP_GATE_DEFAULT = ("gain margin", "dead band")
+KEEP_GATE_BOUNDS = ("gain margin", "dead band", "damping band")
 
 
 def _encode(value: Any) -> Any:
@@ -120,9 +126,11 @@ def servo_from_document(document: Mapping[str, Any]) -> Any:
     return dataclasses.replace(servo, loop=None if loop is None else _dataclass(loop_type, loop))
 
 
-def save_targets(path: str | Path, servos: Iterable[Any] | Mapping[str, Any], *, command_gain_scale: Mapping[str, Any] | None = None) -> Path:
-    """Write the targets file: one pidtuna `Servo` per joint (a list, or a mapping joint -> Servo), keyed by `Servo.name`, and each
-    joint's `command_gain_scale` ({joint: {kp, kd}} or GainScale) where it is not 1.0."""
+def save_targets(path: str | Path, servos: Iterable[Any] | Mapping[str, Any], *, command_gain_scale: Mapping[str, Any] | None = None,
+                 policy: Mapping[str, Mapping[str, Any]] | None = None) -> Path:
+    """Write the targets file: one pidtuna `Servo` per joint (a list, or a mapping joint -> Servo), keyed by `Servo.name`, each
+    joint's `command_gain_scale` ({joint: {kp, kd}} or GainScale) where it is not 1.0, and each joint's `policy` ({joint: {objective,
+    keep_gate, why}}, contract §11 R6) where given."""
     from .board import GainScale  # noqa: PLC0415
 
     items = list(servos.values()) if isinstance(servos, Mapping) else list(servos)
@@ -137,6 +145,10 @@ def save_targets(path: str | Path, servos: Iterable[Any] | Mapping[str, Any], *,
         scale = GainScale.of(value)
         if not scale.unit:
             document["joints"][joint][SCALE_KEY] = scale.as_dict()
+    for joint, entry in (policy or {}).items():
+        if joint not in names:
+            raise ValueError(f"policy names {joint!r}, which is not a joint of the file ({names})")
+        document["joints"][joint].update(_policy_document(joint, entry))
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     # WHY not sorted: the joints keep the order they were given in (a bench tunes them in that order)
@@ -162,10 +174,33 @@ def load_gain_scales(path: str | Path) -> dict[str, Any]:
     return {joint: GainScale.of(entry.get(SCALE_KEY)) for joint, entry in document["joints"].items()}
 
 
+def _policy_document(joint: str, entry: Mapping[str, Any]) -> dict[str, Any]:
+    unknown = sorted(set(entry) - {OBJECTIVE_KEY, KEEP_GATE_KEY, WHY_KEY})
+    if unknown:
+        raise ValueError(f"{joint}: {unknown} are not policy keys ({OBJECTIVE_KEY}, {KEEP_GATE_KEY}, {WHY_KEY})")
+    gate = entry.get(KEEP_GATE_KEY)
+    if gate is not None and not set(gate) <= set(KEEP_GATE_BOUNDS):
+        raise ValueError(f"{joint}: keep_gate {list(gate)} names a bound that is not one of {list(KEEP_GATE_BOUNDS)}")
+    return {key: (list(value) if key == KEEP_GATE_KEY else value) for key, value in entry.items()}
+
+
+def load_policies(path: str | Path) -> dict[str, dict[str, Any]]:
+    """{joint: {objective: dict | None, keep_gate: tuple, why: str | None}} (contract §11 R6; the defaults when the entry states none)."""
+    document = json.loads(Path(path).read_text())
+    if document.get("schema") != SCHEMA:
+        raise ValueError(f"{path}: not a {SCHEMA} file (schema {document.get('schema')!r})")
+    out = {}
+    for joint, entry in document["joints"].items():
+        stated = _policy_document(joint, {key: entry[key] for key in (OBJECTIVE_KEY, KEEP_GATE_KEY, WHY_KEY) if key in entry})
+        out[joint] = {"objective": stated.get(OBJECTIVE_KEY), "keep_gate": tuple(stated.get(KEEP_GATE_KEY) or KEEP_GATE_DEFAULT),
+                      "why": stated.get(WHY_KEY)}
+    return out
+
+
 def model_digest(path: str | Path) -> str:
     """The model's version: first 16 hex of sha256 of the file's canonical JSON (sorted keys, no spaces)."""
     canonical = json.dumps(json.loads(Path(path).read_text()), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
-__all__ = ["SCALE_KEY", "SCHEMA", "load_gain_scales", "load_targets", "model_digest", "save_targets", "servo_document", "servo_from_document"]
+__all__ = ["KEEP_GATE_BOUNDS", "KEEP_GATE_DEFAULT", "SCALE_KEY", "SCHEMA", "load_gain_scales", "load_policies", "load_targets", "model_digest", "save_targets", "servo_document", "servo_from_document"]
