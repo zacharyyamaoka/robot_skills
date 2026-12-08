@@ -17,12 +17,9 @@ it answered, which running leaf was halted, and the root blackboard. Trace rows 
 cpp/CONFORMANCE.md rows D1-D3, D14) and are not compared. The Python replay is also compared with the real-leaf run,
 so "both engines agree" cannot mean "both did nothing".
 
-Three things the stand-ins cannot do today, each pinned here by a strict xfail that names it (a peer session is
-changing `robot_bt/cpp_controller.py` and `cpp/`; none of it is edited from here):
-- the Python stand-ins of `tree_controller(..., scripted=)` are built with no module, so the engine refuses every
-  tree with an Action under `_profile="reactive"`; the replays here bind their own stand-ins, which keep REACTIVE;
-- the C++ stand-in registers a port that is both read and written (inout) as an input only: its write is dropped;
-- the C++ stand-in cannot write "no value" (None) to a port.
+The three things the stand-ins could not do on 2026-12-02 (Python stand-ins dropping REACTIVE, the C++ stand-in's
+inout port and its write of "no value") work since robot_bt merged its stock host leaves (2026-12-08); each keeps
+its test below, now a plain one.
 The replays therefore leave out writes to inout ports (the two takes are among them) in BOTH engines.
 """
 
@@ -46,7 +43,6 @@ from robot_bt.cpp_controller import (  # noqa: E402
     tree_controller,
 )
 from robot_bt.repo import Leaf, Repo, RepoError  # noqa: E402
-from robot_bt.swap import TreeRefused  # noqa: E402
 from test_bt_subtree_scenarios import (  # noqa: E402, F401 - tree_folder is the shared fixture
     HARNESSES,
     PICK_LOOPS,
@@ -58,7 +54,6 @@ from test_bt_subtree_scenarios import (  # noqa: E402, F401 - tree_folder is the
 )
 
 #: The trees whose own nodes, or a subtree's, are under the reactive profile.
-PROFILED_TREES = ("ExecuteGraspMotion", "WindDown", *PICK_LOOPS, "RunGraspMotionHarness", "FinishThePickHarness")
 BUILD = CPP_DIR / "build.sh"
 
 
@@ -321,21 +316,10 @@ def test_stock_behaviortree_cpp_loads_a_root_that_carries_the_profile_attribute(
 # ------------------------------------------------------------------------------------------------ what blocks more
 
 
-def _profile_xfail(name: str):
-    if SCENARIOS[name]["tree"] in PROFILED_TREES:
-        return pytest.param(name, marks=pytest.mark.xfail(strict=True, raises=TreeRefused, reason=(
-            "robot_bt.cpp_controller.PythonTreeController builds its scripted stand-ins with module=None, so "
-            "TreeBuilder._check_profiles refuses every Action leaf under _profile='reactive' (profile_violation: "
-            "'an Action leaf needs REACTIVE = True'). A peer session is fixing cpp_controller.py; until then these "
-            "scenarios run on this file's own stand-ins (test_both_tree_controllers_run_the_scenario_identically).")))
-    return name
-
-
-@pytest.mark.parametrize("name", [_profile_xfail(name) for name in SCENARIO_NAMES])
+@pytest.mark.parametrize("name", SCENARIO_NAMES)
 def test_the_scenario_runs_on_tree_controller_s_own_scripted_stand_ins(tree_folder, name):
     """The same replay through `tree_controller(folder, tree, engine="python", scripted=...)` exactly as a caller
-    would write it. It passes for the trees with no reactive profile in them; for the others it is blocked by the
-    stand-ins dropping REACTIVE, and says so."""
+    would write it, reactive profiles included."""
     recording = recording_of(tree_folder, name)
     python = Replay(tree_folder, recording, "python", stand_ins="scripted").go()
     assert python.error == ""
@@ -367,11 +351,6 @@ def _read_values(folder: Path, engine: str, steps: list) -> list:
 
 
 @needs_cpp
-@pytest.mark.xfail(strict=True, reason=(
-    "robot_bt cpp/src/scripted_leaf.cpp portsOf() inserts a port named in both the inputs and the outputs of a "
-    "stand-in as an InputPort and then cannot insert the OutputPort under the same name: the port is an input only, "
-    "so BehaviorTree.CPP's setOutput reports an error and the write is dropped. robot_bt's stand-in writes it. Until "
-    "the C++ stand-in declares a BidirectionalPort, the two-engine replays leave out writes to inout ports."))
 def test_a_scripted_write_to_an_inout_port_lands_in_both_engines(tmp_path):
     folder = _two_leaf_folder(tmp_path)
     put = folder / "leaves" / "put.py"
@@ -383,12 +362,6 @@ def test_a_scripted_write_to_an_inout_port_lands_in_both_engines(tmp_path):
 
 
 @needs_cpp
-@pytest.mark.xfail(strict=True, raises=CppTreeError, reason=(
-    "The second open point of the design (risk R9: may a key hold 'no value' after a typed one, in stock "
-    "BehaviorTree.CPP?) cannot be asked through the scripted stand-ins: robot_bt cpp/src/scripted_leaf.cpp "
-    "writeOutput() throws 'has no writable value type' for None. robot_bt's stand-in writes None. The trees do not "
-    "depend on the answer for anything they own (they clear with the stock UnsetBlackboard); the two leaves that "
-    "take their input write None through an inout port, which the replays leave out."))
 def test_a_scripted_write_of_no_value_lands_in_both_engines(tmp_path):
     folder = _two_leaf_folder(tmp_path)
     put = folder / "leaves" / "put.py"
