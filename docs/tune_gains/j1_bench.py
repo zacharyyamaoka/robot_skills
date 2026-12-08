@@ -273,6 +273,36 @@ def given_servo(*, loop: bool = True) -> Servo:
                  part="moteus r4.11 + JMC 60ASM400 + AD064 10:1 (J1 twin)", gear_ratio=10.0)
 
 
+# ---------------------------------------------------------------------------------------------------------------- J1's targets entry
+
+TARGETS_FILE = HERE / "j1_targets.json"
+# The joint's own policy (contract §11 R6), in its targets entry. WHY the soft band and the damping band in J1's keep gate: Zach, 2026-12-08,
+# "use Tune gains to properly tune the gains ... right now just get a good PD to start", and (relayed by the coordinator) softer and less
+# damped is fine "even if it's less accurate" while the park error stays inside ~0.3 deg (PARK_ERROR_BOUND_DEG, the hard limit).
+JOINT_POLICY = {
+    "objective": {"damping_ratio": 0.55},  # band 0.40-0.75 (pidtuna DAMPING_BAND_BELOW / ABOVE)
+    "keep_gate": ["gain margin", "dead band", "damping band"],
+    "why": ("Zach 2026-12-08: 'use Tune gains to properly tune the gains ... right now just get a good PD to start'; relayed: softer and "
+            "less damped is fine 'even if it's less accurate', park error inside ~0.3 deg. So J1 tunes in the band 0.40-0.75 (not the "
+            "contract-wide 0.65-1.00) and its keep gate includes the damping band. Loop: CAN 11 flash pll_filter_hz 200 / pid_dq_hz 200 "
+            "(can11-20261114T010551Z-before.cfg); backlash AD064 datasheet 3 arcmin; rotor_coulomb_nm 0.42 = the low end of the twin "
+            "ensemble's rotor share (0.6 x 0.70 N.m). command_gain_scale = the stock per-command scales (j1_gains kp x14 / kd x16.8)."),
+}
+
+
+def write_targets(path: Path, scales: tuple[float, float] = (twin.DEPLOYED_KP_SCALE, twin.DEPLOYED_KD_SCALE), policy: bool = True) -> Path:
+    """J1's targets file: the given servo, the command path's scales and (``policy``) the joint's own objective / keep gate / why."""
+
+    from robot_skills.skills import tune_gains  # noqa: PLC0415
+
+    tune_gains.save_targets(path, [given_servo()], command_gain_scale={JOINT: {"kp": scales[0], "kd": scales[1]}})
+    if policy:
+        document = json.loads(Path(path).read_text())
+        document["joints"][JOINT].update(JOINT_POLICY)
+        Path(path).write_text(json.dumps(document, indent=1) + "\n")
+    return Path(path)
+
+
 # ---------------------------------------------------------------------------------------------------------------- checks
 
 
@@ -379,6 +409,38 @@ def bench(objective: Objective, label: str, scales: tuple[float, float] = (twin.
     return out
 
 
+def bench_r5() -> dict[str, Any]:
+    """The bench as the real run would be: the committed j1_targets.json (J1's own objective and keep gate), no run-wide objective, from
+    the stock board (x14 / x16.8); then what it wrote: ring sweep, park error, gates."""
+
+    from robot_skills.skills import tune_gains  # noqa: PLC0415
+
+    folder = RUN / "r5"
+    folder.mkdir(parents=True, exist_ok=True)
+    ledger = folder / "pid_tuning_ledger.jsonl"
+    if ledger.exists():
+        ledger.unlink()
+    robot, backend = make_robot(twin.j1_truth(**TWIN_OF_RECORD))
+    started = time.perf_counter()
+    run = tune_gains.run_tune_gains(robot, targets_path=TARGETS_FILE, stage="bench", ledger_path=ledger, compare_feedforward=True, ff_only=True)
+    seconds = time.perf_counter() - started
+    entry = run.report["joints"][JOINT]
+    written = Gains(entry["deployed"]["kp"], entry["deployed"]["kd"])
+    memory = dict(run.state.blackboard.get("pid_gains", {}).get(JOINT, {}))
+    scales = {"kp": written.kp / twin.BOARD_KP_NM_RAD, "kd": written.kd / twin.BOARD_KD_NM_S_RAD}
+    stored = {name: float(plain(value)) for name, value in robot.joints.settings().items()}
+    out = {"result": str(run.result), "report_result": run.report.get("result"), "last_error": run.state.blackboard.get("last_error"),
+           "seconds": seconds, "commands": backend.writes, "configures": backend.configures, "as_found": entry["as_found"],
+           "kept_as_found": entry.get("kept_as_found"), "as_found_unsafe": memory.get("as_found_unsafe", entry.get("as_found_unsafe")),
+           "as_found_gates": entry.get("as_found_gates"), "seed": entry.get("seed"), "deployed": entry["deployed"], "deployed_scales": scales,
+           "board_stored_after": stored, "before": entry.get("before"), "after": entry.get("after"), "comparison": entry.get("comparison"),
+           "notes": run.report.get("notes"), "memory": {k: v for k, v in memory.items() if k != "document"},
+           "gates": gates_on_twin(written, given_servo()), "park_error_real_deg": math.degrees(REAL_PARK_BAND_NM / written.kp),
+           "rings": ring_table(scales["kp"], scales["kd"]), "spectrum_20": spectrum(scales["kp"], scales["kd"], 20.0)}
+    print("bench_r5", json.dumps({k: v for k, v in out.items() if k not in ("spectrum_20", "comparison", "notes")}, default=str)[:3000])
+    return out
+
+
 def main(what: str) -> None:
     results = json.loads(RESULTS.read_text()) if RESULTS.exists() else {}
     if what in ("parity", "all"):
@@ -406,6 +468,11 @@ def main(what: str) -> None:
                 results[key]["rings"] = ring_table(scales["kp"], scales["kd"])
                 results[key]["spectrum_20"] = spectrum(scales["kp"], scales["kd"], 20.0)
                 print(key, json.dumps(results[key]["rings"], default=str))
+    if what in ("targets", "r5", "all"):
+        write_targets(TARGETS_FILE)
+        print("wrote", TARGETS_FILE)
+    if what in ("r5", "all"):
+        results["bench_r5"] = bench_r5()
     if what in ("seeds", "all"):
         # The analytic seeds of the stated loop (PLL + dead band) under each band: the gains the tune starts from, swept for rings
         servo = given_servo()
