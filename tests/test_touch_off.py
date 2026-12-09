@@ -518,6 +518,26 @@ def test_a_deep_belt_still_gets_its_push_past_the_free_air_lead():
     assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4
 
 
+def test_the_lead_keeps_an_absolute_ceiling_over_any_free_air_lead():
+    """homing lane review (2026-12-09): with every bound measured above the free-air lead, a tared free-air lead had no upper
+    cap (cap = free + min(max, push)), so whatever a descent dragged in 'free air' was added to the push. The relative bounds
+    stay, and the free-air lead is credited at most the leg bound (as the start's hold lead already was): the command never
+    leads by more than (leg_force_n + max_force_n) / k."""
+    from robot_skills.skills.calibrate.touch_off import lead_bound
+
+    spec = _friction_spec(leg_force_n=3.0)
+    k = spec.servo_stiffness_n_m
+    ceiling = (spec.leg_force_n + spec.max_force_n) / k
+    for free in (0.0, 0.002, 0.005, 0.02, 0.5):
+        for tared in (False, True):
+            for broke in (False, True):
+                assert lead_bound(spec, free, tared=tared, broke=broke) <= ceiling + 1e-12, (free, tared, broke)
+    # the relative bounds are kept under the ceiling: friction's lead does not eat the push or the breakaway
+    assert lead_bound(spec, 0.002, tared=True, broke=True) == pytest.approx(0.002 + min(spec.lead("max"), spec.lead("push")))
+    assert lead_bound(spec, 0.002, tared=False, broke=True) == pytest.approx(0.002 + spec.lead("max"))
+    assert lead_bound(spec, 0.002, tared=False, broke=False) == pytest.approx(0.002 + spec.lead("breakaway"))
+
+
 class _BumpedSlide(_Slide):
     """A slide whose drive reads a short torque excursion in free air the way a press would NOT: more effort while the tool
     runs on (a press on a belt UNDER the tool takes effort away from the drive: delta = -J^T F n with F > 0)."""
