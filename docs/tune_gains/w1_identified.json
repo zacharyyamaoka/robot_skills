@@ -1,0 +1,16 @@
+{
+ "why": "W1 twin's friction and load timing, identified by docs/tune_gains/w1_identify.py on the FIT half of the 2026-12-08 real moves (w1_legs.py, split seed 20261208); judged once on HELD_OUT",
+ "friction": {
+  "coulomb_nm": 0.08365809871575229,
+  "static_nm": 0.08365809871575229,
+  "stribeck_rad_s": 0.2,
+  "viscous_nm_s_rad": 0.0
+ },
+ "load": {
+  "delay_ticks": 0.0,
+  "gain": 1.2,
+  "wn_rad_s": null,
+  "zeta": 1.0
+ },
+ "load_label": "delay 0 ticks, gain 1.2"
+}

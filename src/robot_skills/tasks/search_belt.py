@@ -6,15 +6,17 @@
     run.why                                        # "belt searched +/-500 mm, nothing in view; belt left +0 mm ..."
 
     python -m robot_skills.tasks.search_belt --cell robot_skills.tasks.belt_search_cells:net_belt_cell \
-        [--step-mm 100] [--cap-mm 500] [--speed-mm-s 20] [--no-watch] [--keep-position] [--json OUT]
+        [--step-mm 100] [--cap-mm 500] [--speed-mm-s 20] [--no-watch] [--keep-position] [--json OUT] [--engine cpp|python]
 
 Exit 0: an item in view; 1: the search found nothing (or the belt refused); 2: the search could not start.
 
 WHY a task and a subtree (Zach, 2026-12-04: "if there's no items in view, it should run the conveyor belt ... check both
 sides"): the pick trees call SearchBelt where a look found nothing (GetGrasp, after `belt_search_after_looks` empty
 looks), and today's arm loop (lift_drop_session.sh, bash) calls this CLI at the same seam: one description, two callers.
-The reading of his numbers and the WHYs are in skills/belt_search.py. The engine is robot_bt's, ticking the stock
-BehaviorTree.CPP v4 XML in skills/trees/SearchBelt.xml.
+The reading of his numbers and the WHYs are in skills/belt_search.py. The tree is the BehaviorTree.CPP v4 XML in
+skills/trees/SearchBelt.xml; the engine is the one robot_bt's `engine_of(None)` names (stock BehaviorTree.CPP loaded into
+this process unless $ROBOT_BT_ENGINE says otherwise; `engine="python"` / `--engine python` is robot_bt's hand-written
+engine for one run). Which engine, and why one: robot_bt_agent/feedback/2026-12-02-the-tree-engine-is-not-ours-to-hand-roll.md.
 """
 
 from __future__ import annotations
@@ -43,6 +45,7 @@ class BeltSearchRun:
     position_mm: float | None  # where the belt stands now
     last_error: str = ""
     rows: tuple = ()
+    engine: str = ""  # the engine that ticked the tree: "cpp" (stock BehaviorTree.CPP) or "python" (robot_bt's own)
 
     @property
     def found(self) -> bool:
@@ -51,7 +54,7 @@ class BeltSearchRun:
     def to_dict(self) -> dict[str, Any]:
         search = self.search
         return {
-            "result": self.result, "found": self.found, "why": self.why, "last_error": self.last_error,
+            "engine": self.engine, "result": self.result, "found": self.found, "why": self.why, "last_error": self.last_error,
             "position_mm": self.position_mm,
             "offset_mm": None if search is None or self.position_mm is None else self.position_mm - search.start_mm,
             "start_mm": None if search is None else search.start_mm,
@@ -63,12 +66,15 @@ class BeltSearchRun:
 
 def search_belt(cell, *, step_mm: float | None = None, cap_mm: float | None = None, speed_mm_s: float | None = None,
                 look_while_moving: bool | None = None, keep_position: bool | None = None,
-                repo: str | Path | None = None, trace: str | Path | None = None) -> BeltSearchRun:
+                repo: str | Path | None = None, trace: str | Path | None = None,
+                engine: str | None = None) -> BeltSearchRun:
     """One search on `cell` (parts belt, look, events; clock_s and wait_s; open/close if it has them). Unset settings
-    take the tree's defaults (100 mm, 500 mm, 20 mm/s, watching on, back to the start)."""
-    from robot_bt.engine import Simulator
+    take the tree's defaults (100 mm, 500 mm, 20 mm/s, watching on, back to the start). `engine`: "cpp" or "python",
+    default robot_bt's (`engine_of(None)`)."""
     from robot_bt.repo import Repo
-    from robot_bt.run import TraceWriter
+    from robot_bt.run import TraceWriter, engine_of
+
+    chosen = engine_of(engine)  # WHY first: a wrong engine is refused before the belt is opened
 
     given = {"step_mm": step_mm, "cap_mm": cap_mm, "speed_mm_s": speed_mm_s, "look_while_moving": look_while_moving,
              "keep_position": keep_position}
@@ -79,18 +85,34 @@ def search_belt(cell, *, step_mm: float | None = None, cap_mm: float | None = No
         if callable(getattr(cell, "open", None)):
             cell.open()
             opened = True
-        sim = Simulator(Repo.load(repo or REPO), TREE, board, robot=cell, on_row=writer, snapshots=False)
-        result = sim.run()
+        result, bb, rows = _tick_to_done(Repo.load(repo or REPO), board, cell, writer, chosen)
         position = cell.belt.position_mm()
     finally:
         if opened:
             cell.close()
         if writer is not None:
             writer.close()
-    bb = sim.blackboard
     return BeltSearchRun(result=result, look=bb.get("look"), why="" if result == "SUCCESS" else str(bb.get("why") or ""),
                          search=bb.get("search"), position_mm=position, last_error=str(bb.get("last_error") or ""),
-                         rows=tuple(sim.rows))
+                         rows=tuple(rows), engine=chosen)
+
+
+def _tick_to_done(repo, board: dict, cell, on_row, engine: str) -> tuple[str, dict, list[dict]]:
+    """Tick SearchBelt from `board` with `cell` as the robot until SUCCESS or FAILURE: (result, blackboard, rows).
+
+    WHY run_cpp.run_to_completion and not run.BehaviorTree: the task reads the leaves' own objects off the blackboard
+    (ItemsInView, BeltSearch); BehaviorTree hands back a BTState whose blackboard is JSON. The clock starts at the
+    cell's own (`robot_now`), as robot_bt's engine reads the robot's clock on every tick."""
+    if engine == "cpp":
+        from robot_bt.run_cpp import robot_now, run_to_completion
+
+        done = run_to_completion(repo, TREE, board, robot=cell, start_s=robot_now(cell), on_row=on_row)
+        return done.result, done.blackboard, done.rows
+    from robot_bt.engine import Simulator  # the hand-written engine: the one-run way back (`engine="python"`)
+
+    sim = Simulator(repo, TREE, board, robot=cell, on_row=on_row, snapshots=False)
+    result = sim.run()
+    return result, sim.blackboard, sim.rows
 
 
 def _plain(value):
@@ -108,12 +130,15 @@ def main(argv=None) -> int:
     ap.add_argument("--no-watch", action="store_true", help="look at the turnarounds only (a slow look)")
     ap.add_argument("--keep-position", action="store_true", help="found nothing: leave the belt where it ended")
     ap.add_argument("--json", help="also write the result here")
+    ap.add_argument("--engine", choices=("cpp", "python"),
+                    help="the tree engine (default robot_bt's: $ROBOT_BT_ENGINE, else stock BehaviorTree.CPP)")
     a = ap.parse_args(argv)
     module, _, factory = a.cell.partition(":")
     try:
         cell = getattr(importlib.import_module(module), factory)()
         run = search_belt(cell, step_mm=a.step_mm, cap_mm=a.cap_mm, speed_mm_s=a.speed_mm_s,
-                          look_while_moving=False if a.no_watch else None, keep_position=True if a.keep_position else None)
+                          look_while_moving=False if a.no_watch else None, keep_position=True if a.keep_position else None,
+                          engine=a.engine)
     except Exception as error:  # noqa: BLE001 - a search that never started says why and exits 2
         print(json.dumps({"result": "ERROR", "found": False, "why": f"{type(error).__name__}: {error}"}))
         return 2

@@ -10,7 +10,7 @@ PORTS = {
     "pid_deployment_logs": {"type": "", "default": "{pid_deployment_logs}", "description": "the logs folder (tune_gains.deployed.save_logs)"},
     "pid_objective": {"type": "", "default": "{pid_objective}", "description": "pidtuna Objective fields (unset: Objective())"},
     "pid_joints": {"type": "", "default": "{pid_joints}", "description": "only these joints (unset: every joint of the targets the robot drives)"},
-    "pid_proposal": {"type": "", "direction": "output", "description": "{joint: proposal} until it is applied"},
+    "pid_proposal": {"type": "", "direction": "output", "default": "{=}", "description": "{joint: proposal} until it is applied"},
     "changes": {"type": "bool", "direction": "output", "description": "true when the proposal changes a joint's gains"},
     "pid_tuning_report": {"type": "", "direction": "inout", "default": "{pid_tuning_report}", "description": "this run's report"},
 }

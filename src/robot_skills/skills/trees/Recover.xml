@@ -82,7 +82,10 @@
        the run that ends with it in the hand), and only then is {recover_refused} written, which the root's guard ends
        the run on (it would halt Recover before the count). A call that failed (raised, timed out) writes no reason, so
        TheCellRefused (a copy of an unset entry answers FAILURE, robot_bt engine.py's stock SetBlackboard) fails it:
-       Recover fails and asks again, as before. WHY (dispatcher ruling R27, 2026-12-03: "ledger and {history} must
+       Recover fails and asks again, as before. ForgetTheLastReason unsets {refused_reason} first: on stock
+       BehaviorTree.CPP a copy of text onto a key that exists only through an untyped port stores nothing, then throws
+       on the next copy (robot_bt cpp/README.md "Not supported"); after an unset, the copy makes the key itself.
+       WHY (dispatcher ruling R27, 2026-12-03: "ledger and {history} must
        agree on every run"; found carrying stage 4 onto main's clear-first branches, 2026-12-03): a refused clear
        ended the run with the attempt in the ledger and never in {history};
      The photo is marked spent right after the fault is cleared, before the steps that can fail (D2: a refused ready
@@ -106,6 +109,7 @@
                             refused="{clear_refused}"/>
                 <ForceFailure name="RefusedBeforeHeld">
                   <Sequence name="CountTheRefusedAttemptThenRefuse">
+                    <UnsetBlackboard name="ForgetTheLastReason" key="refused_reason"/>
                     <SetBlackboard name="TheCellRefused" value="{clear_refused}" output_key="refused_reason"/>
                     <RetryUntilSuccessful name="UntilTheAttemptIsClosed" num_attempts="-1">
                       <Inverter name="AttemptClosedBeforeTheEnd">
@@ -191,6 +195,7 @@
                 <ClearFault fault="{recover_fault}" jtc="{jtc}" cleared="{cleared_fault}" refused="{clear_refused}"/>
                 <ForceFailure name="RefusedAfterHeld">
                   <Sequence name="CountTheRefusedAttemptThenRefuse">
+                    <UnsetBlackboard name="ForgetTheLastReason" key="refused_reason"/>
                     <SetBlackboard name="TheCellRefused" value="{clear_refused}" output_key="refused_reason"/>
                     <RetryUntilSuccessful name="UntilTheAttemptIsClosed" num_attempts="-1">
                       <Inverter name="AttemptClosedBeforeTheEnd">

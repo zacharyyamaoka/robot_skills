@@ -60,7 +60,7 @@
       <input_port name="pid_deployment_logs" type="" default="{pid_deployment_logs}">the logs folder (tune_gains.deployed.save_logs)</input_port>
       <input_port name="pid_objective" type="" default="{pid_objective}">pidtuna Objective fields (unset: Objective())</input_port>
       <input_port name="pid_joints" type="" default="{pid_joints}">only these joints (unset: every joint of the targets the robot drives)</input_port>
-      <output_port name="pid_proposal" type="">{joint: proposal} until it is applied</output_port>
+      <output_port name="pid_proposal" type="" default="{=}">{joint: proposal} until it is applied</output_port>
       <output_port name="changes" type="bool">true when the proposal changes a joint's gains</output_port>
       <inout_port name="pid_tuning_report" type="" default="{pid_tuning_report}">this run's report</inout_port>
     </Action>

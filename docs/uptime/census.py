@@ -101,7 +101,10 @@ for idx,(t,s) in enumerate(lines):
         if open_pause:
             pauses.append((open_pause[0], t, open_pause[1])); open_pause=None
 if open_pause: pauses.append((open_pause[0], NOW, open_pause[1]))
-planned=[(a,b,pause_class(s),s) for a,b,s in pauses if pause_class(s)]
+# WHY (2026-12-07): the workstation loop's last PAUSE (the cutover hold) is never removed, because the arm moved to the mini PC; from the
+# cutover on, downtime belongs to the box's own session endings, not to that stale hold, so clip every workstation pause there.
+CUTOVER=ep("2026-12-04T21:22:17Z")
+planned=[(a,min(b,CUTOVER),pause_class(s),s) for a,b,s in pauses if pause_class(s) and a<CUTOVER]
 
 for t,s in lines:
     if re.match(r"session \d+ rc", s):
@@ -191,6 +194,18 @@ for i,e in enumerate(events):
     elif any(AUTO.search(s) for s in txt_own): rec[e[1]]["launcher stock return-home (auto)"]+=1
     elif j>=len(att_t): rec[e[1]]["not recovered yet"]+=1
     else: rec[e[1]]["no recovery step logged (next session/attempt)"]+=1
+# mini PC sessions (arm there since 2026-12-04T21:22Z): per window, sessions ended in it, how many made 0 attempts, wall time in them
+# WHY (uptime loop 2026-12-07): the box ends ~10 sessions per 20 min with 0 attempts because its belt is off; each still pays a full start.
+def minipc_sessions(W):
+    ended=[r for r in runs if r.get("src")=="minipc" and r["result"]!="NO_SUMMARY" and W[0]<=r["end"]<=W[1]]
+    zero=[r for r in ended if not any(c["att"] for c in r["cycles"])]
+    wall=lambda rs: sum(max(0.0,r["end"]-(r["start"] or r["end"])) for r in rs)
+    return {"sessions":len(ended),"zero_attempt":len(zero),"zero_share_pct":(100*len(zero)/len(ended)) if ended else None,
+            "wall_s_all":wall(ended),"wall_s_zero_attempt":wall(zero),
+            "attempts":sum(1 for a in attempts if W[0]<=a[0]<=W[1] and a[2] in {r["run"] for r in runs if r.get("src")=="minipc"}),
+            "sessions_per_20min": (len(ended)/((W[1]-W[0])/1200)) if ended else None}
+out["minipc"]={"24h":minipc_sessions(W24),"7d":minipc_sessions(W7),"runs_total":sum(1 for r in runs if r.get("src")=="minipc"),
+               "last_end":iso(max([r["end"] for r in runs if r.get("src")=="minipc"] or [0])),"pull_status":"/archive/datasets/bam_rig/minipc/pull_status.json"}
 out["recovery"]={k:dict(v) for k,v in rec.items()}
 out["events_7d"]=[{"utc":iso(e[0]),"kind":e[1],"text":e[2][:220],"source":e[3],**{k:v for k,v in e[4].items() if k!="run_end"}} for e in events if W7[0]<=e[0]<=W7[1]]
 out["planned_pauses"]=[{"from":iso(a),"to":iso(b),"class":c,"reason":s[:160]} for a,b,c,s in planned if b>W7[0]]

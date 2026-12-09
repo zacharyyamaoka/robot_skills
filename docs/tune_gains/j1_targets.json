@@ -1,0 +1,102 @@
+{
+ "schema": "robot_skills/pid-targets-1",
+ "joints": {
+  "j1_pan": {
+   "name": "j1_pan",
+   "gains": {
+    "kp": 445.6338406573069,
+    "kd": 10.695212175775367,
+    "ki": 0.0,
+    "ilimit": null
+   },
+   "envelope": {
+    "travel_rad": 0.3839724354387525,
+    "max_speed_rad_s": 0.6981317007977318,
+    "max_torque_nm": null,
+    "origin_rad": 0.0,
+    "gain_scale_range": null,
+    "kd_scale_range": null
+   },
+   "torque_limit_nm": 7.0,
+   "command_rate_hz": 50.0,
+   "can_id": 11,
+   "part": "moteus r4.11 + JMC 60ASM400 + AD064 10:1 (J1 twin)",
+   "gear_ratio": 10.0,
+   "priors": {
+    "inertia_kg_m2": 0.13477,
+    "viscous_nm_s_rad": 0.08,
+    "coulomb_nm": 0.7,
+    "gravity_sin_nm": 5.309124221564231,
+    "gravity_cos_nm": 0.34,
+    "band_rad_s": 0.01,
+    "residual_nm": {
+     "float": "nan"
+    },
+    "condition": {
+     "float": "nan"
+    },
+    "rows": 0,
+    "source": "bam_fb_v2 J1: twin inertia 0.13 + rotor 4.77e-3 kg.m^2, DRIVES friction, j1_gains gravity law, AD064 backlash",
+    "ci95": {},
+    "linear": false,
+    "stiffness_nm_rad": 5.309124221564231,
+    "backlash_rad": 0.0008726646259971647,
+    "gravity_reach_nm": null
+   },
+   "feedforward": {
+    "coulomb_nm": 0.7,
+    "band_rad_s": 0.05,
+    "viscous_nm_s_rad": 0.08,
+    "inertia_kg_m2": 0.13477,
+    "gravity_sin_nm": 5.309124221564231,
+    "gravity_cos_nm": 0.34,
+    "linear": false,
+    "ripple_harmonic": 0,
+    "ripple_rotor_per_output": 10.0,
+    "ripple_cos_nm": 0.0,
+    "ripple_sin_nm": 0.0,
+    "ripple_keyed_to": "reply",
+    "hold_coulomb_nm": 0.0,
+    "hold_band_rad": 0.0005
+   },
+   "notes": [],
+   "axis": "rotary",
+   "rotor_per_output": null,
+   "rotor_inertia_kg_m2": null,
+   "structural_hz": null,
+   "loop": {
+    "delay_s": 3.3333333333333335e-05,
+    "torque_bandwidth_hz": 200.0,
+    "velocity_filter_hz": 400.0,
+    "loop_hz": 30000.0,
+    "velocity_noise_rad_s": 0.0,
+    "position_quantum_rad": 3.834951969714103e-05,
+    "torque_cap_nm": 7.0,
+    "chatter_fraction": 0.02,
+    "quantum_fraction": 0.01,
+    "min_damping": 0.5,
+    "structural_hz": 0.0,
+    "travel": 0.3839724354387525,
+    "linear_range": 0.01,
+    "gravity_load_nm": 0.34,
+    "origin_rad": 0.0,
+    "backlash_rad": 0.0008726646259971647,
+    "encoder_pll_hz": 200.0,
+    "rotor_coulomb_nm": 0.42
+   },
+   "command_gain_scale": {
+    "kp": 14.0,
+    "kd": 16.8
+   },
+   "objective": {
+    "damping_ratio": 0.55
+   },
+   "keep_gate": [
+    "gain margin",
+    "dead band",
+    "damping band"
+   ],
+   "why": "Zach 2026-12-08: 'use Tune gains to properly tune the gains ... right now just get a good PD to start'; relayed: softer and less damped is fine 'even if it's less accurate', park error inside ~0.3 deg. So J1 tunes in the band 0.40-0.75 (not the contract-wide 0.65-1.00) and its keep gate includes the damping band. Loop: CAN 11 flash pll_filter_hz 200 / pid_dq_hz 200 (can11-20261114T010551Z-before.cfg); backlash AD064 datasheet 3 arcmin; rotor_coulomb_nm 0.42 = the low end of the twin ensemble's rotor share (0.6 x 0.70 N.m). command_gain_scale = the stock per-command scales (j1_gains kp x14 / kd x16.8)."
+  }
+ }
+}

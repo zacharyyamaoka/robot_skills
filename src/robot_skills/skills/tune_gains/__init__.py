@@ -41,7 +41,7 @@ from . import deployed
 from .board import BoardWriteRefused, FeedforwardOnlyRefused, read_board_gains, restore_board_gains, write_board_gains
 from .memory import (ALLOW, CANARY_KEEP, COMPARE, FF_ONLY, JOINTS, LEDGER, LOGS, OBJECTIVE, PROPOSAL, PROPOSAL_CHANGES, REPORT, STAGES,
                      TARGETS, TUNED, objective_dict, objective_of, thawed)
-from .targets import load_targets, model_digest, save_targets
+from .targets import load_policies, load_targets, model_digest, save_targets
 
 TREE = "TuneGains"
 REFUSALS = {"BoardWriteRefused": BoardWriteRefused, "FeedforwardOnlyRefused": FeedforwardOnlyRefused}
@@ -122,4 +122,4 @@ def run_tune_gains(robot: Any, *, targets_path: str | Path, stage: str, state: A
 
 
 __all__ = ["BoardWriteRefused", "FeedforwardOnlyRefused", "TuneGainsRun", "deployed", "load_targets", "model_digest", "read_board_gains",
-           "restore_board_gains", "run_tune_gains", "save_targets", "write_board_gains"]
+           "restore_board_gains", "run_tune_gains", "save_targets", "write_board_gains", "load_policies"]

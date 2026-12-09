@@ -139,6 +139,7 @@ res=dict(
    count_7d=len(start), count_24h=sum(1 for r in start if r["end"]>=W24), runs=[r["run"]+" : "+(r["result"] or "")[:70] for r in start]),
  live_work_in_flight=dict(watchdog_reset_lane="branch claude/watchdog-reset-1203 (worktree in another session's scratchpad), no commits past c4f6d30ef at census time; announced in lift_drop_loop.log 13:53:18Z: mode-11/fault-0 trips become STOP + held re-take. The coordinator noted most of today's mode-11 trips carry fault 104, not 0 (here: 6 of 11 in 24 h carry fault 104, 5 carry fault 0).",
    robot_skills_recover_xml="/home/bam/robot_skills/src/robot_skills/skills/trees/Recover.xml lines 50-66: ResetWatchdog branch (sim only)"),
+ minipc=o.get("minipc"),
  kinds=kinds,
  planned_pauses_7d=o["planned_pauses"],
  gaps=[
@@ -155,7 +156,7 @@ res=dict(
   "The current trip (run 134550, 13:50Z, CAN 11 mode 11) was still not recovered at the census time; its downtime runs to now and keeps growing.",
   "arm-hold alarm counts (watchdog_lapse 369 in 24 h) appear only from 12-03 - the alarm kind looks new, so 7 d vs 24 h is not comparable.",
  ],
- method_files=dict(runs_root=["/home/bam/bam_rig_runs","/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real"], launcher_log=LOG,
+ method_files=dict(runs_root=["/home/bam/bam_rig_runs","/archive/datasets/bam_rig/rack_2026-11-10/fivebar_real","/archive/datasets/bam_rig/minipc/runs"], launcher_log=LOG,
    attempt_rule="/home/bam/.local/share/bam_rig_plans/pick_fast/coordinator/attempt_rate.py", arm_hold_alarms="/home/bam/.local/state/rack/arm_hold_alarms.jsonl",
    journal="journalctl --user -u arm-hold"),
 )

@@ -1,4 +1,4 @@
-# TuneGains: the contract (v1.1, frozen 2026-12-02; §11 amends v1 for real boards)
+# TuneGains: the contract (v1.1, frozen 2026-12-02; §11 amends v1 for real boards; §11 R5-R6 added 2026-12-08)
 
 The PD auto-tune as a behaviour-tree skill you drop onto a robot and run, at the BENCH and at DEPLOYMENT. The ruler is
 `tests/acceptance/test_tune_gains_skill.py` (pendulum, must pass) and `tests/acceptance/test_tune_gains_arm.py` (2-DOF arm, reported
@@ -191,6 +191,33 @@ Clarifications (2026-12-02, from writing A9-A12; the tests already hold these):
   a robot the as-found integral carries over between tapes (two plays of one tape differ by up to 24 %; a fresh-integral simulator
   does not). Measured floor of the comparison: 0.7 %; gate 5 %. Not gated: the carried-over integral makes the as-found reference
   ~5-9 % worse than a fresh start, a slight bias toward PD in the keep-or-write decision.
+
+### Amendment R5-R6 (2026-12-08, from J1's park ring; a barrier, landed alone before its fix)
+
+J1 (bam_fb_v2 pan, CAN 11) rang at 114 Hz holding at the park at kp x14 / kd x16.8. On its twin
+(`docs/tune_gains/j1_twin.py`) the bench KEPT that board in all four runs: a 127 Hz ring aliased into a 50 Hz log is invisible to the
+tune's cost, and a keep was never judged against the stated loop's bounds (`as_found_gates`: reported, not acted on). Zach, 2026-12-08:
+"use Tune gains to properly tune the gains ... right now just get a good PD to start". Gated by
+`tests/acceptance/test_tune_gains_keep_policy.py` (A17, written before the fix, frozen like the rest). WHY A17, not A13: A13-A16 are
+named by an uncommitted v1.2 draft from 2026-12-02 (`tests/acceptance/test_tune_gains_v1_2.py`, §13), which this does not touch.
+
+- **R5 a keep must be safe.** The as-found may be kept (R3) only when it passes the keep gate on the GIVEN model and the STATED loop:
+  the gain margin >= `Objective.gain_margin` and pidtuna's `deadband_margin` >= 1 (inf when the loop states no rotor friction or no
+  backlash), plus the damping band when the joint's targets entry lists it (below, R6). When it fails any of them, the tune's
+  reference is the analytic seed of the given model on the stated loop (it passes every bound by construction) instead of the board as
+  found, and the bench WRITES what that tune delivers - the seed itself when nothing beats it - even when its tracking cost is worse than
+  the unsafe as-found's. Memory, the report and the ledger record's data source carry `as_found_unsafe: "<the bounds it failed>"`.
+  WHY the damping band is not in the default gate: A11's frozen as-found runs at damping 0.16 and its ruler requires a keep; a joint
+  opts in.
+- **R5 inside the tune:** a candidate whose `deadband_margin` on the stated loop is < 1 is rejected like any other analytic bound
+  (pidtuna `analytic.limits` "dead band"), so the cost cannot pick a ringing candidate it cannot see at the command rate.
+- **R6 per-joint policy in the targets entry.** An entry may carry `objective` (pidtuna `Objective` fields; they override the run's
+  `pid_objective` for that joint), `keep_gate` (a list of "gain margin", "dead band", "damping band"; default the first two) and `why`
+  (free text: whose words set them). Part of the file, so part of the model digest.
+- **A17 (J1's twin of record, `docs/tune_gains/j1_bench.py`'s robot):** the bench from the stock board ends SUCCESS with a WRITE, not
+  a keep; memory says `as_found_unsafe` naming the dead band; the written effective gains pass the dead band and gain margin bounds, sit
+  in the joint's damping band, keep the real park error estimate (1.17 N.m / kp) <= 0.30 deg, and ring 0 times on the twin of record
+  after 22 deg returns at 10, 15, 20, 25, 30, 35 and 40 deg/s. A0-A12 stay green.
 
 ## 12. Open: Zach's call (the default holds until he says otherwise)
 

@@ -20,7 +20,7 @@ from . import bench, board, deployed
 from .memory import (ALLOW, BACKUP, CANARY, COMPARE, FF_ONLY, GAINS, JOINTS, LEDGER, LOGS, OBJECTIVE, PROPOSAL, REPORT, TARGETS, TUNED,
                      finite, flag, gains_dict, joint_report, objective_of, report_of, thawed)
 from .record import record_tier
-from .targets import load_gain_scales, load_targets, model_digest
+from .targets import load_gain_scales, load_policies, load_targets, model_digest
 
 BOARD_MATCH_REL = 1e-9  # IsBoardAtGains: the board reads back memory's kp and kd this close (contract §3)
 LEDGER_NAME = "pid_tuning_ledger.jsonl"
@@ -100,7 +100,7 @@ def tune_on_trajectories(params: Mapping[str, Any]) -> tuple[str, dict[str, Any]
     log_root = run_folder(Path(ledger_of(params)).parent / "pid_tuning_logs")
     tuned, joints, notes = bench.tune_bench(robot, targets, objective=objective_of(params.get(OBJECTIVE)), compare_feedforward=compare,
                                             ff_only=ff_only, joints=params.get(JOINTS), log_root=log_root, scales=_scales(params),
-                                            allow_board_write=flag(params.get(ALLOW), False))
+                                            allow_board_write=flag(params.get(ALLOW), False), policies=load_policies(params[TARGETS]))
     report = report_of(params, "bench")
     for joint, entry in joints.items():
         joint_report(report, joint).update(entry)

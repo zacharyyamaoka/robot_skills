@@ -39,6 +39,8 @@ time from the wiring table it was built with (`robot=wiring`, so `wiring.clock_s
 
 from __future__ import annotations
 
+import queue
+import threading
 import time
 from collections import deque
 from collections.abc import Mapping
@@ -348,6 +350,136 @@ class SameThreadPlanning:
         return self.last
 
 
+#: the planning thread's name (TWO_LOOPS.md: a loop is a thread name, the rate belongs to the thread)
+PLANNING_THREAD_NAME = "planning"
+LOCKSTEP, FREE_RUNNING = "lockstep", "free_running"
+
+
+class ThreadPlanning(SameThreadPlanning):
+    """The planning loop on a `threading.Thread` of its own, named "planning", ticking `run_planning_period` from the
+    newest up record. Two modes:
+
+    - `lockstep` (sim on a simulated clock, faster than real time): `run_period` hands the due tick (every `every_n`-th
+      control period, as `SameThreadPlanning`) to the planning thread and WAITS for it before going on, so the control
+      loop never advances its clock past a planning tick that is due. Deterministic: a re-run is byte-identical, and the
+      records equal `SameThreadPlanning`'s at the same rates (the same calls in the same order; only the OS thread
+      that runs the planning tick differs).
+    - `free_running` (the honest real-time measurement): `start(handoff, dt_s)` runs the thread on its own at
+      `rate_hz` of the wall clock, each tick as long as it takes; the control period never runs or waits for it
+      (`due()` is always False: it only takes the newest down record). A tick that overruns its period starts the next
+      one at once (no catch-up burst), and the overrun is counted.
+
+    The planning side writes the ledger only through the cell's `ledger.QueuedEvents` (ControlMemory.planning_events,
+    drained 64 a period on thread control): the cell builds that queue; this class owns only the thread.
+    WHY (Zach, 2026-12-02, ruling R18: "the planning thing should actually be in like ... the planning loop ... and it
+    may not be running at 100 hertz"; TWO_LOOPS.md 6): control stays the only writer of the controller, and a slow plan
+    never stretches a control period. An exception out of the thread itself (never a tree's: run_planning_period
+    handles those, R20) is kept and raised on thread control at its next `due()`."""
+
+    def __init__(self, wiring: Any, tree: Any, memory: PlanningMemory | None = None, *, every_n: int = 1,
+                 lead_s: float | None = None, stop_on_error: bool = False, mode: str = LOCKSTEP,
+                 rate_hz: float | None = None, wall_clock=time.perf_counter) -> None:
+        super().__init__(wiring, tree, memory, every_n=every_n, lead_s=lead_s, stop_on_error=stop_on_error)
+        if mode not in (LOCKSTEP, FREE_RUNNING):
+            raise ValueError(f"mode {mode!r} is not {LOCKSTEP!r} or {FREE_RUNNING!r}")
+        if mode == FREE_RUNNING and not (rate_hz is not None and rate_hz > 0.0):
+            raise ValueError("a free-running planning thread needs its own rate_hz > 0")
+        self.mode, self.rate_hz, self.wall_clock = mode, rate_hz, wall_clock
+        self.thread: threading.Thread | None = None
+        self.crash: BaseException | None = None
+        self.tick_walls_s: list[float] = []  # free-running: wall seconds of each tick (run_planning_period's own)
+        self.tick_cpus_s: list[float] = []
+        self.overruns = 0  # free-running: ticks that took longer than 1 / rate_hz
+        self._jobs: queue.Queue = queue.Queue(maxsize=1)
+        self._done: queue.Queue = queue.Queue(maxsize=1)
+        self._stop = threading.Event()
+
+    # ---- lockstep ----------------------------------------------------------------------------------------------------
+    def due(self, period: int) -> bool:
+        if self.crash is not None:
+            raise RuntimeError(f"the planning thread died: {type(self.crash).__name__}: {self.crash}") from self.crash
+        return self.mode == LOCKSTEP and super().due(period)
+
+    def run(self, up: Any, handoff: Any, dt_s: float) -> PlanningResult:
+        if self.mode != LOCKSTEP:
+            raise RuntimeError("a free-running planning thread is never run by the control period")
+        if self.thread is None:
+            self._start(self._lockstep_loop)
+        self._jobs.put((up, handoff, self.planning_lead_s(dt_s)))
+        result, error = self._done.get()
+        if error is not None:
+            raise error
+        self.last = result
+        return result
+
+    def _lockstep_loop(self) -> None:
+        while True:
+            job = self._jobs.get()
+            if job is None:
+                return
+            up, handoff, lead_s = job
+            try:
+                result = run_planning_period(self.wiring, self.tree, memory=self.memory, up=up, handoff=handoff,
+                                             lead_s=lead_s, stop_on_error=self.stop_on_error)
+            except BaseException as error:  # noqa: BLE001 - handed back to thread control, raised there
+                self._done.put((None, error))
+            else:
+                self._done.put((result, None))
+
+    # ---- free-running ------------------------------------------------------------------------------------------------
+    def start(self, handoff: Any, dt_s: float) -> None:
+        """Free-running: start the thread on `handoff` (lockstep starts itself at its first due tick)."""
+        if self.mode != FREE_RUNNING:
+            raise RuntimeError("start() is the free-running mode's; lockstep starts at its first due tick")
+        if self.thread is None:
+            self._start(self._free_loop, handoff, float(dt_s))
+
+    def _free_loop(self, handoff: Any, dt_s: float) -> None:
+        period_s = 1.0 / float(self.rate_hz)
+        lead_s = self.planning_lead_s(dt_s)
+        next_s = self.wall_clock()
+        try:
+            while not self._stop.is_set() and not self.memory.finished:
+                wait_s = next_s - self.wall_clock()
+                if wait_s > 0.0 and self._stop.wait(wait_s):
+                    return
+                next_s += period_s
+                up = handoff.up
+                if up is None:
+                    continue
+                result = run_planning_period(self.wiring, self.tree, memory=self.memory, up=up, handoff=handoff,
+                                             lead_s=lead_s, stop_on_error=self.stop_on_error)
+                self.last = result
+                if result.ticked:
+                    self.tick_walls_s.append(result.tick_wall_s)
+                    self.tick_cpus_s.append(result.tick_cpu_s)
+                now_s = self.wall_clock()
+                if now_s > next_s:
+                    # WHY no catch-up: a late tick starts the next at once, never a burst of ticks on one up record
+                    self.overruns += 1
+                    next_s = now_s
+        except BaseException as error:  # noqa: BLE001 - raised on thread control at its next due()
+            self.crash = error
+
+    # ---- both --------------------------------------------------------------------------------------------------------
+    def _start(self, target, *arguments: Any) -> None:
+        self.thread = threading.Thread(target=target, args=arguments, name=PLANNING_THREAD_NAME, daemon=True)
+        self.thread.start()
+
+    def stop(self, timeout_s: float = 10.0) -> None:
+        """End the thread (after the tick it is in) and wait for it. Safe to call twice."""
+        thread = self.thread
+        if thread is None:
+            return
+        self._stop.set()
+        if self.mode == LOCKSTEP:
+            self._jobs.put(None)
+        thread.join(timeout_s)
+        if thread.is_alive():
+            raise RuntimeError(f"the planning thread did not stop within {timeout_s} s")
+        self.thread = None
+
+
 def run_control_period(wiring: CellWiring, tree: Any, *, dt_s: float, memory: ControlMemory, handoff: Any,
                        state: Any = None, signals: Mapping[str, float] | None = None, stop_requested: bool = False,
                        stop_reason: str = "", planning: SameThreadPlanning | None = None,
@@ -504,7 +636,8 @@ def _take_down(wiring: CellWiring, memory: ControlMemory, board: Any, down: Any,
     if request is not None and not stalled and (memory.execute is None or request.id != memory.execute.id):
         memory.execute, memory.execute_over = request, False  # latest id wins (TWO_LOOPS.md 2.2)
         for port, value in request.inputs.items():
-            board[down_key(EXECUTE, port)] = value
+            if port != "stopping":  # written right below, as a bool only
+                board[down_key(EXECUTE, port)] = value
     if memory.execute is not None:
         # WHY OR (Zach, 2026-12-02, ruling R18; TWO_LOOPS.md 3.3): `stopping` reaches the open attempt from the period the planning tick saw a
         # stop, while WindDown's cancel round trip runs; a stalled planning loop forces it
@@ -537,8 +670,11 @@ def _due_rows(memory: ControlMemory, board: Any) -> dict:
     for subtree in ONE_SHOTS:
         if board.get(down_key(subtree, "due")):
             due[subtree] = memory.run_ids[subtree]
+    # WHY removed, not set to "": the row's stock SetBlackboard must create the key itself. On BehaviorTree.CPP a key
+    # an owner first writes as a string is untyped, and SetBlackboard then stores nothing there (robot_bt
+    # cpp/CONFORMANCE.md D7; tests/test_control_period_typed_keys.py), so a one-shot's only answer was lost.
     for subtree in ADDRESSED:
-        board[down_key(subtree, "answer")] = ""
+        board.pop(down_key(subtree, "answer"), None)
     return due
 
 
@@ -772,6 +908,10 @@ __all__ = [
     "PlanningMemory",
     "PlanningResult",
     "SameThreadPlanning",
+    "ThreadPlanning",
+    "LOCKSTEP",
+    "FREE_RUNNING",
+    "PLANNING_THREAD_NAME",
     "run_control_period",
     "run_planning_period",
     "LEAF_ERROR",
