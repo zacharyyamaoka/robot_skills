@@ -33,7 +33,8 @@ sacrifice the accuracy of the touch points"):
 Force bounds, in newtons when `servo_stiffness_n_m` (the vertical stiffness of the PD at the runner's gains) is given,
 each ABOVE the free-air lead (the lead friction and the gravity model's gap take when nothing is touched): before the tare
 the command leads the tool by at most the start's hold lead plus `breakaway_force_n` / k at `breakaway_speed_m_s`; once
-tared by the tared free-air lead plus `push_force_n` / k; never by more than the free-air lead plus `max_force_n` / k; the
+tared by the tared free-air lead plus `push_force_n` / k; never by more than the free-air lead plus `max_force_n` / k, the
+free-air lead (start or tared) credited at most `leg_force_n` / k (`lead_bound`: an absolute ceiling of (leg + max) / k); the
 approach and lift legs by at most `leg_force_n` / k. On a PD + FF drive the push is the gain times the lead friction does
 not take. WHY above the free-air lead (setup-routines-fixes, the conveyor sim's seed 23, 2026-12-06): with absolute bounds
 the bam_fb_v2 twin's far touches held 3.9 mm behind the command at the start (friction) under a 5.9 mm breakaway bound and
@@ -277,6 +278,20 @@ def contact_travel(trace: Mapping[str, Any], low_sigma: float = 2.0, low_n: floa
     stiffness = 1.0 / slope if slope > 0 else math.inf
     # WHY a floor of one encoder count at the tool (~2 um): a flat plateau fits to zero residual, never to zero doubt
     return value, max(math.sqrt(var), 2e-6), float(stiffness)
+
+
+def lead_bound(spec: TouchOffSpec, free_lead_m: float, *, tared: bool, broke: bool) -> float:
+    """How far a descent's command may lead the tool (m): the free-air lead plus the bound above it - breakaway before the tool
+    has moved, max once it has, min(max, push) once tared - with the free-air lead credited at most the leg bound.
+
+    WHY the credit (homing lane review, 2026-12-09): the bounds sit above the free-air lead (the module's WHY) so friction and
+    the gravity model's gap cannot eat the push, but uncapped, whatever a descent dragged while it was tared as 'free air' was
+    added to the push. Capped like the start's hold lead, the command never leads by more than (leg_force_n + max_force_n) / k:
+    an absolute ceiling over the relative bounds."""
+    free = min(max(0.0, float(free_lead_m)), spec.lead("leg"))
+    if not broke:
+        return free + spec.lead("breakaway")
+    return free + (min(spec.lead("max"), spec.lead("push")) if tared else spec.lead("max"))
 
 
 def contact_joints(trace: Mapping[str, Any], contact_s: float, joint_names: Sequence[str] | None = None) -> dict[str, float]:
@@ -709,10 +724,9 @@ class TouchOffController:
             if moved or self._broke:
                 self._broke = True
                 rate = self._speed
-                cap = free + (spec.lead("max") if self._lead_free is None else min(spec.lead("max"), spec.lead("push")))
             else:
                 rate = max(self._speed, spec.breakaway_speed_m_s)
-                cap = free + spec.lead("breakaway")
+            cap = lead_bound(spec, free, tared=self._lead_free is not None, broke=self._broke)
             self._s_cmd = min(self._s_cmd + rate * dt, s_meas + cap, float(tab.s[-1]))
             settled_now = moved and speed_now <= 1.5 * self._speed and not lapsed
             self._settled = self._settled or settled_now
@@ -741,7 +755,7 @@ class TouchOffController:
                     self._baseline = {j: self._baseline[j] + max(-step, min(step, fresh[j] - self._baseline[j]))
                                       for j in self.watch}
                 self._s_baseline = s_meas
-                self._lead_free = self._free_lead = _median([row[2] for row in window])
+                self._lead_free = self._free_lead = min(spec.lead("leg"), _median([row[2] for row in window]))
                 if not self._tared_emitted:
                     self._tared_emitted = True
                     self._emit("tared", t, baseline_nm=dict(self._baseline), s_m=s_meas, lead_free_m=self._lead_free)
