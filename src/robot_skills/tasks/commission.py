@@ -56,6 +56,7 @@ class PendulumBringUp:
         self.door = door
         self.actions: list[str] = []
         self.last_error = ""
+        self.why: list[str] = []   # every check that said no, in order: why each action ran
         self.identified: dict[str, float] | None = None   # IdentifyPendulum's values, recorded once VerifyPendulum passes
 
     def clock_s(self) -> float:
@@ -80,8 +81,9 @@ def commission(door: Any, *, repo: str | Path | None = None, tree: str = TREE, e
     bt = BehaviorTree(TREES if repo is None else repo, tree, robot=driver, trace=trace, engine=engine)
     bt.run_until_done()
     ready = bt.result == "SUCCESS"
-    reason = ("ready: " + (", ".join(driver.actions) + " ran" if driver.actions else "every record fresh, nothing to do") if ready
-              else f"not ready: {driver.last_error or bt.result}")
+    because = f" ({'; '.join(driver.why)})" if driver.why else ""
+    reason = ("ready: " + (", ".join(driver.actions) + " ran" + because if driver.actions else "every record fresh, nothing to do")
+              if ready else f"not ready: {driver.last_error or bt.result}{because}")
     return {"ready": ready, "reason": reason, "actions": list(driver.actions)}
 
 

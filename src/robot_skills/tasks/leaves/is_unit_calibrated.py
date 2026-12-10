@@ -19,5 +19,5 @@ def tick(blackboard, params):
     state = unit_state(robot.door)
     if state.calibrated:
         return "SUCCESS"
-    robot.last_error = f"IsUnitCalibrated: no ({state.calibration.reason})"
+    robot.why.append(f"IsUnitCalibrated: no ({state.calibration.reason})")
     return "FAILURE"

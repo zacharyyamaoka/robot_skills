@@ -19,5 +19,5 @@ def tick(blackboard, params):
     state = unit_state(robot.door)
     if state.homed:
         return "SUCCESS"
-    robot.last_error = f"IsUnitHomed: no ({state.homing.reason})"
+    robot.why.append(f"IsUnitHomed: no ({state.homing.reason})")
     return "FAILURE"
