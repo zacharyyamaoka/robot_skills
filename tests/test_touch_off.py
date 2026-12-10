@@ -518,24 +518,46 @@ def test_a_deep_belt_still_gets_its_push_past_the_free_air_lead():
     assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4
 
 
-def test_the_lead_keeps_an_absolute_ceiling_over_any_free_air_lead():
-    """homing lane review (2026-12-09): with every bound measured above the free-air lead, a tared free-air lead had no upper
-    cap (cap = free + min(max, push)), so whatever a descent dragged in 'free air' was added to the push. The relative bounds
-    stay, and the free-air lead is credited at most the leg bound (as the start's hold lead already was): the command never
-    leads by more than (leg_force_n + max_force_n) / k."""
+def test_the_lead_never_exceeds_max_force_over_k_whatever_the_free_air_lead():
+    """homing-fixes (2026-12-09, adversarial review): the spec says "lead <= max_force_n / k, always", and touch_off runs on
+    the real arm. The branch credited the free-air lead up to leg_force_n / k ON TOP of max, a ceiling of (leg + max) / k -
+    12 N / k at the defaults instead of 6 N / k, including a tool blocked by a surface at the start, whose 'free-air' hold
+    is really the surface. A safety ceiling only tightens without Zach's sign-off: max_force_n / k is absolute, in every
+    phase; the relative bounds (friction's lead not eating the push / breakaway) apply only UNDER it."""
     from robot_skills.skills.calibrate.touch_off import lead_bound
 
-    spec = _friction_spec(leg_force_n=3.0)
-    k = spec.servo_stiffness_n_m
-    ceiling = (spec.leg_force_n + spec.max_force_n) / k
-    for free in (0.0, 0.002, 0.005, 0.02, 0.5):
-        for tared in (False, True):
-            for broke in (False, True):
-                assert lead_bound(spec, free, tared=tared, broke=broke) <= ceiling + 1e-12, (free, tared, broke)
-    # the relative bounds are kept under the ceiling: friction's lead does not eat the push or the breakaway
-    assert lead_bound(spec, 0.002, tared=True, broke=True) == pytest.approx(0.002 + min(spec.lead("max"), spec.lead("push")))
-    assert lead_bound(spec, 0.002, tared=False, broke=True) == pytest.approx(0.002 + spec.lead("max"))
+    for spec in (_friction_spec(leg_force_n=3.0), _friction_spec(), _spec(servo_stiffness_n_m=KP_N_M),
+                 _friction_spec(breakaway_force_n=9.0)):
+        ceiling = spec.lead("max")
+        for free in (0.0, 0.002, 0.005, spec.lead("leg"), 0.02, 0.5):      # spec.lead("leg"): a start blocked by a surface
+            for tared in (False, True):
+                for broke in (False, True):
+                    got = lead_bound(spec, free, tared=tared, broke=broke)
+                    assert got <= ceiling + 1e-12, (spec.max_force_n, free, tared, broke, got, ceiling)
+    # under the ceiling the relative bounds stay (friction's 2 mm of lead does not eat the push / the breakaway)
+    spec = _friction_spec(max_force_n=6.0)
+    assert lead_bound(spec, 0.002, tared=True, broke=True) == pytest.approx(0.002 + spec.lead("push"))
     assert lead_bound(spec, 0.002, tared=False, broke=False) == pytest.approx(0.002 + spec.lead("breakaway"))
+    assert lead_bound(spec, 0.002, tared=False, broke=True) == pytest.approx(spec.lead("max"))
+
+
+@pytest.mark.parametrize("belt_m, kw", [
+    (0.0100, dict(breakaway_force_n=3.0, max_force_n=3.0, sample_timeout_s=5.0)),    # blocked at the start
+    (0.0, {}),                                                                         # friction's free-air lead, then the belt
+    (-0.009, {}),                                                                      # a deep belt under that lead
+    (0.0, dict(max_force_n=4.5, leg_force_n=6.0)),
+])
+def test_every_descend_tick_leads_the_tool_by_at_most_max_force_over_k(belt_m, kw):
+    """The same ceiling, end to end on the slide: in every descend exchange, command minus tool (along the approach) is at
+    most max_force_n / k - blocked at the start, in friction's free air, tared, and pressing a deep belt."""
+    spec = _friction_spec(**kw)
+    plant = _Slide(belt_m, seed=4)
+    c, rows = _run_rows(spec, plant)
+    leads = [r[3] - r[2] for r in rows if r[1] == "descend"]
+    assert leads, "the touch must descend"
+    assert max(leads) <= spec.lead("max") + 1e-9, f"lead {max(leads) * 1e3:.3f} mm > {spec.lead('max') * 1e3:.3f} mm"
+    # and the belt never sees more than max_force_n (+ the friction the PD must also beat to move the tool onto it)
+    assert plant.peak_n <= spec.max_force_n + FRICTION_N + 0.2, f"peak {plant.peak_n:.2f} N"
 
 
 class _BumpedSlide(_Slide):
