@@ -10,8 +10,8 @@ recovers a ground truth it never sees before it runs on hardware. Each twin copy
 skill is handed CAN 11's description priors and RobotConfig only, and every move it makes is relative.
 
 WHY this file never skips (Milestone 2, 2026-12-10): the twin tests used to skip when bam_rack_twin was not installed, so the
-proof read "8 skipped" in one env, failed in a second and ran past five minutes in a third. Now a missing twin stack is an
-ImportError naming the command above, the env is declared in tests/homing_proof_requirements.txt (no grasp selector, no
+proof read "8 skipped" in one env, failed in a second and ran past five minutes in a third. Now a missing twin stack FAILS
+every twin test, naming the command above, the env is declared in tests/homing_proof_requirements.txt (no grasp selector, no
 robot_probe: it is also the light env tests/test_import_light.py is about), and every twin run is played once, side by side
 in worker processes (the runs are independent; one after another they took 5 min 46 s).
 
@@ -49,10 +49,7 @@ COMMAND = ("env -u VIRTUAL_ENV MUJOCO_GL=egl PYTHONPATH=/home/bam/robot_skills/s
            "/home/bam/bam_ws/src/core/mdp/agent/actor/trajectory_generation/bam_traj_gen/src uv run --isolated --no-project "
            "--with-requirements /home/bam/robot_skills/tests/homing_proof_requirements.txt python -m pytest -q -s -p no:cacheprovider "
            "/home/bam/robot_skills/tests/test_home_pendulum.py /home/bam/robot_skills/tests/test_import_light.py")
-# WHY an error and not a skip: a skipped proof reads as green. The twin stack is declared (tests/homing_proof_requirements.txt).
-_missing = [name for name in ("robot_msgs", "sim2real", "bam_rack_twin", "mujoco") if importlib.util.find_spec(name) is None]
-if _missing:
-    raise ImportError(f"the pendulum homing proof needs {_missing}, not installed here; it never skips. Run it in its env:\n    {COMMAND}")
+TWIN_STACK = ("sim2real", "bam_rack_twin", "mujoco")  # what the twin runs need beyond robot_msgs
 
 from robot_msgs.control import JointCommandSequence, JointTable, Servo, run_sequence  # noqa: E402
 from robot_msgs.control.primitives import Command, ZeroCrossing  # noqa: E402
@@ -382,6 +379,12 @@ BUDGET_S = 270.0  # every run, side by side, must be back inside this (the whole
 @pytest.fixture(scope="module")
 def runs() -> dict[str, dict]:
     """Every twin run of this file, played once, each in its own process (spawned: a clean interpreter per twin)."""
+    # WHY a failure and not a skip: a skipped proof reads as green. The twin stack is declared (tests/homing_proof_requirements.txt).
+    # WHY here and not at import: the pure tests above still run anywhere, and a full-suite run is not cut short at collection.
+    missing = [name for name in TWIN_STACK if importlib.util.find_spec(name) is None]
+    if missing:
+        pytest.fail(f"the pendulum homing proof needs {missing}, not installed here; it never skips. Run it in its env:\n    {COMMAND}",
+                    pytrace=False)
     workers = min(len(JOBS), os.cpu_count() or 4)
     pool = ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"))
     try:

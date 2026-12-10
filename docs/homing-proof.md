@@ -31,8 +31,8 @@ An agent runs it behind the device-free wrapper: put
 ## Why it is built this way
 
 - **It never skips.** The twin tests used to skip when the twin package was missing, so the same proof read
-  "8 skipped" in one environment, failed in another and ran past 5 minutes in a third. A missing package is now an
-  import error that prints the command above.
+  "8 skipped" in one environment, failed in another and ran past 5 minutes in a third. With a package missing, every
+  twin test now fails and prints the command above (the tests that need no twin still run).
 - **The environment is declared and light.** `tests/homing_proof_requirements.txt` lists four things: pytest, sim2real
   with MuJoCo, the rack twin (CAN 11's twin of record) and robot_bt. `robot_skills` itself comes from `PYTHONPATH`, so
   the grasp selector and robot_probe are not installed at all. The proof passing there is the import split, for real.
