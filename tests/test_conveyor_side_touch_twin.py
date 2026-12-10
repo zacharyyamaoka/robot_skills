@@ -28,6 +28,11 @@ RS0 = {"name": "rs0", "start_xyz_m": [0.543545, -0.08, 0.096], "approach_dir": [
 SECOND_FLIGHT_SEED = SEED * 1000 + 26 + 24     # the cell's per-touch seed on its second flight (26 touches flown, rs0 is the 25th)
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "homing lane (2026-12-10): green at setup-routines-fixes cb0eca2 and at 7219320, red from af0a604 on - the run needs the command "
+    "to lead past main's force ceiling (lead <= max_force_n / k; before breakaway <= breakaway_force_n / k), which this branch "
+    "restored. At 6 N friction holds rs0 5.2-6.8 N behind its start on every seed / point / claw turn tried (truth: the claw never "
+    "meets the face); raising max / breakaway_force_n for side touches is Zach's call"))
 def test_a_side_touch_on_a_yielding_wrist_reads_the_rail_face():
     truth = S.draw_world(SEED).model()
     settings = {k: v for k, v in S.touch_settings().items() if k != "safety"}
