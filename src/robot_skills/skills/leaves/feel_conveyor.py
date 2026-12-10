@@ -24,8 +24,9 @@ MOCK_DURATION_S = 300.0
 
 
 def retry_pressed_unread(robot, plan, spec, calls, runs):
-    """One more flight for each touch that stopped on press_timeout with no contact, from a nearby point on the same surface
-    (conveyor_touch_plan.retry_touches); the retries join the set as touches of their own. (spec, calls, runs, refused).
+    """More flights (up to the layout's retry_rounds) for each touch that stopped on press_timeout with no contact, each from the
+    next nearby point on the same surface the arm admits (conveyor_touch_plan.retry_candidates); the retries join the set as
+    touches of their own. (spec, calls, runs, refused).
 
     WHY only when every planned touch has its call (homing-fixes round 2, 2026-12-10): a robot that flies the set as one run
     aborts it on a press timeout ([ba1256]: "capped short, then lift and abort") and returns the rest unflown - that abort
@@ -38,19 +39,30 @@ def retry_pressed_unread(robot, plan, spec, calls, runs):
     refused = list(plan.refused)
     if len(calls) != len(spec.touches) or any(c is None for c in calls):
         return spec, calls, runs, refused
-    failed = [t for t, c in zip(spec.touches, calls)
-              if c.get("contact_s_m") is None and (c.get("out") or {}).get("stopped_by") == "press_timeout"]
-    if not failed:
-        return spec, calls, runs, refused
-    retries, unretried = retry_touches(robot.conveyor_nominal(), failed, robot.touch_reach, spec.max_travel_m, plan.layout)
-    refused += unretried
-    if not retries:
-        return spec, calls, runs, refused
-    retry_spec = replace(spec, touches=tuple(retries))
-    more, more_runs = robot.run_touch_off(retry_spec)
-    runs = runs if len(runs) == len(calls) else [""] * len(calls)
-    more_runs = list(more_runs or []) if len(more_runs or []) == len(more) else [""] * len(more)
-    return replace(spec, touches=spec.touches + tuple(retries)), calls + list(more), runs + more_runs, refused
+    unread = lambda c: c.get("contact_s_m") is None and (c.get("out") or {}).get("stopped_by") == "press_timeout"  # noqa: E731
+    # each still-unread touch, by its ORIGINAL name (a retry's retries are candidates of the touch it stands in for)
+    failed = [t for t, c in zip(spec.touches, calls) if unread(c)]
+    tried: dict[str, int] = {}
+    touches = list(spec.touches)
+    for _ in range(max(0, int(plan.layout.retry_rounds))):
+        if not failed:
+            break
+        retries, gone = retry_touches(robot.conveyor_nominal(), failed, robot.touch_reach, spec.max_travel_m, plan.layout, tried)
+        refused += gone
+        if not retries:
+            failed = []
+            break
+        more, more_runs = robot.run_touch_off(replace(spec, touches=tuple(retries)))
+        more = list(more)
+        more_runs = list(more_runs or []) if len(more_runs or []) == len(more) else [""] * len(more)
+        runs = runs if len(runs) == len(calls) else [""] * len(calls)
+        touches += retries
+        calls, runs = calls + more, runs + more_runs
+        by_name = {t.name: t for t in failed}
+        failed = [by_name[r.name.rsplit("r", 1)[0]] for r, c in zip(retries, more) if c is None or unread(c)]
+    for t in failed:
+        refused.append((t.name, t.surface, t.start_xyz_m, "pressed without reading, and so did every nearby retry flown"))
+    return replace(spec, touches=tuple(touches)), calls, runs, refused
 
 
 def tick(blackboard, params):

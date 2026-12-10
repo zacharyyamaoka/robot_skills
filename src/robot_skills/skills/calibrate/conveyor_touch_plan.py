@@ -61,7 +61,8 @@ class TouchLayout:
     side_height_m: float | None = None
     travel_past_m: float = 0.008
     rails: tuple[str, ...] = ("left", "right")
-    retry_step_m: float = 0.03          # a touch that pressed without reading is retried this far toward the reference (0: never)
+    retry_step_m: float = 0.03          # a touch that pressed without reading is retried nearby (retry_candidates; 0: never) ...
+    retry_rounds: int = 3               # ... in up to this many more flights
 
     def __post_init__(self) -> None:
         if min(self.belt_grid) < 1 or self.rail_stations < 0:
@@ -178,44 +179,57 @@ def plan_conveyor_touches(nominal: Any, reach: Callable[[Touch, float], Touch | 
     return ConveyorTouchPlan(tuple(admitted), tuple(refused), travel, layout, expected)
 
 
-def retry_touches(nominal: Any, failed: Any, reach: Callable[[Touch, float], Touch | str] | None, travel_m: float,
-                  layout: TouchLayout = TouchLayout()) -> tuple[list[Touch], list[tuple[str, str, tuple, str]]]:
-    """For each touch that pressed without reading (press_timeout), the first nearby touch the arm's `reach` admits: the same
-    surface and approach, moved `retry_step_m` toward the reference along travel, then (a belt touch) across toward the belt's
-    centre, then both, then twice the step along travel. Named `<name>r<k>`. Returns (admitted, refused).
+def retry_candidates(nominal: Any, touch: Touch, layout: TouchLayout = TouchLayout()) -> list[Touch]:
+    """Nearby touches on `touch`'s surface, in the order to try, named `<name>r<k>`: `retry_step_m` toward the reference along
+    travel; a belt touch then across toward the belt's centre, then both; a side touch then `retry_step_m` / 5 higher on the
+    face, then both; then two and three steps along travel. Built from the layout's own candidate (the arm's reach may have
+    moved the flown start - a side touch starts back by how far the claw leads its corner - and asking it again would move it
+    twice). Empty when `retry_step_m` is 0.
 
     WHY a nearby point, not more force (homing-fixes round 2, 2026-12-10): with touch_off's force ceiling restored the far conveyor
-    touches of the sim's seed 23 stopped on press_timeout - the friction held at those starts left the press short of the trip.
-    max_force_n is a spec value (Zach's); another point on the same surface, nearer the reference, is a re-plan within it."""
+    touches of the sim's seed 23 stopped on press_timeout - friction held at those starts (up to 6.7 N against a 6 N breakaway)
+    left the press short. max_force_n is a spec value (Zach's); another point on the same surface is a re-plan within it."""
     f = _Frame(nominal)
     step = float(layout.retry_step_m)
+    if step <= 0:
+        return []
+    planned = {t.name: t for t, _ in candidate_touches(nominal, layout)}
+    base = planned.get(touch.name, touch)
+    u, v, w = f.uvw(base.start_xyz_m)
+    du = -step if u > 0 else step
+    moves = [(du, 0.0, 0.0)]
+    if base.surface == BELT:
+        dv = -step if v > 0 else step if v < 0 else 0.0
+        moves += [(0.0, dv, 0.0), (du, dv, 0.0)]
+    elif base.surface.endswith("_side"):
+        moves += [(0.0, 0.0, step / 5), (du, 0.0, step / 5)]
+    moves += [(2 * du, 0.0, 0.0), (3 * du, 0.0, 0.0)]
+    return [Touch(f"{touch.name}r{k}", f.xyz(u + a, v + b, w + c), base.approach_dir, base.surface) for k, (a, b, c) in enumerate(moves)]
+
+
+def retry_touches(nominal: Any, failed: Any, reach: Callable[[Touch, float], Touch | str] | None, travel_m: float,
+                  layout: TouchLayout = TouchLayout(), tried: dict[str, int] | None = None
+                  ) -> tuple[list[Touch], list[tuple[str, str, tuple, str]]]:
+    """For each failed touch, the next of its `retry_candidates` the arm's `reach` admits, past the `tried` count already
+    used for it (updated in place: name -> candidates consumed). Returns (admitted, refused: no candidate left)."""
+    tried = {} if tried is None else tried
     admitted: list[Touch] = []
     refused: list[tuple[str, str, tuple, str]] = []
-    if step <= 0:
-        return admitted, refused
-    sign = lambda x: 1.0 if x > 0 else -1.0 if x < 0 else 0.0  # noqa: E731
-    # WHY from the layout's own candidate, not the flown touch: the arm's reach may have moved the start (a side touch starts back
-    # by how far the claw leads its corner), and asking it again of a moved start would move it twice
-    planned = {t.name: t for t, _ in candidate_touches(nominal, layout)}
     for touch in failed:
-        touch = planned.get(touch.name, touch)
-        u, v, w = f.uvw(touch.start_xyz_m)
-        du = -sign(u) * step if u else step
-        moves = [(du, 0.0)]
-        if touch.surface == BELT:
-            dv = -sign(v) * step
-            moves += [(0.0, dv), (du, dv)]
-        moves.append((2 * du, 0.0))
+        candidates = retry_candidates(nominal, touch, layout)
         why = []
-        for k, (a, b) in enumerate(moves):
-            candidate = Touch(f"{touch.name}r{k}", f.xyz(u + a, v + b, w), touch.approach_dir, touch.surface)
+        while tried.get(touch.name, 0) < len(candidates):
+            candidate = candidates[tried.get(touch.name, 0)]
+            tried[touch.name] = tried.get(touch.name, 0) + 1
             verdict = candidate if reach is None else reach(candidate, travel_m)
             if isinstance(verdict, Touch):
                 admitted.append(verdict)
                 break
             why.append(f"{candidate.name}: {verdict}")
         else:
-            refused.append((touch.name, touch.surface, touch.start_xyz_m, "no nearby retry the arm can make: " + "; ".join(why)))
+            if candidates:
+                refused.append((touch.name, touch.surface, touch.start_xyz_m,
+                                "no nearby retry left the arm can make" + (": " + "; ".join(why) if why else "")))
     return admitted, refused
 
 
@@ -229,4 +243,4 @@ def layout_table(plan: ConveyorTouchPlan) -> list[dict[str, Any]]:
 
 
 __all__ = ["BELT", "SURFACES", "ConveyorTouchPlan", "TouchLayout", "candidate_touches", "layout_table", "plan_conveyor_touches",
-           "retry_touches"]
+           "retry_candidates", "retry_touches"]
