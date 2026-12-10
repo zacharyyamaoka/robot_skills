@@ -1,0 +1,13 @@
+# The declared env of the pendulum homing proof (tests/test_home_pendulum.py, tests/test_import_light.py; docs/homing-proof.md).
+# WHY a requirements file and not a pyproject extra: the proof must run from any checkout, a worktree included, and this
+# repo's path sources are relative to its home in bam_ws/src/core. It is also deliberately the LIGHT env: robot_skills comes
+# from PYTHONPATH, so its pick-stack dependencies (robot-grasp-selector, robot-probe) are never installed here.
+# WHY these four: pytest runs it; sim2real[sim] is the MuJoCo twin backend (mujoco 3.11.0); bam-rack-twin holds CAN 11's twin of
+# record and its description; robot-bt loads the bring-up trees test_import_light checks. robot-msgs comes with them.
+# WHY bam_traj_gen's source is on PYTHONPATH in the command and not listed here: bam-rack-twin imports it (through
+# traj-integration-tests), and it finds its local Ruckig Pro checkout by walking up from its own file, so it must be imported from
+# the workspace; uv refuses an editable copy here beside the plain path traj-integration-tests declares.
+pytest>=8
+-e /home/bam/sim2real[sim]
+-e /home/bam/bam_ws/src/dev/bam_rack_twin
+-e /home/bam/robot_bt

@@ -1,6 +1,8 @@
 """Bring-up imports stay light: homing, calibration and the bring-up trees load without the pick stack.
 
-    cd ~/robot_skills && env -u VIRTUAL_ENV uv run --isolated --extra homing-test python -m pytest -q -p no:cacheprovider tests/test_import_light.py
+Runs in any env that has robot_msgs and robot_bt; the homing proof's one command runs it too (docs/homing-proof.md):
+
+    env -u VIRTUAL_ENV PYTHONPATH=/home/bam/robot_skills/src uv run --isolated --no-project --with-requirements /home/bam/robot_skills/tests/homing_proof_requirements.txt python -m pytest -q -p no:cacheprovider /home/bam/robot_skills/tests/test_import_light.py
 
 WHY (Milestone 2, 2026-12-10): a robot that is only being homed and calibrated (the CAN 11 pendulum) must not need the
 grasp selector. Every check runs in a fresh interpreter in which `robot_grasp_selector` and `robot_probe` behave as
@@ -128,7 +130,7 @@ report(picked=type(home).__name__, primitives=len(sequence.primitives),
 
 
 def test_the_bring_up_tasks_and_their_trees_load_without_the_pick_stack():
-    """tasks/ needs robot_bt (the `bt` extra, also in `homing-test`): a missing robot_bt fails here, it is not skipped."""
+    """tasks/ needs robot_bt (the `bt` extra; tests/homing_proof_requirements.txt lists it): a missing robot_bt fails here, it is not skipped."""
     found = child("""
 import robot_skills.tasks
 from robot_skills.tasks import bringup, preflight
