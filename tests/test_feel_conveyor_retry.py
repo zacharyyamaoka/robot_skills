@@ -95,3 +95,18 @@ def test_a_side_touch_is_retried_from_the_layouts_own_start_not_the_reach_moved_
     moved = replace(planned["rs0"], start_xyz_m=(9.0, 9.0, 9.0))      # what a reach that pulled the start back would fly
     admitted, _ = retry_touches(DRAWING, [moved], None, 0.03, LAYOUT)
     assert admitted[0].start_xyz_m[1:] == planned["rs0"].start_xyz_m[1:]
+
+
+def test_a_retry_that_also_presses_unread_is_followed_by_the_next_candidate():
+    cell = Cell(stuck={"rs0", "rs0r0"})
+    feel_conveyor.tick({}, {"robot": cell})
+    assert cell.flights[1:] == [["rs0r0"], ["rs0r1"]], cell.flights
+    rows = {r["name"]: r for r in cell.kept["touches"]}
+    assert rows["rs0r1"]["q_contact_rad"] and rows["rs0r1"]["surface"] == "rail_right_side"
+
+
+def test_a_touch_no_retry_reads_is_named_in_refused_after_the_rounds():
+    cell = Cell(stuck={"b00"} | {f"b00r{k}" for k in range(9)})
+    feel_conveyor.tick({}, {"robot": cell})
+    assert len(cell.flights) == 1 + LAYOUT.retry_rounds, cell.flights
+    assert any(r["name"] == "b00" for r in cell.kept["refused"]), cell.kept["refused"]
