@@ -221,6 +221,40 @@ def hidden_fivebar_offsets(offsets_deg: Mapping[str, float] | None):
 
 # =============================================================================================================== the worlds
 
+def drop_non_finite_markers(frame, *, tag=None, log=None):
+    """Mark each 'used' marker whose pixels are not all finite as 'not_finite' (so no FiducialDetection is built from it: that
+    stop reads 'marker not seen'), appending {tag, id, why} to `log`. Returns the frame.
+
+    WHY (homing-fixes round 3, 2026-12-10): the unseen seed 31 aborted CollectHandEye's whole stop run at step 69 - the hand-eye
+    box's sim camera handed marker #20's non-finite pixels to FiducialDetection, which refuses them, and run_hw_sequence aborts on
+    the first failing step. A real detector that loses a marker skips that view; one bad capture must cost one stop, not the run
+    (if too few stops then see it, the hand-eye fit refuses by name)."""
+    for marker in getattr(frame, "markers", None) or ():
+        if marker.get("state") == "used" and not np.all(np.isfinite(np.asarray(marker.get("pixels"), float))):
+            marker["state"] = "not_finite"
+            if log is not None:
+                log.append({"tag": tag, "id": marker.get("id"), "why": "corners not finite"})
+    return frame
+
+
+def guard_box_camera(box, log):
+    """Wrap the hand-eye box's SimCamera.capture once with drop_non_finite_markers (the box is pinned at HAND_EYE_PIN, so the
+    guard lives here, on the sim side, never in its archive)."""
+    camera = box.BH.SimCamera
+    if getattr(camera.capture, "_finite_guard", False):
+        return
+    capture = camera.capture
+
+    def guarded(self, *args, **kwargs):
+        return drop_non_finite_markers(capture(self, *args, **kwargs), tag=getattr(self, "_tag", None), log=log)
+
+    guarded._finite_guard = True
+    camera.capture = guarded
+
+
+BAD_CAPTURES: list = []          # every capture guard_box_camera turned into 'marker not seen', for the run's summary
+
+
 def hand_eye_box():
     """The hand-eye box's sim world at HAND_EYE_PIN (extracted once with `git archive`), running THIS checkout's leaves."""
     root = CACHE / f"hand_eye_calibration_agent-{HAND_EYE_PIN[:7]}"
@@ -236,6 +270,7 @@ def hand_eye_box():
     import hand_eye_subtree_run as run_tools
     import hand_eye_subtree_sim as sim
 
+    guard_box_camera(sim, BAD_CAPTURES)
     return sim, run_tools
 
 
@@ -769,7 +804,10 @@ def main(argv=None) -> int:
               f"agrees {row['agrees']}  sim {row['sim_s']:.0f} s  wall {row['wall_s']:.0f} s", flush=True)
         for routine, p in row["proof"].items():
             print(f"   {routine}: passed={p.get('passed')}", flush=True)
+        if BAD_CAPTURES:
+            print(f"   hand-eye captures with non-finite marker corners (read as not seen): {BAD_CAPTURES}", flush=True)
         (out / "summary.json").write_text(json.dumps({"seed": a.seed, "hidden": hidden.to_dict(), "scenarios": rows,
+                                                      "bad_captures": list(BAD_CAPTURES),
                                                       "code": _code()}, indent=1, default=_plain) + "\n")
     ok = all(r["agrees"] and r["result"] == "SUCCESS" and all(p.get("passed") for p in r["proof"].values()) for r in rows)
     print("ALL GREEN" if ok else "NOT ALL GREEN", flush=True)
