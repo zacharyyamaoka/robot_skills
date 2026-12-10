@@ -6,11 +6,15 @@ shared fitter, the bam-calibration-evidence/1 folder, the joint keep-out). FAILU
 
 WHY the robot binds the fitter: a skill leaf imports only vocabulary (tests/test_layers.py); the fitter and the record
 writer are the composition's, the same function on the twin and the rig.
+
+WHY no `USES` (a setup leaf, not a pick leaf): a module-level USES makes a leaf part of the pick trees' census
+(tests/test_pick_bt_leaves.py, the tree folders of test_bt_subtree_scenarios / test_two_loops_split) and of the
+two-loop split's wiring check, and USES names what a leaf takes from the wiring table with `take_parts`; this leaf
+takes nothing from it, only the cell's `robot` (the PowerOn / CalibrateConveyor composition), as move_belt.py does.
 """
 
 ID = "FitConveyor"
 KIND = "action"
-USES = ("fitter",)
 PORTS = {
     "background": {"type": "CalibrationCapture", "description": "the empty-belt map (its depth)"},
     "charuco": {"type": "CalibrationCapture", "description": "the swept board, used only when use_charuco is on"},

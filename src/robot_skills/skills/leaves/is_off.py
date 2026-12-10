@@ -4,11 +4,15 @@ WHY (the conveyor calibration subtree, 2026-12-02: the ChArUco sweep is "optiona
 off"): `Fallback(IsOff use_charuco, IsCaptureValid charuco, CaptureCharucoSweep)` skips an optional branch unless the
 caller turns it on, and a missing setting reads as off, so the default needs no value anywhere. A condition, not a script:
 the engine does not grow (robot_bt engine.py), and BT.CPP's ScriptCondition is not in it.
+
+WHY no `USES` (a setup leaf, not a pick leaf): a module-level USES makes a leaf part of the pick trees' census
+(tests/test_pick_bt_leaves.py, the tree folders of test_bt_subtree_scenarios / test_two_loops_split) and of the
+two-loop split's wiring check, and USES names what a leaf takes from the wiring table with `take_parts`; this leaf
+takes nothing from it, only the cell's `robot` (the PowerOn / CalibrateConveyor composition), as move_belt.py does.
 """
 
 ID = "IsOff"
 KIND = "condition"
-USES = ()
 PORTS = {"value": {"type": "", "description": "the setting; missing, false, \"false\", \"0\" or \"\" is off"}}
 MOCK_DURATION_S = 0.0
 

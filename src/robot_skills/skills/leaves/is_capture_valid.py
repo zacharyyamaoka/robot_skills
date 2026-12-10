@@ -9,11 +9,15 @@ WHY "valid, not present" (Zach 2026-12-02, the conveyor calibration subtree: "ch
 captured ... whether the conveyor surface has been felt"; the real gate pick_fast/lib/belt_homed_stale.py): a touch set
 from before a re-homing, or a background from before the camera moved, says nothing about now. Without a robot (a mock
 run) only presence is judged.
+
+WHY no `USES` (a setup leaf, not a pick leaf): a module-level USES makes a leaf part of the pick trees' census
+(tests/test_pick_bt_leaves.py, the tree folders of test_bt_subtree_scenarios / test_two_loops_split) and of the
+two-loop split's wiring check, and USES names what a leaf takes from the wiring table with `take_parts`; this leaf
+takes nothing from it, only the cell's `robot` (the PowerOn / CalibrateConveyor composition), as move_belt.py does.
 """
 
 ID = "IsCaptureValid"
 KIND = "condition"
-USES = ()
 PORTS = {
     "capture": {"type": "CalibrationCapture", "description": "the capture to judge (None: never captured)"},
     "why": {"type": "string", "direction": "output", "description": "empty when it holds, else why not"},

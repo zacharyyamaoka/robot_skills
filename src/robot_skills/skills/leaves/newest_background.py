@@ -6,11 +6,15 @@ the hand-eye it was captured under). FAILURE when the camera has no map.
 
 WHY a second leaf and not more in CaptureBackground: that leaf is the stateful skill's face, shared with the pick loop; what a
 calibration needs to know about the map (where it is, under which camera pose) is a read of the store, not of the request.
+
+WHY no `USES` (a setup leaf, not a pick leaf): a module-level USES makes a leaf part of the pick trees' census
+(tests/test_pick_bt_leaves.py, the tree folders of test_bt_subtree_scenarios / test_two_loops_split) and of the
+two-loop split's wiring check, and USES names what a leaf takes from the wiring table with `take_parts`; this leaf
+takes nothing from it, only the cell's `robot` (the PowerOn / CalibrateConveyor composition), as move_belt.py does.
 """
 
 ID = "NewestBackground"
 KIND = "action"
-USES = ("camera",)
 PORTS = {"background": {"type": "CalibrationCapture", "direction": "output", "description": "the newest saved map"}}
 MOCK_DURATION_S = 0.0
 

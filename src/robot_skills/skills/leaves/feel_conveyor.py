@@ -10,11 +10,15 @@ fewer than 3 belt contacts came back (a belt needs a plane).
 WHY many spots and the rails (Zach 2026-12-02, after the real homing touched the belt 3 times: "You should have touched more
 spots on the conveyor belt and you should have also touched the edges railings"). WHY the joints at EVERY contact: the
 record's joint keep-out is fitted from them (skills/calibrate/touch_set.py).
+
+WHY no `USES` (a setup leaf, not a pick leaf): a module-level USES makes a leaf part of the pick trees' census
+(tests/test_pick_bt_leaves.py, the tree folders of test_bt_subtree_scenarios / test_two_loops_split) and of the
+two-loop split's wiring check, and USES names what a leaf takes from the wiring table with `take_parts`; this leaf
+takes nothing from it, only the cell's `robot` (the PowerOn / CalibrateConveyor composition), as move_belt.py does.
 """
 
 ID = "FeelConveyor"
 KIND = "action"
-USES = ("arm",)
 PORTS = {"touch_set": {"type": "CalibrationCapture", "direction": "output", "description": "the contacts, with their joints"}}
 MOCK_DURATION_S = 300.0
 
