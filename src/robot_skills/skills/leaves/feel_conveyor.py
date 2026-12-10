@@ -37,9 +37,28 @@ def retry_pressed_unread(robot, plan, spec, calls, runs):
     from robot_skills.skills.calibrate.conveyor_touch_plan import retry_touches
 
     refused = list(plan.refused)
+    # WHY screen an early read (homing-fixes round 2, 2026-12-10): under the restored force ceiling the sim's seed 23 lt2 stalled
+    # in free air and its stall-gated line tripped 5.9 mm into a 20 mm standoff - nothing there; the fit took it as the rail top
+    # (1.43 mm off). A read in under half the planned standoff is not the drawn surface (the cell's tolerance is millimetres): the
+    # row stays, screened (no contact, so nothing fits it), and the touch is retried like one that pressed unread.
+    import re
+
+    expected = dict(plan.expected)
+
+    def screen(flown, flown_calls):
+        out = list(flown_calls)
+        for i, (t, c) in enumerate(zip(flown, out)):
+            at = expected.get(re.sub(r"r\d+$", "", t.name) if t.name not in expected else t.name)
+            if c is not None and at and c.get("contact_s_m") is not None and float(c["contact_s_m"]) < 0.5 * at:
+                out[i] = {**c, "contact_s_m": None, "contact_q_rad": None,
+                          "screened": f"read at {1e3 * float(c['contact_s_m']):.1f} mm of a {1e3 * at:.0f} mm standoff",
+                          "out": {**c["out"], "stopped_by": "screened_early"}}
+        return out
+
+    calls = screen(spec.touches, calls)
     if len(calls) != len(spec.touches) or any(c is None for c in calls):
-        return spec, calls, runs, refused
-    unread = lambda c: c.get("contact_s_m") is None and (c.get("out") or {}).get("stopped_by") == "press_timeout"  # noqa: E731
+        return spec, calls, runs, refused      # an aborted run: screened, never retried (the docstring's WHY)
+    unread = lambda c: c.get("contact_s_m") is None and (c.get("out") or {}).get("stopped_by") in ("press_timeout", "screened_early")  # noqa: E731
     # each still-unread touch, by its ORIGINAL name (a retry's retries are candidates of the touch it stands in for)
     failed = [t for t, c in zip(spec.touches, calls) if unread(c)]
     tried: dict[str, int] = {}
@@ -53,7 +72,7 @@ def retry_pressed_unread(robot, plan, spec, calls, runs):
             failed = []
             break
         more, more_runs = robot.run_touch_off(replace(spec, touches=tuple(retries)))
-        more = list(more)
+        more = screen(retries, list(more))
         more_runs = list(more_runs or []) if len(more_runs or []) == len(more) else [""] * len(more)
         runs = runs if len(runs) == len(calls) else [""] * len(calls)
         touches += retries
