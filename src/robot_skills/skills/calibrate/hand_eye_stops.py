@@ -23,6 +23,16 @@ their limits. A grid point no seed solves within `max_miss_m` and `max_facing_de
 Moving between stops is checked too: each leg is the move the sequence commands (every joint at the same speed until
 it arrives), sampled, and a leg that would take the claw under the floor gets a stop straight above its destination
 first (kind "via", a face-on stop like the others).
+
+Every stop is entered from ONE side per joint: the sequence first moves to the stop's `approach` (each joint
+`APPROACH_RAD` short of the stop, on the arm's `approach_side`, default `APPROACH_SIDE`), then into the stop. WHY (lane
+seed31, 2026-12-10): the setup-routines sim's seed 31 refused its hand-eye on "belt: felt minus seen belt3 +1.0 mm
+(limit 1 mm)"; refitting its captures with the hidden truth handed back piece by piece showed the 3-arcmin backlash at
+the stops was the cause (camera 0.66 mm off -> 0.08 mm when the backlash is known; the joint zeros barely mattered):
+each stop was entered from whichever side the previous one lay, so each carried its own +-half-gap and the camera
+absorbed their scatter. Entered one way (ISO 230-2's unidirectional approach) every stop sits in the same backlash
+state, a constant offset the fit absorbs like a joint zero. An approach that would leave the joint limits or take the
+claw under the floor is dropped for that stop (it is then entered directly, as before), never forced.
 """
 
 from __future__ import annotations
@@ -45,6 +55,13 @@ FLOOR_MARGIN_M = 0.003      # aim 3 mm over the floor so the solution keeps it
 SOLVER_ITERATIONS = 60
 SEEDS_PER_TARGET = 4
 VIA_RAISE_M = (0.08, 0.16)  # a leg that would dip under the floor: try a face-on stop this far above its destination
+# the one-way approach (module docstring): 0.5 deg is 10x the ruler's 3-arcmin gap, a few mm at the claw
+APPROACH_RAD = math.radians(0.5)
+# every joint enters every stop moving toward + (its gap taken up on that side). WHY + (lane seed31, 2026-12-10): on the
+# setup-routines sim, seeds 7 11 23 31 37, the worst belt felt minus seen was 0.24-0.41 mm entered toward +, 0.46-0.80 mm
+# toward -, 0.72-1.02 mm entered from either side as before; the camera 0.09-0.61 mm off (+) against 0.66-1.24 mm (before)
+APPROACH_SIDE = 1.0
+APPROACH_SHARES = (1.0, 0.5, 0.25)  # a stop too near a limit or the floor tries a shorter approach (0.125 deg: 2.5x the gap)
 
 
 @dataclass(frozen=True)
@@ -117,6 +134,8 @@ class HandEyeArm:
     - `problems(q)`: (J,) -> list of reasons the deployment refuses this pose (cell, self-collision, the arm hiding the
       marker); empty when it is fine. Called on solutions only.
     - `seeds`: joint positions the solver starts from (READY, poses flown before).
+    - `approach_side`: per joint, the side (+1 or -1) every stop is entered moving toward (module docstring); None: every
+      joint `APPROACH_SIDE`. A deployment names it when its belt touches press with the gears the other way.
     """
 
     joint_names: tuple[str, ...]
@@ -126,6 +145,7 @@ class HandEyeArm:
     floor_points: Callable[[np.ndarray], np.ndarray] | None = None
     problems: Callable[[np.ndarray], Sequence[str]] | None = None
     seeds: tuple[tuple[float, ...], ...] = ()
+    approach_side: tuple[float, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -143,12 +163,14 @@ class HandEyeStop:
     height_mm: float
     floor_mm: float
     pixel: tuple[float, float] | None = None  # the marker's centre in the camera's picture, through the prior camera
+    approach: tuple[float, ...] | None = None  # joints flown just before the stop (one side per joint), None: direct
 
     def to_dict(self) -> dict:
         return {"name": self.name, "kind": self.kind, "target_m": list(self.target_m), "pose": self.pose.to_dict(),
                 "marker_m": list(self.marker_m), "miss_mm": self.miss_mm, "facing_deg": self.facing_deg,
                 "height_mm": self.height_mm, "floor_mm": self.floor_mm,
-                "pixel": None if self.pixel is None else list(self.pixel)}
+                "pixel": None if self.pixel is None else list(self.pixel),
+                "approach": None if self.approach is None else list(self.approach)}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> HandEyeStop:
@@ -159,7 +181,8 @@ class HandEyeStop:
                    pose=pose if isinstance(pose, NamedPose) else NamedPose.from_dict(pose),
                    marker_m=tuple(data["marker_m"]), miss_mm=data["miss_mm"],
                    facing_deg=data["facing_deg"], height_mm=data["height_mm"], floor_mm=data["floor_mm"],
-                   pixel=None if data.get("pixel") is None else tuple(data["pixel"]))
+                   pixel=None if data.get("pixel") is None else tuple(data["pixel"]),
+                   approach=None if data.get("approach") is None else tuple(float(v) for v in data["approach"]))
 
 
 @dataclass(frozen=True)
@@ -550,9 +573,41 @@ def plan_hand_eye_stops(arm: HandEyeArm, mount: Any, camera_pose: Any, workspace
         unreached.append(Unreached(dropped.name, dropped.kind, dropped.target_m, dropped.facing_deg, dropped.miss_mm,
                                    "no move from it back to park keeps the claw over the belt"))
         previous = np.asarray(flown[-1].pose.positions, float) if flown else home
+    flown = _with_approaches(flown, park, arm, leg_floor, workspace)
     return HandEyeStopPlan(stops=tuple(flown), unreached=tuple(unreached), workspace=workspace,
                            camera_m=tuple(float(v) for v in camera_m), marker_id=marker_id,
                            joint_names=tuple(arm.joint_names))
+
+
+def _with_approaches(stops: list[HandEyeStop], park: Sequence[float] | None, arm: HandEyeArm,
+                     leg_floor: Callable[[np.ndarray, np.ndarray], float], workspace: HandEyeWorkspace) -> list[HandEyeStop]:
+    """Each stop with its one-way approach (module docstring): `APPROACH_RAD` (or the first shorter share that fits) short
+    of it on the arm's approach side (`APPROACH_SIDE` unless the arm names one), kept only when it is inside the joint
+    limits and both legs (from the previous stop or park, and into the stop) keep the claw over the floor; otherwise the
+    stop is entered directly, as the plan already checked."""
+    from dataclasses import replace
+
+    lower, upper = np.asarray(arm.lower, float), np.asarray(arm.upper, float)
+    side = np.full(len(lower), APPROACH_SIDE) if arm.approach_side is None else np.sign(np.asarray(arm.approach_side, float))
+    if side.shape != lower.shape or not np.all(np.abs(side) == 1.0):
+        raise ValueError(f"approach_side: one +1 or -1 per joint, not {arm.approach_side!r}")
+    previous = None if park is None else np.asarray(park, float)
+    out = []
+    for stop in stops:
+        q = np.asarray(stop.pose.positions, float)
+        kept = None
+        for share in APPROACH_SHARES:
+            approach = q - side * APPROACH_RAD * share
+            if not (np.all(approach >= lower) and np.all(approach <= upper)):
+                continue
+            if previous is not None and not leg_floor(previous, approach) >= workspace.claw_floor_m:
+                continue
+            if leg_floor(approach, q) >= workspace.claw_floor_m:
+                kept = tuple(float(v) for v in approach)
+                break
+        out.append(replace(stop, approach=kept))
+        previous = q
+    return out
 
 
 def stop_path_floor_m(arm: HandEyeArm, plan: HandEyeStopPlan, park: Sequence[float] | None, workspace: HandEyeWorkspace,
@@ -560,7 +615,11 @@ def stop_path_floor_m(arm: HandEyeArm, plan: HandEyeStopPlan, park: Sequence[flo
     """The claw's lowest point over the belt, m, along every commanded move of the plan (park, the stops, park)."""
     solver = _Solver(arm, np.eye(4), workspace)
     speeds = _speeds(len(arm.joint_names), speed)
-    path = ([] if park is None else [np.asarray(park, float)]) + [np.asarray(s.pose.positions, float) for s in plan.stops]
+    path = [] if park is None else [np.asarray(park, float)]
+    for stop in plan.stops:
+        if stop.approach is not None:
+            path.append(np.asarray(stop.approach, float))
+        path.append(np.asarray(stop.pose.positions, float))
     if park is not None:
         path.append(np.asarray(park, float))
     lowest = math.inf
@@ -620,6 +679,10 @@ def hand_eye_stop_sequence(rd: Any, plan: HandEyeStopPlan, camera: str, *, park:
     for stop in plan.stops:
         positions = dict(zip(stop.pose.joint_names, stop.pose.positions, strict=True))
         tolerance = None if stop.pose.tolerance is None else tuple(zip(stop.pose.joint_names, stop.pose.tolerance))
+        if stop.approach is not None:   # the one-way approach (module docstring): no picture there
+            approach = dict(zip(stop.pose.joint_names, stop.approach, strict=True))
+            steps += hand_eye.settle_steps(f"{stop.name} approach", approach, previous, joints, speeds, efforts)
+            previous = approach
         steps += hand_eye.settle_steps(stop.name, positions, previous, joints, speeds, efforts, tolerance, camera=camera)
         previous = positions
     if belt_look:
