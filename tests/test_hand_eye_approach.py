@@ -20,16 +20,33 @@ from __future__ import annotations
 import math
 
 import numpy as np
+import pytest
 from robot_msgs.control import Capture, JointCommandSequence
 
 import test_hand_eye_calibration as toy
 from robot_skills.skills.calibrate.hand_eye_fit import HandEyeView, fit_hand_eye
-from robot_skills.skills.calibrate.hand_eye_stops import HandEyeStopPlan, hand_eye_stop_sequence
+from robot_skills.skills.calibrate.hand_eye_stops import (
+    APPROACH_RAD,
+    APPROACH_SIDE,
+    HandEyeStopPlan,
+    hand_eye_stop_sequence,
+    plan_hand_eye_stops,
+)
 
 # half the backlash gap per joint: 0.4 mm on the toy's x y z slides, 3 arcmin / 2 on its turns (the ruler's nominal gap)
 HALF_GAP = np.array([0.0004, 0.0004, 0.0004] + [math.radians(3 / 60) / 2] * 3)
 GAP = 2 * HALF_GAP
 SPEED = 0.45     # hand_eye.MOVE_SPEED under the toy's 0.5 velocity limit
+# the toy's z is a slide: its lowest stops sit 3 mm over the claw floor, so its z is entered from above (-z side); a
+# deployment names its arm's sides the same way (HandEyeArm.approach_side)
+SIDES = (1.0, 1.0, -1.0, 1.0, 1.0, 1.0)
+
+
+def _sided_plan(sides=SIDES):
+    from dataclasses import replace
+
+    return plan_hand_eye_stops(replace(toy.toy_arm(), approach_side=sides), toy.MOUNT, toy.CAMERA_NOMINAL, toy.WORKSPACE,
+                               intrinsics=toy.INTRINSICS)
 
 
 def _flown(plan):
@@ -49,23 +66,44 @@ def _flown(plan):
     return description, [(q, tag) for q, tag in moves]
 
 
-def test_every_stop_is_entered_moving_one_way_per_joint_by_more_than_the_gap():
-    plan = toy._plan()
-    description, moves = _flown(plan)
+def _entries(plan):
+    """Per stop: the last move into it (target minus where the arm came from)."""
+    _, moves = _flown(plan)
     stops = {stop.name for stop in plan.stops}
-    sides = []
-    for (q0, _), (q1, tag) in zip(moves, moves[1:]):
-        if tag not in stops:
-            continue
-        step = q1 - q0
+    return {tag: q1 - q0 for (q0, _), (q1, tag) in zip(moves, moves[1:]) if tag in stops}
+
+
+def test_every_stop_is_entered_moving_one_way_per_joint_by_more_than_the_gap():
+    plan = _sided_plan()
+    entries = _entries(plan)
+    assert len(entries) == len(plan.stops)
+    for tag, step in entries.items():
         assert np.all(np.abs(step) > GAP), (tag, step)     # every joint takes up its gap on the way in
-        sides.append(np.sign(step))
-    assert len(sides) == len(plan.stops)
-    assert np.all(np.array(sides) == sides[0]), "every stop entered from the same side, joint by joint"
+        assert np.all(np.sign(step) == SIDES), (tag, np.sign(step))
+
+
+def test_by_default_every_joint_enters_toward_the_stock_side():
+    """The stock side (no approach_side named); a stop whose approach would dip under the claw floor or leave a limit is
+    entered directly, as before - on the toy that is at most its two lowest grid stops, never a quiet majority."""
+    plan = toy._plan()
+    entries = _entries(plan)
+    approached = [stop for stop in plan.stops if stop.approach is not None]
+    assert len(approached) >= len(plan.stops) - 2, [s.name for s in plan.stops if s.approach is None]
+    for stop in approached:
+        step = entries[stop.name]
+        assert np.all(np.sign(step) == APPROACH_SIDE), (stop.name, step)
+        assert np.all(np.abs(step) >= APPROACH_RAD / 4 - 1e-12), (stop.name, step)
+
+
+def test_an_approach_side_is_one_sign_per_joint():
+    with pytest.raises(ValueError, match="approach_side"):
+        _sided_plan((1.0, 1.0, 0.0, 1.0, 1.0, 1.0))
+    with pytest.raises(ValueError, match="approach_side"):
+        _sided_plan((1.0, 1.0, 1.0))
 
 
 def test_the_approach_moves_keep_the_claw_over_the_belt_and_the_joints_in_limits():
-    plan = toy._plan()
+    plan = _sided_plan()
     _, moves = _flown(plan)
     lower, upper = np.asarray(toy.LOWER), np.asarray(toy.UPPER)
     for (q0, _), (q1, tag) in zip(moves, moves[1:]):
@@ -79,7 +117,7 @@ def test_the_approach_moves_keep_the_claw_over_the_belt_and_the_joints_in_limits
 
 
 def test_the_approach_survives_the_blackboard():
-    plan = toy._plan()
+    plan = _sided_plan()
     again = HandEyeStopPlan.from_dict(plan.to_dict())
     assert [s.approach for s in again.stops] == [s.approach for s in plan.stops]
     assert all(s.approach is not None for s in plan.stops)
@@ -106,7 +144,7 @@ def test_a_backlash_the_model_does_not_know_reads_every_stop_alike():
     """With every stop entered from one side the backlash is one constant offset: the stops still agree with each other
     as well as they do on an arm with no backlash (noise-free corners: the fit's own rms), and the camera moves by no
     more than that offset. Entered from mixed sides, each stop carries its own +-half-gap and the fit scatters."""
-    plan = toy._plan()
+    plan = _sided_plan()
     clean = _fly_with_backlash(plan, np.zeros(6))
     worn = _fly_with_backlash(plan, HALF_GAP)
     assert clean.converged and worn.converged
