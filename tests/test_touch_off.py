@@ -485,21 +485,39 @@ def _friction_spec(**overrides):
     return _spec(**{**base, **overrides})
 
 
+# WHY ROOM_N (homing-fixes, 2026-12-09): max_force_n / k is an absolute ceiling, so the relative bounds only help while
+# friction's 2 N plus the 2.5 N push fit under it; at the 3 N max these tests first used, the press honestly cannot trip
+# (test_a_ceiling_with_no_room_over_friction_stops_on_the_press_timeout).
+ROOM_N = FRICTION_N + 2.5
+
+
+def test_a_ceiling_with_no_room_over_friction_stops_on_the_press_timeout():
+    """max_force_n 3 N over 2 N of friction leaves the press 1 N, under the 1.5 N trip: the touch must NOT raise its own
+    ceiling to read the belt - it stops on the press timeout, the belt never seeing more than max_force_n."""
+    spec = _friction_spec()
+    plant = _Slide(0.0, seed=4)
+    c, rows = _run_rows(spec, plant)
+    assert c.calls[0]["out"]["stopped_by"] == "press_timeout", c.calls[0]["out"]["stopped_by"]
+    assert max(r[3] - r[2] for r in rows if r[1] == "descend") <= spec.lead("max") + 1e-9
+    assert plant.peak_n <= spec.max_force_n + 0.2, f"peak {plant.peak_n:.2f} N"
+
+
 def test_friction_held_at_the_start_does_not_eat_the_breakaway_bound():
     """Breakaway bound 1.5 N over a start the tool holds 5 mm (2 N of friction) behind its command: it must still break
     away (the bound is force ABOVE the free-air hold) and read the belt."""
     plant = _Slide(0.0, seed=4)
-    c, rows = _run_rows(_friction_spec(breakaway_force_n=1.5), plant)
+    c, rows = _run_rows(_friction_spec(breakaway_force_n=1.5, max_force_n=ROOM_N), plant)
     call = c.calls[0]
     assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
     assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4
 
 
 def test_free_air_lead_does_not_eat_the_push_bound():
-    """max_force_n 3 N, friction 2 N: an absolute max bound left the press 1 N, under the 1.5 N trip, so the tool pressed the
-    belt unread until the press timeout. The push is force ABOVE the tared free-air lead, and the belt sees no more than it."""
+    """Friction 2 N, push 2.5 N, the ceiling with room (4.5 N): a push counted from zero left the press 0.5 N, under the 1.5 N
+    trip, so the tool pressed the belt unread until the press timeout. The push is force ABOVE the tared free-air lead, and
+    the belt sees no more than it."""
     plant = _Slide(0.0, seed=4)
-    c, rows = _run_rows(_friction_spec(), plant)
+    c, rows = _run_rows(_friction_spec(max_force_n=ROOM_N), plant)
     call = c.calls[0]
     assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
     assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4
@@ -512,7 +530,7 @@ def test_a_deep_belt_still_gets_its_push_past_the_free_air_lead():
     (max_travel + 3 mm): the command froze at the table's end, the press added nothing, and the touch timed out on the belt. The
     table must reach as far as the bounds let the command lead the furthest tool."""
     plant = _Slide(-0.009, seed=4)                  # the belt 19 mm under the start, 1 mm short of the 20 mm travel
-    c, rows = _run_rows(_friction_spec(), plant)
+    c, rows = _run_rows(_friction_spec(max_force_n=ROOM_N), plant)
     call = c.calls[0]
     assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
     assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4

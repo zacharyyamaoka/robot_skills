@@ -30,17 +30,19 @@ sacrifice the accuracy of the touch points"):
   the command runs on: a contact does that, the J2 / C1 cogging ripple never does), and `ungated_stop_nm` above the
   ripple's peak-to-peak, for a surface soft enough that the tool never stalls.
 
-Force bounds, in newtons when `servo_stiffness_n_m` (the vertical stiffness of the PD at the runner's gains) is given,
-each ABOVE the free-air lead (the lead friction and the gravity model's gap take when nothing is touched): before the tare
-the command leads the tool by at most the start's hold lead plus `breakaway_force_n` / k at `breakaway_speed_m_s`; once
-tared by the tared free-air lead plus `push_force_n` / k; never by more than the free-air lead plus `max_force_n` / k, the
-free-air lead (start or tared) credited at most `leg_force_n` / k (`lead_bound`: an absolute ceiling of (leg + max) / k); the
-approach and lift legs by at most `leg_force_n` / k. On a PD + FF drive the push is the gain times the lead friction does
-not take. WHY above the free-air lead (setup-routines-fixes, the conveyor sim's seed 23, 2026-12-06): with absolute bounds
-the bam_fb_v2 twin's far touches held 3.9 mm behind the command at the start (friction) under a 5.9 mm breakaway bound and
-never moved, or rode 4.4 mm of free-air lead into a 4.7 mm max bound, so the press added ~0.4 N and never reached the trip:
-9 of 26 touches stopped on the press timeout, two of them pressing the belt unread. The start's hold lead is credited at
-most `leg_force_n` / k (what an approach leg may push), so a start already blocked by a surface adds no more than that.
+Force bounds, in newtons when `servo_stiffness_n_m` (the vertical stiffness of the PD at the runner's gains) is given:
+the command NEVER leads the tool by more than `max_force_n` / k (an absolute ceiling, `lead_bound`). Under that ceiling each
+bound sits ABOVE the free-air lead (the lead friction and the gravity model's gap take when nothing is touched): before the
+tare the command leads the tool by at most the start's hold lead plus `breakaway_force_n` / k at `breakaway_speed_m_s`; once
+tared by the tared free-air lead plus `push_force_n` / k; the approach and lift legs by at most `leg_force_n` / k. On a PD +
+FF drive the push is the gain times the lead friction does not take. WHY above the free-air lead (setup-routines-fixes, the
+conveyor sim's seed 23, 2026-12-06): with bounds counted from zero the bam_fb_v2 twin's far touches held 3.9 mm behind the
+command at the start (friction) under a 5.9 mm breakaway bound and never moved, so friction's lead must not eat the
+breakaway / push. WHY the absolute ceiling stays (homing-fixes, the adversarial review, 2026-12-09): touch_off runs on the
+real arm (TouchBelt, FeelConveyor, robot_probe) and a start blocked by a surface reads its hold as 'free-air lead'; crediting
+that lead on top of max let the command lead by (leg + max) / k - twice the spec at the defaults. A safety ceiling only
+tightens without Zach's sign-off: when friction's lead plus the trip needs more than max_force_n / k, the touch stops on the
+press timeout and says so - raising max_force_n is his call.
 
 No IK in a tick: every touch's straight path is tabled at construction (`table_step_m`) with its joints, feed-forward,
 tool point and Jacobian per node; a tick interpolates. Legs between touches are joint-space moves between table ends.
@@ -281,17 +283,15 @@ def contact_travel(trace: Mapping[str, Any], low_sigma: float = 2.0, low_n: floa
 
 
 def lead_bound(spec: TouchOffSpec, free_lead_m: float, *, tared: bool, broke: bool) -> float:
-    """How far a descent's command may lead the tool (m): the free-air lead plus the bound above it - breakaway before the tool
-    has moved, max once it has, min(max, push) once tared - with the free-air lead credited at most the leg bound.
+    """How far a descent's command may lead the tool (m): never more than `max_force_n` / k, and under that the free-air lead
+    plus the phase's bound - breakaway before the tool has moved, push once tared - the free-air lead credited at most the
+    leg bound.
 
-    WHY the credit (homing lane review, 2026-12-09): the bounds sit above the free-air lead (the module's WHY) so friction and
-    the gravity model's gap cannot eat the push, but uncapped, whatever a descent dragged while it was tared as 'free air' was
-    added to the push. Capped like the start's hold lead, the command never leads by more than (leg_force_n + max_force_n) / k:
-    an absolute ceiling over the relative bounds."""
+    WHY min(max, ...) (homing-fixes, 2026-12-09): the spec's "lead <= max_force_n / k, always" is the real arm's force
+    ceiling. The relative bounds (the module's WHY) only decide how much of it friction may take; they never raise it."""
     free = min(max(0.0, float(free_lead_m)), spec.lead("leg"))
-    if not broke:
-        return free + spec.lead("breakaway")
-    return free + (min(spec.lead("max"), spec.lead("push")) if tared else spec.lead("max"))
+    above = spec.lead("breakaway") if not broke else spec.lead("push") if tared else spec.lead("max")
+    return min(spec.lead("max"), free + above)
 
 
 def contact_joints(trace: Mapping[str, Any], contact_s: float, joint_names: Sequence[str] | None = None) -> dict[str, float]:
@@ -434,12 +434,12 @@ class TouchOffController:
         self.events: list[dict[str, Any]] = []
         above = -(spec.travel_z_m if spec.travel_z_m is not None else spec.retract_m + 0.004)
         # WHY the table runs past the travel guard by the most the command may lead the tool (setup-routines-fixes, the power-on
-        # sim's seed 23 b13, 2026-12-06): the bounds sit above the free-air lead, so on a belt 20 mm into a 28 mm travel under
-        # 10 mm of free-air lead the push needed the command at 39 mm; a table ending at max_travel + 3 mm froze it at 31 mm and
-        # the press added nothing. Past max_travel + 3 mm the table ends early only where the copy's IK does.
+        # sim's seed 23 b13, 2026-12-06): a belt 20 mm into a 28 mm travel needed the command past the table's old end at
+        # max_travel + 3 mm, which froze it and the press added nothing. The lead never exceeds max_force_n / k (lead_bound),
+        # so the table reaches that far past the guard; beyond max_travel + 3 mm it ends early only where the copy's IK does.
         reach = spec.max_travel_m + 0.003
         self._tables = {t.name: _Table(rd, self.joint_names, t.start_xyz_m, _unit(t.approach_dir), above,
-                                       reach + spec.lead("max") + spec.lead("leg"), spec.table_step_m, s_reach=reach)
+                                       reach + spec.lead("max"), spec.table_step_m, s_reach=reach)
                         for t in spec.touches}
         # the vias' joints, solved here (no IK in a tick), each seeded from the next point along the leg (back from the top)
         self._vias: dict[str, list[tuple[Any, Any]]] = {}
@@ -717,7 +717,7 @@ class TouchOffController:
             # WHY break away slowly and with a small lead (the owner's review: 20 mm of lead at 20 mm/s is ~18 N if the
             # tool is blocked at the start): until the tool moves, the command creeps at breakaway_speed_m_s and leads by
             # at most the breakaway bound
-            # every bound is relative to the free-air lead (the module's WHY): friction and the model's gap take that
+            # under the max_force_n / k ceiling every bound is relative to the free-air lead (the module's WHY): friction and the model's gap take that
             # lead, the surface only what is added to it. Before this sample's tare: the last tare's lead, else the start's
             # hold lead; once tared: this descent's own
             free = self._free_lead if self._lead_free is None else self._lead_free
