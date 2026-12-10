@@ -604,3 +604,28 @@ def test_a_residual_excursion_against_the_press_direction_is_not_a_contact():
     call = c.calls[0]
     assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
     assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4, f"read {0.010 - call['contact_s_m']:+.5f} m for {plant.belt}"
+
+
+# ---- homing-fixes round 2 (2026-12-10, re-review): the cap before breakaway is breakaway / k, no free-air credit ----
+# Main capped the lead before the tool breaks away at breakaway / k. c1e066e credited the start's hold lead (up to leg / k) on top,
+# min(max, free + breakaway): the same at the newton defaults (breakaway = max = 6 N), looser wherever breakaway < max - TouchBelt's
+# metres fallback (breakaway 4 / max 20 / leg 10 mm), bam_ws conveyor_cell_real.py (max_lead_m 0.012). The reviewer's slide with a
+# wall at 12 mm and measure=False: main 5.0 mm, the branch 12.0-12.3 mm. Every earlier blocked-start test set breakaway = max.
+
+@pytest.mark.parametrize("units", ("metres", "newtons"))
+def test_a_tool_blocked_at_the_start_never_leads_past_breakaway_when_breakaway_is_under_max(units):
+    from robot_skills.skills.calibrate.touch_off import lead_bound
+
+    if units == "metres":                    # TouchBelt's fallback spec
+        spec = _spec(samples=1, measure=False, breakaway_lead_m=0.004, max_lead_m=0.020, leg_lead_m=0.010, sample_timeout_s=10.0)
+    else:
+        spec = _spec(samples=1, measure=False, servo_stiffness_n_m=KP_N_M, breakaway_force_n=3.0, max_force_n=6.0, leg_force_n=6.0,
+                     sample_timeout_s=10.0)
+    assert spec.lead("breakaway") < spec.lead("max")
+    for free in (0.0, 0.002, spec.lead("leg"), 0.05):
+        assert lead_bound(spec, free, tared=False, broke=False) <= spec.lead("breakaway") + 1e-12, free
+    plant = _Slide(0.012, seed=3)           # a wall at the tool's rest: it never reaches the start, never breaks away
+    c, rows = _run_rows(spec, plant)
+    leads = [r[3] - r[2] for r in rows if r[1] == "descend"]
+    assert leads, "the touch must descend"
+    assert max(leads) <= spec.lead("breakaway") + 1e-9, f"{units}: lead {max(leads) * 1e3:.2f} mm > breakaway {spec.lead('breakaway') * 1e3:.2f} mm"
