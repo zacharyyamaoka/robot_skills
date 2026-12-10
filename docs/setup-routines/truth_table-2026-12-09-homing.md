@@ -23,51 +23,51 @@ Seeds 7, 11, 23; PowerOn's cold plug-in per seed (examples/power_on_sim.py --onl
 
 | seed | routine | quantity | unit | hidden | recovered | error | gate | pass |
 |---|---|---|---|---|---|---|---|---|
-| 7 | homing | worst |zero error| | deg | - | - | 0.0103 | 0.100 | yes |
+| 7 | homing | worst |zero error| | deg | - | - | 0.0078 | 0.100 | yes |
 | 7 | homing | J1 zero | deg | 162.353 | 162.353 | -0.0000 | 0.100 | yes |
-| 7 | homing | J2 zero | deg | 140.583 | 140.578 | -0.0047 | 0.100 | yes |
-| 7 | homing | C1 zero | deg | 153.224 | 153.214 | -0.0103 | 0.100 | yes |
+| 7 | homing | J2 zero | deg | 140.583 | 140.579 | -0.0042 | 0.100 | yes |
+| 7 | homing | C1 zero | deg | 153.224 | 153.216 | -0.0078 | 0.100 | yes |
 | 7 | homing | W1 zero | deg | - | - | -0.0023 | 0.100 | yes |
-| 7 | homing | W2 zero | deg | - | - | 0.0024 | 0.100 | yes |
+| 7 | homing | W2 zero | deg | - | - | 0.0023 | 0.100 | yes |
 | 7 | homing | W3 zero | deg | - | - | -0.0022 | 0.100 | yes |
 | 7 | homing | CLAW zero | deg | - | - | 0.0000 | 0.100 | yes |
-| 7 | conveyor_probing | belt height at the reference | mm | 3.484 | 3.420 | -0.0641 | 0.300 | yes |
-| 7 | conveyor_probing | belt tilt across (left up) | deg | 0.492 | 0.495 | 0.0032 | 0.050 | yes |
-| 7 | conveyor_probing | belt tilt along | deg | 0.061 | 0.045 | -0.0164 | 0.050 | yes |
+| 7 | conveyor_probing | belt height at the reference | mm | 3.484 | 3.423 | -0.0612 | 0.300 | yes |
+| 7 | conveyor_probing | belt tilt across (left up) | deg | 0.492 | 0.496 | 0.0037 | 0.050 | yes |
+| 7 | conveyor_probing | belt tilt along | deg | 0.061 | 0.044 | -0.0174 | 0.050 | yes |
 | 7 | hand_eye | camera position | mm | (-217.8, 34.6, -66.4) | (-218.5, 34.1, -66.5) | 0.9008 | 5.000 | yes |
 | 7 | hand_eye | camera rotation | deg | (177.7, 2.3, -0.1) | (177.8, 2.2, -0.1) | 0.1112 | - | (reported) |
 | 7 | hand_eye | worst pick error at the belt (48 places) | mm | - | - | 0.6157 | - | (reported) |
 | 7 | background | p95 |depth - true depth| | mm | - | - | 3.3778 | 6.000 | yes |
 | 7 | background | coverage shortfall | fraction | 1.000 | 0.991 | 0.0091 | 0.050 | yes |
 | 7 | background | median depth - true depth | mm | - | - | 1.0926 | - | (reported) |
-| 11 | homing | worst |zero error| | deg | - | - | 0.0085 | 0.100 | yes |
+| 11 | homing | worst |zero error| | deg | - | - | 0.0079 | 0.100 | yes |
 | 11 | homing | J1 zero | deg | 148.507 | 148.507 | -0.0000 | 0.100 | yes |
-| 11 | homing | J2 zero | deg | 147.294 | 147.290 | -0.0044 | 0.100 | yes |
-| 11 | homing | C1 zero | deg | 127.330 | 127.322 | -0.0085 | 0.100 | yes |
+| 11 | homing | J2 zero | deg | 147.294 | 147.290 | -0.0042 | 0.100 | yes |
+| 11 | homing | C1 zero | deg | 127.330 | 127.322 | -0.0079 | 0.100 | yes |
 | 11 | homing | W1 zero | deg | - | - | -0.0023 | 0.100 | yes |
 | 11 | homing | W2 zero | deg | - | - | 0.0024 | 0.100 | yes |
 | 11 | homing | W3 zero | deg | - | - | -0.0022 | 0.100 | yes |
 | 11 | homing | CLAW zero | deg | - | - | 0.0000 | 0.100 | yes |
-| 11 | conveyor_probing | belt height at the reference | mm | 0.657 | 0.588 | -0.0689 | 0.300 | yes |
-| 11 | conveyor_probing | belt tilt across (left up) | deg | 0.459 | 0.468 | 0.0088 | 0.050 | yes |
-| 11 | conveyor_probing | belt tilt along | deg | -0.192 | -0.213 | -0.0205 | 0.050 | yes |
+| 11 | conveyor_probing | belt height at the reference | mm | 0.657 | 0.588 | -0.0692 | 0.300 | yes |
+| 11 | conveyor_probing | belt tilt across (left up) | deg | 0.459 | 0.468 | 0.0094 | 0.050 | yes |
+| 11 | conveyor_probing | belt tilt along | deg | -0.192 | -0.214 | -0.0219 | 0.050 | yes |
 | 11 | hand_eye | camera position | mm | (-217.8, 34.6, -66.4) | (-217.7, 33.7, -66.9) | 0.9708 | 5.000 | yes |
 | 11 | hand_eye | camera rotation | deg | (177.7, 2.3, -0.1) | (177.8, 2.3, -0.1) | 0.0936 | - | (reported) |
 | 11 | hand_eye | worst pick error at the belt (48 places) | mm | - | - | 0.7131 | - | (reported) |
 | 11 | background | p95 |depth - true depth| | mm | - | - | 3.3911 | 6.000 | yes |
 | 11 | background | coverage shortfall | fraction | 1.000 | 0.990 | 0.0100 | 0.050 | yes |
 | 11 | background | median depth - true depth | mm | - | - | 1.1024 | - | (reported) |
-| 23 | homing | worst |zero error| | deg | - | - | 0.0103 | 0.100 | yes |
+| 23 | homing | worst |zero error| | deg | - | - | 0.0078 | 0.100 | yes |
 | 23 | homing | J1 zero | deg | -100.411 | -100.411 | -0.0000 | 0.100 | yes |
-| 23 | homing | J2 zero | deg | 100.282 | 100.277 | -0.0052 | 0.100 | yes |
-| 23 | homing | C1 zero | deg | -15.237 | -15.247 | -0.0103 | 0.100 | yes |
+| 23 | homing | J2 zero | deg | 100.282 | 100.278 | -0.0042 | 0.100 | yes |
+| 23 | homing | C1 zero | deg | -15.237 | -15.245 | -0.0078 | 0.100 | yes |
 | 23 | homing | W1 zero | deg | - | - | -0.0023 | 0.100 | yes |
-| 23 | homing | W2 zero | deg | - | - | 0.0025 | 0.100 | yes |
+| 23 | homing | W2 zero | deg | - | - | 0.0024 | 0.100 | yes |
 | 23 | homing | W3 zero | deg | - | - | -0.0022 | 0.100 | yes |
 | 23 | homing | CLAW zero | deg | - | - | 0.0000 | 0.100 | yes |
-| 23 | conveyor_probing | belt height at the reference | mm | 0.630 | 0.588 | -0.0423 | 0.300 | yes |
-| 23 | conveyor_probing | belt tilt across (left up) | deg | 0.482 | 0.489 | 0.0069 | 0.050 | yes |
-| 23 | conveyor_probing | belt tilt along | deg | -0.087 | -0.111 | -0.0238 | 0.050 | yes |
+| 23 | conveyor_probing | belt height at the reference | mm | 0.630 | 0.589 | -0.0413 | 0.300 | yes |
+| 23 | conveyor_probing | belt tilt across (left up) | deg | 0.482 | 0.489 | 0.0070 | 0.050 | yes |
+| 23 | conveyor_probing | belt tilt along | deg | -0.087 | -0.113 | -0.0253 | 0.050 | yes |
 | 23 | hand_eye | camera position | mm | (-217.8, 34.6, -66.4) | (-218.6, 33.6, -66.6) | 1.2371 | 5.000 | yes |
 | 23 | hand_eye | camera rotation | deg | (177.7, 2.3, -0.1) | (177.9, 2.2, -0.1) | 0.1402 | - | (reported) |
 | 23 | hand_eye | worst pick error at the belt (48 places) | mm | - | - | 0.7036 | - | (reported) |
