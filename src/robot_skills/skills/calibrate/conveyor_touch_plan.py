@@ -61,6 +61,7 @@ class TouchLayout:
     side_height_m: float | None = None
     travel_past_m: float = 0.008
     rails: tuple[str, ...] = ("left", "right")
+    retry_step_m: float = 0.03          # a touch that pressed without reading is retried this far toward the reference (0: never)
 
     def __post_init__(self) -> None:
         if min(self.belt_grid) < 1 or self.rail_stations < 0:
@@ -115,6 +116,10 @@ class _Frame:
             self.face = {"left": inner, "right": -inner}
             height = float(drawing.rail_top_above_belt_m)
             self.top = {"left": height, "right": height}
+
+    def uvw(self, xyz) -> tuple[float, float, float]:
+        d = [float(xyz[i]) - self.origin[i] for i in range(3)]
+        return tuple(sum(self.R[i][k] * d[i] for i in range(3)) for k in range(3))
 
     def xyz(self, u: float, v: float, w: float) -> tuple[float, float, float]:
         return tuple(round(self.origin[i] + self.R[i][0] * u + self.R[i][1] * v + self.R[i][2] * w, 6) for i in range(3))
@@ -173,6 +178,47 @@ def plan_conveyor_touches(nominal: Any, reach: Callable[[Touch, float], Touch | 
     return ConveyorTouchPlan(tuple(admitted), tuple(refused), travel, layout, expected)
 
 
+def retry_touches(nominal: Any, failed: Any, reach: Callable[[Touch, float], Touch | str] | None, travel_m: float,
+                  layout: TouchLayout = TouchLayout()) -> tuple[list[Touch], list[tuple[str, str, tuple, str]]]:
+    """For each touch that pressed without reading (press_timeout), the first nearby touch the arm's `reach` admits: the same
+    surface and approach, moved `retry_step_m` toward the reference along travel, then (a belt touch) across toward the belt's
+    centre, then both, then twice the step along travel. Named `<name>r<k>`. Returns (admitted, refused).
+
+    WHY a nearby point, not more force (homing-fixes round 2, 2026-12-10): with touch_off's force ceiling restored the far conveyor
+    touches of the sim's seed 23 stopped on press_timeout - the friction held at those starts left the press short of the trip.
+    max_force_n is a spec value (Zach's); another point on the same surface, nearer the reference, is a re-plan within it."""
+    f = _Frame(nominal)
+    step = float(layout.retry_step_m)
+    admitted: list[Touch] = []
+    refused: list[tuple[str, str, tuple, str]] = []
+    if step <= 0:
+        return admitted, refused
+    sign = lambda x: 1.0 if x > 0 else -1.0 if x < 0 else 0.0  # noqa: E731
+    # WHY from the layout's own candidate, not the flown touch: the arm's reach may have moved the start (a side touch starts back
+    # by how far the claw leads its corner), and asking it again of a moved start would move it twice
+    planned = {t.name: t for t, _ in candidate_touches(nominal, layout)}
+    for touch in failed:
+        touch = planned.get(touch.name, touch)
+        u, v, w = f.uvw(touch.start_xyz_m)
+        du = -sign(u) * step if u else step
+        moves = [(du, 0.0)]
+        if touch.surface == BELT:
+            dv = -sign(v) * step
+            moves += [(0.0, dv), (du, dv)]
+        moves.append((2 * du, 0.0))
+        why = []
+        for k, (a, b) in enumerate(moves):
+            candidate = Touch(f"{touch.name}r{k}", f.xyz(u + a, v + b, w), touch.approach_dir, touch.surface)
+            verdict = candidate if reach is None else reach(candidate, travel_m)
+            if isinstance(verdict, Touch):
+                admitted.append(verdict)
+                break
+            why.append(f"{candidate.name}: {verdict}")
+        else:
+            refused.append((touch.name, touch.surface, touch.start_xyz_m, "no nearby retry the arm can make: " + "; ".join(why)))
+    return admitted, refused
+
+
 def layout_table(plan: ConveyorTouchPlan) -> list[dict[str, Any]]:
     """One row per candidate for a report: name, surface, start, approach, verdict ("ok" or why refused)."""
     rows = [{"name": t.name, "surface": t.surface, "start_xyz_m": list(t.start_xyz_m), "approach_dir": list(t.approach_dir),
@@ -182,4 +228,5 @@ def layout_table(plan: ConveyorTouchPlan) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda r: r["name"])
 
 
-__all__ = ["BELT", "SURFACES", "ConveyorTouchPlan", "TouchLayout", "candidate_touches", "layout_table", "plan_conveyor_touches"]
+__all__ = ["BELT", "SURFACES", "ConveyorTouchPlan", "TouchLayout", "candidate_touches", "layout_table", "plan_conveyor_touches",
+           "retry_touches"]

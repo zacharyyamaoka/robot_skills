@@ -23,6 +23,36 @@ PORTS = {"touch_set": {"type": "CalibrationCapture", "direction": "output", "des
 MOCK_DURATION_S = 300.0
 
 
+def retry_pressed_unread(robot, plan, spec, calls, runs):
+    """One more flight for each touch that stopped on press_timeout with no contact, from a nearby point on the same surface
+    (conveyor_touch_plan.retry_touches); the retries join the set as touches of their own. (spec, calls, runs, refused).
+
+    WHY only when every planned touch has its call (homing-fixes round 2, 2026-12-10): a robot that flies the set as one run
+    aborts it on a press timeout ([ba1256]: "capped short, then lift and abort") and returns the rest unflown - that abort
+    stands, nothing is retried. A robot that flies each touch as its own run (the sim cells) gets its far touches back within
+    the same force bounds instead of raising max_force_n."""
+    from dataclasses import replace
+
+    from robot_skills.skills.calibrate.conveyor_touch_plan import retry_touches
+
+    refused = list(plan.refused)
+    if len(calls) != len(spec.touches) or any(c is None for c in calls):
+        return spec, calls, runs, refused
+    failed = [t for t, c in zip(spec.touches, calls)
+              if c.get("contact_s_m") is None and (c.get("out") or {}).get("stopped_by") == "press_timeout"]
+    if not failed:
+        return spec, calls, runs, refused
+    retries, unretried = retry_touches(robot.conveyor_nominal(), failed, robot.touch_reach, spec.max_travel_m, plan.layout)
+    refused += unretried
+    if not retries:
+        return spec, calls, runs, refused
+    retry_spec = replace(spec, touches=tuple(retries))
+    more, more_runs = robot.run_touch_off(retry_spec)
+    runs = runs if len(runs) == len(calls) else [""] * len(calls)
+    more_runs = list(more_runs or []) if len(more_runs or []) == len(more) else [""] * len(more)
+    return replace(spec, touches=spec.touches + tuple(retries)), calls + list(more), runs + more_runs, refused
+
+
 def tick(blackboard, params):
     from robot_skills.skills.calibrate.calibration_capture import CalibrationCapture
     from robot_skills.skills.calibrate.conveyor_touch_plan import plan_conveyor_touches
@@ -35,7 +65,8 @@ def tick(blackboard, params):
     plan = plan_conveyor_touches(robot.conveyor_nominal(), robot.touch_reach, robot.touch_layout())
     spec = plan.spec(**robot.touch_settings())
     calls, runs = robot.run_touch_off(spec)
-    doc = touch_set_document(spec, calls, joint_names=robot.joint_names, refused=plan.refused, runs=runs,
+    spec, calls, runs, refused = retry_pressed_unread(robot, plan, spec, list(calls), list(runs or []))
+    doc = touch_set_document(spec, calls, joint_names=robot.joint_names, refused=refused, runs=runs,
                              stamp_utc=context["now_utc"], where=getattr(robot, "name", ""))
     belt = doc["by_surface"].get("belt", 0)
     path = robot.keep_touch_set(doc)
