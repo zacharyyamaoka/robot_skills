@@ -20,6 +20,7 @@ PORTS = {
             "description": "the camera fitted on all stops (less the few the grade flags) and one row per stop (fit and left-out residual, px and mm)"},
 }
 MOCK_DURATION_S = 5.0
+MIN_SEEN_STOPS = 3      # hand_eye_fit.fit_hand_eye fits nothing on fewer
 
 
 def tick(blackboard, params):
@@ -32,6 +33,13 @@ def tick(blackboard, params):
     views = params.get("views")
     if not isinstance(views, list) or not views:
         blackboard["last_error"] = "FitHandEye: no views collected"
+        return "FAILURE"
+    # WHY a named refusal (homing-fixes round 3, 2026-12-10): a capture the camera could not read now costs one stop, not the
+    # whole stop run; when that leaves fewer stops than the fit needs, say so instead of handing on an unconverged fit
+    seen = sum(1 for view in views if isinstance(view, dict) and view.get("corners_px") is not None)
+    if seen < MIN_SEEN_STOPS:
+        blackboard["last_error"] = (f"FitHandEye: the marker was seen at {seen} of {len(views)} stops "
+                                    f"(the fit needs {MIN_SEEN_STOPS})")
         return "FAILURE"
     rd = robot.robot_copy.description
     fit = fit_hand_eye([HandEyeView.from_dict(view) for view in views], intrinsics=rd.intrinsics,
