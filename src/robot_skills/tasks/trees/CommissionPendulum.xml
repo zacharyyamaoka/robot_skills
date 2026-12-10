@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Bring a 1-DOF pendulum unit (the CAN 11 pendulum) up to READY: comms, config, homed on this boot, calibrated and checked.
+     Each step skips itself when its record is fresh (sim2real PEP 0002's per-unit records, read through sim2real.unit_record),
+     so a warm restart sends zero motion commands and a board reboot re-homes only.
+     Milestone 2 (Zach, 2026-12-10): "CheckComms -> CheckConfig -> Home if not homed -> Calibrate if not calibrated/stale ->
+     Verify -> READY". CheckComms and CheckConfig only read, never command: a silent bus or a wrong config stops the tree
+     before anything moves. Include it as a subtree; tasks/commission.py `commission(unit)` ticks it. -->
+<root BTCPP_format="4" main_tree_to_execute="CommissionPendulum">
+  <BehaviorTree ID="CommissionPendulum">
+    <Sequence name="BringUpToReady">
+      <CheckComms/>
+      <CheckConfig/>
+      <Fallback name="HomedOrHome">
+        <IsUnitHomed/>
+        <HomePendulum/>
+      </Fallback>
+      <SubTree ID="CalibratePendulum" _autoremap="true"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Condition ID="CheckComms" _mock_duration_ms="0"/>
+    <Condition ID="CheckConfig" _mock_duration_ms="0"/>
+    <Condition ID="IsUnitHomed" _mock_duration_ms="0"/>
+    <Action ID="HomePendulum" _mock_duration_ms="80000"/>
+    <SubTree ID="CalibratePendulum"/>
+  </TreeNodesModel>
+</root>

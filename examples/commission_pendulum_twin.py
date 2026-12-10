@@ -14,7 +14,8 @@ tests/test_calibrate_pendulum_twin.py). WHY its own twin door and not commission
 a box's ruler; the ruler scores the same tree through its own door (commissioning_agent solutions/s7-commission-tree).
 """
 
-from __future__ import annotations
+# WHY no `from __future__ import annotations`: the tests load this file by path (not as an installed module), and a
+# dataclass with string annotations looks its module up in sys.modules, where a file loaded by path is not.
 
 import dataclasses
 import math
@@ -94,7 +95,7 @@ def nominal_params(twin) -> dict[str, float]:
 class CountingHardware:
     """read / write / period_s / joint_names of one boot, every write counted; `silent` = a bus that never answers."""
 
-    def __init__(self, twin: TwinPendulum):
+    def __init__(self, twin: "TwinPendulum"):
         self._twin = twin
         self.simulated = True
 

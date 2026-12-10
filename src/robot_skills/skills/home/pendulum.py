@@ -83,7 +83,10 @@ class HomePendulumBottom(Home):
       over the board's kp (3 / 31.8 N.m/rad = 5.4 deg on CAN 11).
     - `trim_deg`: sweep travel dropped at each end (the ramp's start and turn-around), `zero_window_deg`: the half-width of the line
       fitted through the zero (robot_msgs zero_crossing.sweep_zero's WHY), `min_swing_deg`: a release that moved less did not swing.
-    - `bottom_reads_rad`: what the bottom reads once defined.
+    - `bottom_reads_rad`: what the bottom reads once defined. None: measure the bottom and define nothing, so the board's
+      frame never changes and the zero goes to a homed record instead (`result.zeros[joint].zero` is the bottom in the
+      board's frame). WHY (commissioning_agent PEP 0001, sim2real PEP 0002): the bring-up keeps the zero in the per-unit
+      homed record, and the CAN 11 door does not redefine the board's frame.
     - `hang`: start by hanging limp until settled. False: hold where it is (a lossless joint never settles limp; it must already
       hang within sweep_deg of its bottom)."""
 
@@ -101,7 +104,7 @@ class HomePendulumBottom(Home):
     trim_deg: float = 3.0
     zero_window_deg: float = 8.0
     min_swing_deg: float = 1.0
-    bottom_reads_rad: float = 0.0
+    bottom_reads_rad: float | None = 0.0
     hang: bool = True
 
     def __post_init__(self) -> None:
