@@ -58,8 +58,9 @@ its solution `s7-commission-tree` hands its door to `commission`.
 - **Records, not flags.** The skip conditions read sim2real PEP 0002's per-unit records, which outlive the process: a warm
   restart reads them and moves nothing; a reboot's new boot id makes only the homed record stale.
 - **No define.** The zero lives in the homed record (`joint = board + zero`), so the board's frame never changes.
-- **Homing cross-check at 1.0°, not 0.5°.** With Coulomb friction 34 % under nominal the release swing model sat 0.62° from
-  a sweep that was exact; 1.0° still refuses a 0.3 N.m torque offset (2.82° off).
+- **Homing cross-check at 2.0°, not 0.5°.** The releases' swing model drifts as friction drops (measured +0.62°, +0.81°,
+  +1.37° on low-friction copies) while the sweep stays exact. The price: a torque-sensing offset is refused only from about
+  0.21 N.m (0.3 N.m homes 2.82° off). The fix that keeps both is a friction-aware release model in robot_msgs.
 - **Stiff sweeps (1500 N.m/rad, 30 N.m.s/rad).** The link plus rotor is 0.12 kg·m². At 150 / 3 the joint was still ringing
   when a 1.2 rad/s leg ended and read friction 18 % wrong; at 1500 / 30 every leg reads within 1 %.
 - **Speeds from 0.8 rad/s.** The drive's friction changes over a Stribeck speed of 0.3 rad/s; with a 0.6 rad/s pass one copy read viscous 14 % high, from 0.8 rad/s 1.3 % low.
