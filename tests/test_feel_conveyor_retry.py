@@ -110,3 +110,32 @@ def test_a_touch_no_retry_reads_is_named_in_refused_after_the_rounds():
     feel_conveyor.tick({}, {"robot": cell})
     assert len(cell.flights) == 1 + LAYOUT.retry_rounds, cell.flights
     assert any(r["name"] == "b00" for r in cell.kept["refused"]), cell.kept["refused"]
+
+
+class EarlyCell(Cell):
+    """`early` touches trip far before their surface (a stall-gated trip in free air: seed 23's lt2 read 5.9 mm into a 20 mm
+    standoff, nothing touched in the twin); the rest read at the drawn standoff."""
+
+    def __init__(self, early=(), **kwargs):
+        super().__init__(**kwargs)
+        self.early = set(early)
+
+    def run_touch_off(self, spec):
+        calls, runs = super().run_touch_off(spec)
+        for t, c in zip(spec.touches, calls):
+            if c is not None and t.name in self.early:
+                c["contact_s_m"] = 0.0059
+                c["out"]["traces"][0]["contact_s_m"] = 0.0059
+        return calls, runs
+
+
+def test_a_contact_read_far_before_its_drawn_surface_is_screened_and_retried():
+    """homing-fixes round 2 (2026-12-10): with the force ceiling restored, seed 23's lt2 stalled in free air and its stall-gated
+    line tripped 5.9 mm into a 20 mm standoff; the fit took it as the left rail's top (1.43 mm off). A read in less than half the
+    planned standoff is not the surface: it is kept as screened (no contact) and the touch is retried nearby."""
+    cell = EarlyCell(early={"lt0"})
+    feel_conveyor.tick({}, {"robot": cell})
+    assert cell.flights[1] == ["lt0r0"], cell.flights
+    rows = {r["name"]: r for r in cell.kept["touches"]}
+    assert rows["lt0"]["q_contact_rad"] is None and rows["lt0"]["stopped_by"] == "screened_early", rows["lt0"]
+    assert rows["lt0r0"]["q_contact_rad"] and cell.kept["by_surface"]["rail_left_top"] == 1
