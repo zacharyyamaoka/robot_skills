@@ -23,14 +23,14 @@ Seeds 7, 11, 23; PowerOn's cold plug-in per seed (examples/power_on_sim.py --onl
 
 | seed | routine | quantity | unit | hidden | recovered | error | gate | pass |
 |---|---|---|---|---|---|---|---|---|
-| 7 | homing | worst |zero error| | deg | - | - | 0.0078 | 0.100 | yes |
-| 7 | homing | J1 zero | deg | 162.353 | 162.353 | -0.0000 | 0.100 | yes |
-| 7 | homing | J2 zero | deg | 140.583 | 140.579 | -0.0042 | 0.100 | yes |
-| 7 | homing | C1 zero | deg | 153.224 | 153.216 | -0.0078 | 0.100 | yes |
-| 7 | homing | W1 zero | deg | - | - | -0.0023 | 0.100 | yes |
-| 7 | homing | W2 zero | deg | - | - | 0.0023 | 0.100 | yes |
-| 7 | homing | W3 zero | deg | - | - | -0.0022 | 0.100 | yes |
-| 7 | homing | CLAW zero | deg | - | - | 0.0000 | 0.100 | yes |
+| 7 | homing | worst |zero error| | deg | - | - | 0.0275 | 0.100 | yes |
+| 7 | homing | J1 zero | deg | 162.353 | 162.350 | -0.0026 | 0.100 | yes |
+| 7 | homing | J2 zero | deg | 140.583 | 140.581 | -0.0022 | 0.100 | yes |
+| 7 | homing | C1 zero | deg | 153.224 | 153.252 | 0.0275 | 0.100 | yes |
+| 7 | homing | W1 zero | deg | - | - | -0.0008 | 0.100 | yes |
+| 7 | homing | W2 zero | deg | - | - | 0.0010 | 0.100 | yes |
+| 7 | homing | W3 zero | deg | - | - | -0.0008 | 0.100 | yes |
+| 7 | homing | CLAW zero | deg | - | - | -0.0023 | 0.100 | yes |
 | 7 | conveyor_probing | belt height at the reference | mm | 3.484 | 3.423 | -0.0612 | 0.300 | yes |
 | 7 | conveyor_probing | belt tilt across (left up) | deg | 0.492 | 0.496 | 0.0037 | 0.050 | yes |
 | 7 | conveyor_probing | belt tilt along | deg | 0.061 | 0.044 | -0.0174 | 0.050 | yes |
@@ -40,14 +40,14 @@ Seeds 7, 11, 23; PowerOn's cold plug-in per seed (examples/power_on_sim.py --onl
 | 7 | background | p95 |depth - true depth| | mm | - | - | 3.3778 | 6.000 | yes |
 | 7 | background | coverage shortfall | fraction | 1.000 | 0.991 | 0.0091 | 0.050 | yes |
 | 7 | background | median depth - true depth | mm | - | - | 1.0926 | - | (reported) |
-| 11 | homing | worst |zero error| | deg | - | - | 0.0079 | 0.100 | yes |
-| 11 | homing | J1 zero | deg | 148.507 | 148.507 | -0.0000 | 0.100 | yes |
-| 11 | homing | J2 zero | deg | 147.294 | 147.290 | -0.0042 | 0.100 | yes |
-| 11 | homing | C1 zero | deg | 127.330 | 127.322 | -0.0079 | 0.100 | yes |
-| 11 | homing | W1 zero | deg | - | - | -0.0023 | 0.100 | yes |
-| 11 | homing | W2 zero | deg | - | - | 0.0024 | 0.100 | yes |
-| 11 | homing | W3 zero | deg | - | - | -0.0022 | 0.100 | yes |
-| 11 | homing | CLAW zero | deg | - | - | 0.0000 | 0.100 | yes |
+| 11 | homing | worst |zero error| | deg | - | - | 0.0275 | 0.100 | yes |
+| 11 | homing | J1 zero | deg | 148.507 | 148.504 | -0.0026 | 0.100 | yes |
+| 11 | homing | J2 zero | deg | 147.294 | 147.292 | -0.0022 | 0.100 | yes |
+| 11 | homing | C1 zero | deg | 127.330 | 127.357 | 0.0275 | 0.100 | yes |
+| 11 | homing | W1 zero | deg | - | - | -0.0008 | 0.100 | yes |
+| 11 | homing | W2 zero | deg | - | - | 0.0010 | 0.100 | yes |
+| 11 | homing | W3 zero | deg | - | - | -0.0008 | 0.100 | yes |
+| 11 | homing | CLAW zero | deg | - | - | -0.0023 | 0.100 | yes |
 | 11 | conveyor_probing | belt height at the reference | mm | 0.657 | 0.588 | -0.0692 | 0.300 | yes |
 | 11 | conveyor_probing | belt tilt across (left up) | deg | 0.459 | 0.468 | 0.0094 | 0.050 | yes |
 | 11 | conveyor_probing | belt tilt along | deg | -0.192 | -0.214 | -0.0219 | 0.050 | yes |
@@ -57,14 +57,14 @@ Seeds 7, 11, 23; PowerOn's cold plug-in per seed (examples/power_on_sim.py --onl
 | 11 | background | p95 |depth - true depth| | mm | - | - | 3.3911 | 6.000 | yes |
 | 11 | background | coverage shortfall | fraction | 1.000 | 0.990 | 0.0100 | 0.050 | yes |
 | 11 | background | median depth - true depth | mm | - | - | 1.1024 | - | (reported) |
-| 23 | homing | worst |zero error| | deg | - | - | 0.0078 | 0.100 | yes |
-| 23 | homing | J1 zero | deg | -100.411 | -100.411 | -0.0000 | 0.100 | yes |
-| 23 | homing | J2 zero | deg | 100.282 | 100.278 | -0.0042 | 0.100 | yes |
-| 23 | homing | C1 zero | deg | -15.237 | -15.245 | -0.0078 | 0.100 | yes |
-| 23 | homing | W1 zero | deg | - | - | -0.0023 | 0.100 | yes |
-| 23 | homing | W2 zero | deg | - | - | 0.0024 | 0.100 | yes |
-| 23 | homing | W3 zero | deg | - | - | -0.0022 | 0.100 | yes |
-| 23 | homing | CLAW zero | deg | - | - | 0.0000 | 0.100 | yes |
+| 23 | homing | worst |zero error| | deg | - | - | 0.0275 | 0.100 | yes |
+| 23 | homing | J1 zero | deg | -100.411 | -100.414 | -0.0026 | 0.100 | yes |
+| 23 | homing | J2 zero | deg | 100.282 | 100.280 | -0.0022 | 0.100 | yes |
+| 23 | homing | C1 zero | deg | -15.237 | -15.209 | 0.0275 | 0.100 | yes |
+| 23 | homing | W1 zero | deg | - | - | -0.0008 | 0.100 | yes |
+| 23 | homing | W2 zero | deg | - | - | 0.0010 | 0.100 | yes |
+| 23 | homing | W3 zero | deg | - | - | -0.0008 | 0.100 | yes |
+| 23 | homing | CLAW zero | deg | - | - | -0.0023 | 0.100 | yes |
 | 23 | conveyor_probing | belt height at the reference | mm | 0.630 | 0.589 | -0.0413 | 0.300 | yes |
 | 23 | conveyor_probing | belt tilt across (left up) | deg | 0.482 | 0.489 | 0.0070 | 0.050 | yes |
 | 23 | conveyor_probing | belt tilt along | deg | -0.087 | -0.113 | -0.0253 | 0.050 | yes |
