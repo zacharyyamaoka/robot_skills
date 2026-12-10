@@ -32,13 +32,14 @@ sacrifice the accuracy of the touch points"):
 
 Force bounds, in newtons when `servo_stiffness_n_m` (the vertical stiffness of the PD at the runner's gains) is given:
 the command NEVER leads the tool by more than `max_force_n` / k (an absolute ceiling, `lead_bound`). Under that ceiling each
-bound sits ABOVE the free-air lead (the lead friction and the gravity model's gap take when nothing is touched): before the
-tare the command leads the tool by at most the start's hold lead plus `breakaway_force_n` / k at `breakaway_speed_m_s`; once
-tared by the tared free-air lead plus `push_force_n` / k; the approach and lift legs by at most `leg_force_n` / k. On a PD +
+before the tool breaks away the command leads it by at most `breakaway_force_n` / k at `breakaway_speed_m_s`, absolute (a
+tool that has not moved may be blocked by a surface: homing-fixes round 2, 2026-12-10); once tared, the push sits ABOVE the
+free-air lead (the lead friction and the gravity model's gap take when nothing is touched): the tared free-air lead plus
+`push_force_n` / k; the approach and lift legs by at most `leg_force_n` / k. On a PD +
 FF drive the push is the gain times the lead friction does not take. WHY above the free-air lead (setup-routines-fixes, the
-conveyor sim's seed 23, 2026-12-06): with bounds counted from zero the bam_fb_v2 twin's far touches held 3.9 mm behind the
-command at the start (friction) under a 5.9 mm breakaway bound and never moved, so friction's lead must not eat the
-breakaway / push. WHY the absolute ceiling stays (homing-fixes, the adversarial review, 2026-12-09): touch_off runs on the
+conveyor sim's seed 23, 2026-12-06): with the push counted from zero the bam_fb_v2 twin's far touches rode 4.4 mm of free-air
+lead into a 4.7 mm max bound and the press never reached the trip, so friction's lead must not eat the push. (Its breakaway
+half - crediting the start's 3.9 mm hold - was taken back in round 2: a breakaway the friction exceeds is a spec to raise.) WHY the absolute ceiling stays (homing-fixes, the adversarial review, 2026-12-09): touch_off runs on the
 real arm (TouchBelt, FeelConveyor, robot_probe) and a start blocked by a surface reads its hold as 'free-air lead'; crediting
 that lead on top of max let the command lead by (leg + max) / k - twice the spec at the defaults. A safety ceiling only
 tightens without Zach's sign-off: when friction's lead plus the trip needs more than max_force_n / k, the touch stops on the
@@ -283,15 +284,19 @@ def contact_travel(trace: Mapping[str, Any], low_sigma: float = 2.0, low_n: floa
 
 
 def lead_bound(spec: TouchOffSpec, free_lead_m: float, *, tared: bool, broke: bool) -> float:
-    """How far a descent's command may lead the tool (m): never more than `max_force_n` / k, and under that the free-air lead
-    plus the phase's bound - breakaway before the tool has moved, push once tared - the free-air lead credited at most the
-    leg bound.
+    """How far a descent's command may lead the tool (m): never more than `max_force_n` / k; before the tool has moved, at most
+    `breakaway_force_n` / k (no free-air credit); once tared, the free-air lead (credited at most the leg bound) plus the push.
 
     WHY min(max, ...) (homing-fixes, 2026-12-09): the spec's "lead <= max_force_n / k, always" is the real arm's force
     ceiling. The relative bounds (the module's WHY) only decide how much of it friction may take; they never raise it."""
+    if not broke:
+        # WHY no free-air credit before breakaway (homing-fixes round 2, 2026-12-10): a tool that has not moved yet may be held
+        # by friction OR blocked by a surface, and the controller cannot tell which; crediting the start's hold lead let a
+        # blocked tool be pushed with (leg + breakaway) / k - 13 mm against a 4 mm breakaway on TouchBelt's metres fallback.
+        # Origin/main's absolute breakaway / k stands (and never above max / k).
+        return min(spec.lead("max"), spec.lead("breakaway"))
     free = min(max(0.0, float(free_lead_m)), spec.lead("leg"))
-    above = spec.lead("breakaway") if not broke else spec.lead("push") if tared else spec.lead("max")
-    return min(spec.lead("max"), free + above)
+    return min(spec.lead("max"), free + (spec.lead("push") if tared else spec.lead("max")))
 
 
 def contact_joints(trace: Mapping[str, Any], contact_s: float, joint_names: Sequence[str] | None = None) -> dict[str, float]:

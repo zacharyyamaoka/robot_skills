@@ -502,11 +502,28 @@ def test_a_ceiling_with_no_room_over_friction_stops_on_the_press_timeout():
     assert plant.peak_n <= spec.max_force_n + 0.2, f"peak {plant.peak_n:.2f} N"
 
 
-def test_friction_held_at_the_start_does_not_eat_the_breakaway_bound():
-    """Breakaway bound 1.5 N over a start the tool holds 5 mm (2 N of friction) behind its command: it must still break
-    away (the bound is force ABOVE the free-air hold) and read the belt."""
+def _descend_leads(rows):
+    """Command minus tool in every descend exchange the controller decided: each descent's first row is the approach's last
+    command (sent before the descent read anything), so it carries the leg's lead, not the descent's."""
+    out, previous = [], None
+    for r in rows:
+        if r[1] == "descend" and previous == "descend":
+            out.append(r[3] - r[2])
+        previous = r[1]
+    return out
+
+
+def test_a_breakaway_under_the_friction_never_breaks_away_and_one_over_it_reads():
+    """Round 2 (2026-12-10) replaced 'friction held at the start does not eat the breakaway bound': before the tool moves the lead
+    is capped at breakaway / k, absolute (a tool that has not moved may be blocked). A 1.5 N breakaway under 2 N of friction never
+    moves the tool - it stops on the press timeout, the lead never past 1.5 N / k; a 3 N one breaks away and reads the belt."""
     plant = _Slide(0.0, seed=4)
-    c, rows = _run_rows(_friction_spec(breakaway_force_n=1.5, max_force_n=ROOM_N), plant)
+    spec = _friction_spec(breakaway_force_n=1.5, max_force_n=ROOM_N)
+    c, rows = _run_rows(spec, plant)
+    assert c.calls[0]["out"]["stopped_by"] == "press_timeout", c.calls[0]["out"]["stopped_by"]
+    assert max(_descend_leads(rows)) <= spec.lead("breakaway") + 1e-9
+    plant = _Slide(0.0, seed=4)
+    c, rows = _run_rows(_friction_spec(breakaway_force_n=3.0, max_force_n=ROOM_N), plant)
     call = c.calls[0]
     assert call["out"]["stopped_by"] == "force", call["out"]["stopped_by"]
     assert abs((0.010 - call["contact_s_m"]) - plant.belt) < 1e-4
@@ -552,10 +569,11 @@ def test_the_lead_never_exceeds_max_force_over_k_whatever_the_free_air_lead():
                 for broke in (False, True):
                     got = lead_bound(spec, free, tared=tared, broke=broke)
                     assert got <= ceiling + 1e-12, (spec.max_force_n, free, tared, broke, got, ceiling)
-    # under the ceiling the relative bounds stay (friction's 2 mm of lead does not eat the push / the breakaway)
+    # under the ceiling the tared push stays relative (friction's 2 mm of lead does not eat the push)
     spec = _friction_spec(max_force_n=6.0)
     assert lead_bound(spec, 0.002, tared=True, broke=True) == pytest.approx(0.002 + spec.lead("push"))
-    assert lead_bound(spec, 0.002, tared=False, broke=False) == pytest.approx(0.002 + spec.lead("breakaway"))
+    # before breakaway no free-air credit (round 2, 2026-12-10): breakaway / k, absolute
+    assert lead_bound(spec, 0.002, tared=False, broke=False) == pytest.approx(spec.lead("breakaway"))
     assert lead_bound(spec, 0.002, tared=False, broke=True) == pytest.approx(spec.lead("max"))
 
 
@@ -624,8 +642,8 @@ def test_a_tool_blocked_at_the_start_never_leads_past_breakaway_when_breakaway_i
     assert spec.lead("breakaway") < spec.lead("max")
     for free in (0.0, 0.002, spec.lead("leg"), 0.05):
         assert lead_bound(spec, free, tared=False, broke=False) <= spec.lead("breakaway") + 1e-12, free
-    plant = _Slide(0.012, seed=3)           # a wall at the tool's rest: it never reaches the start, never breaks away
-    c, rows = _run_rows(spec, plant)
-    leads = [r[3] - r[2] for r in rows if r[1] == "descend"]
+    plant = _Slide(0.0149, seed=3)          # a wall the approach leaves the tool resting on (2 N of friction holds it 5 mm
+    c, rows = _run_rows(spec, plant)        # behind the start): blocked from the descent's first exchange, never breaks away
+    leads = _descend_leads(rows)
     assert leads, "the touch must descend"
     assert max(leads) <= spec.lead("breakaway") + 1e-9, f"{units}: lead {max(leads) * 1e3:.2f} mm > breakaway {spec.lead('breakaway') * 1e3:.2f} mm"
