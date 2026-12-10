@@ -20,7 +20,6 @@ from .skills.skill import Skill
 from .skills.calibrate.aruco_check import aruco_check_sequence, identify_as_built
 from .skills.system_id.backlash import backlash_sequence, identify_backlash
 from .skills.calibrate.belt_plane import belt_plane_sequence, identify_belt_plane
-from .skills.pick_place.claw.cycle import claw_cycle_sequence, identify_bus_stops
 from .skills.conditions.arm_safety import admission_guards, fault_policy
 from .skills.conditions.collision import collision_guard
 from .skills.conditions.slip import slip_watch
@@ -28,17 +27,12 @@ from .skills.conditions.tracking_fault import tracking_fault
 from .skills.system_id.delay_probe import delay_probe_sequence, identify_delay
 from .skills.system_id.detents import detent_sweep_sequence, identify_detents
 from .skills.recover.five_bar.fold_escape import FoldEscape
-from .skills.pick_place.claw.grasp import grasp_sequence, identify_grasp
 from .skills.calibrate.hand_eye import hand_eye_sequence, identify_hand_eye
 from .skills.home.hardstops.claw import HomeClawStops, identify_claw
 from .skills.home.hardstops.joints import HomeHardstops
-from .skills.pick_place.hover import aim_j2_detent, hover_sequence, identify_hover
-from .skills.pick_place.inputs.grasp_pose import grasp_pose_input
-from .skills.pick_place.inputs.sighting import sighting_from_look
 from .skills.calibrate.kinematic import identify_kinematics, kinematic_calibration_sequence
 from .skills.system_id.limit_probe import identify_limits, limit_probe_sequence
 from .skills.system_id.mass_id import identify_masses, mass_id_sequence
-from .skills.pick_place.claw.place import choose_spot, identify_release, place_sequence
 from .skills.recover.base import Recover
 from .skills.recover.return_to_ready import ReturnToReady, at_ready
 from .skills.system_id.self_weigh import identify_payload, weigh_sequence
@@ -129,6 +123,9 @@ class _OldPathFinder:
 
         module = importlib.import_module(_new_name(spec.name))
         self.real_spec = module.__spec__
+        # WHY again here: a module first loaded now (the pick skills load on first use) gets its other old names too
+        # (robot_skills.inputs.sighting is also robot_skills.pick_place.inputs.sighting), as the eager imports gave it.
+        _alias_old_paths()
         return module
 
     def exec_module(self, module):
@@ -152,7 +149,8 @@ def _alias_old_paths() -> None:
         owner_name, _, leaf = f"{__name__}.{old}".rpartition(".")
         owner = sys.modules.get(owner_name)
         # WHY setdefault-style: a package-level name that was a function before the move (homing_result) keeps winning.
-        if owner is not None and not hasattr(owner, leaf):
+        # WHY vars(), not hasattr: the package's __getattr__ would import the very module being aliased.
+        if owner is not None and leaf not in vars(owner):
             setattr(owner, leaf, module)
 
 
@@ -179,14 +177,45 @@ _PROBE_SURFACES = (
 )
 
 
-def __getattr__(name: str):
-    if name in _PROBE_SURFACES:
-        from importlib import import_module
+# Pick skills (skills/pick_place): `from robot_skills import grasp_sequence, hover` work exactly as before.
+# WHY resolved on first use and not imported above (Milestone 2, 2026-12-10, tests/test_import_light.py): a robot that is
+# only homed and calibrated (the CAN 11 pendulum) should load nothing of picking. Each name maps to its module under skills/;
+# the old module paths (robot_skills.hover, robot_skills.pick_place, ...) resolve through _OLD_PATHS / SKILL_PACKAGES below.
+_PICK_SKILLS = {
+    "claw_cycle_sequence": "pick_place.claw.cycle",
+    "identify_bus_stops": "pick_place.claw.cycle",
+    "grasp_sequence": "pick_place.claw.grasp",
+    "identify_grasp": "pick_place.claw.grasp",
+    "aim_j2_detent": "pick_place.hover",
+    "hover_sequence": "pick_place.hover",
+    "identify_hover": "pick_place.hover",
+    "grasp_pose_input": "pick_place.inputs.grasp_pose",
+    "sighting_from_look": "pick_place.inputs.sighting",
+    "choose_spot": "pick_place.claw.place",
+    "identify_release": "pick_place.claw.place",
+    "place_sequence": "pick_place.claw.place",
+}
 
+
+def __getattr__(name: str):
+    from importlib import import_module
+
+    if name in _PROBE_SURFACES:
         value = getattr(import_module(f"{__name__}.skills.calibrate.probe_surfaces"), name)
-        globals()[name] = value
-        return value
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    elif name in _PICK_SKILLS:
+        value = getattr(import_module(f"{__name__}.skills.{_PICK_SKILLS[name]}"), name)
+    elif name in _OLD_PATHS or name in SKILL_PACKAGES:
+        # an old module path used as an attribute (robot_skills.hover) before anything imported it: _OldPathFinder maps it
+        value = import_module(f"{__name__}.{name}")
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    _alias_old_paths()  # the module just loaded answers to its old paths too
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted({*globals(), *_PICK_SKILLS, *_OLD_PATHS, *SKILL_PACKAGES} - {"inputs.grasp_pose", "inputs.sighting"})
 
 
 __all__ = [

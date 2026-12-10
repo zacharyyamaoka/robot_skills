@@ -74,21 +74,39 @@ class Skill(ABC, Generic[T]):
         package = importlib.import_module("robot_skills")
         # WHY skip tasks/ and missions/ (never even their __init__): an implementation is a skill, and tasks import
         # robot_bt (tests/test_layers.py), which a skill-only install does not have.
-        upper = ("robot_skills.tasks", "robot_skills.missions")
-        for top in pkgutil.iter_modules(package.__path__, prefix="robot_skills."):
-            if top.name in upper:
-                continue
-            module = importlib.import_module(top.name)
-            if top.ispkg:
-                for sub in pkgutil.walk_packages(module.__path__, prefix=f"{top.name}."):
-                    importlib.import_module(sub.name)
+        # WHY skip pick_loop/ too (Milestone 2, 2026-12-10, tests/test_import_light.py): it is the pick pipeline on
+        # robot_grasp_selector and holds no Skill implementation; walking it made homing a pendulum need the grasp selector.
+        skipped = ("robot_skills.tasks", "robot_skills.missions", "robot_skills.pick_loop")
+        left_out: list[str] = []
+
+        def load(name: str):
+            # WHY only a dependency that is not installed is passed over (and named below if nothing fits): a skill module
+            # may need its own package (skills/calibrate/probe_surfaces needs robot_probe); any other failure still raises.
+            try:
+                return importlib.import_module(name)
+            except ModuleNotFoundError as error:
+                if not error.name or error.name.split(".")[0] == "robot_skills":
+                    raise
+                left_out.append(f"{name} (needs {error.name})")
+                return None
+
+        def walk(path, prefix: str) -> None:
+            for found in pkgutil.iter_modules(path, prefix=prefix):
+                if found.name in skipped:
+                    continue
+                module = load(found.name)
+                if module is not None and found.ispkg:
+                    walk(module.__path__, f"{found.name}.")
+
+        walk(package.__path__, "robot_skills.")
         tried = cls.implementations()
         for implementation in tried:
             if implementation.fits(description, config, parameters):
                 return implementation.configure(description, config, parameters)
         names = [t.__name__ for t in tried]
         robot = getattr(config, "name", "") or getattr(description, "name", "") or type(description).__name__
-        raise LookupError(f"no {cls.__name__} implementation fits {robot!r} (tried {names})")
+        missing = f"; left out, a dependency is not installed: {', '.join(left_out)}" if left_out else ""
+        raise LookupError(f"no {cls.__name__} implementation fits {robot!r} (tried {names}{missing})")
 
 
 __all__ = ["Skill"]

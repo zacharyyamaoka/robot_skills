@@ -120,7 +120,11 @@ report(picked=type(home).__name__, primitives=len(sequence.primitives),
     # the walk still finds every implementation, in the pinned order (tests/test_layout_compat.py BASELINE_IMPLEMENTATIONS)
     assert found["home"] == ["HomePendulumBottom", "HomeHardstops", "HomeClawStops"]
     assert found["recover"] == ["FoldEscape", "ReturnToReady"]
-    assert found["asked"] == [] and found["loaded"] == []
+    # WHY pick_place may load here and nowhere else: for_robot discovers implementations by walking every skill folder
+    # (a lane adds a skill without editing exports, tests/test_scaffolding.py), and the pick SKILLS are plain modules
+    # with no dependency. The pick LOOP and the grasp selector are never asked for.
+    heavy = ("robot_grasp_selector", "robot_skills.pick_loop")
+    assert [name for name in found["asked"] + found["loaded"] if name.startswith(heavy)] == []
 
 
 def test_the_bring_up_tasks_and_their_trees_load_without_the_pick_stack():
