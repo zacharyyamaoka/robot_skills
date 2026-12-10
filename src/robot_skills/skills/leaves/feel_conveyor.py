@@ -37,6 +37,8 @@ def retry_pressed_unread(robot, plan, spec, calls, runs):
     from robot_skills.skills.calibrate.conveyor_touch_plan import retry_touches
 
     refused = list(plan.refused)
+    if not getattr(plan.layout, "replan_unread", False):
+        return spec, calls, runs, refused      # off unless the cell opts in (TouchLayout.replan_unread's WHY)
     # WHY screen an early read (homing-fixes round 2, 2026-12-10): under the restored force ceiling the sim's seed 23 lt2 stalled
     # in free air and its stall-gated line tripped 5.9 mm into a 20 mm standoff - nothing there; the fit took it as the rail top
     # (1.43 mm off). A read in under half the planned standoff is not the drawn surface (the cell's tolerance is millimetres): the

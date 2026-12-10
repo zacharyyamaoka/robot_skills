@@ -637,7 +637,8 @@ class SimConveyorCell:
         # +0.31, and at x 0.165 / 0.535; two of those stalls tripped as false contacts). The detector's tuning across the whole
         # belt is the touch lane's; this run is the subtree's proof, so it stays where the detector holds.
         self.layout = layout or TouchLayout(belt_grid=(4, 4), pick_area_u_m=(-0.12, 0.22), pick_area_v_m=(-0.15, 0.15),
-                                            rail_stations=3, rail_u_m=(-0.12, 0.22), side_height_m=0.014)
+                                            rail_stations=3, rail_u_m=(-0.12, 0.22), side_height_m=0.014,
+                                            replan_unread=True)   # the sim cell opts in (TouchLayout.replan_unread's WHY)
         self._offset_s, self._t0 = 0.0, time.monotonic()
         self.homed_stamp = self.now_utc()
         self.hand_eye_stamp = self.now_utc()

@@ -61,6 +61,11 @@ class TouchLayout:
     side_height_m: float | None = None
     travel_past_m: float = 0.008
     rails: tuple[str, ...] = ("left", "right")
+    # WHY off by default (homing-fixes round 3, 2026-12-10): FeelConveyor's re-plan - retrying a touch that pressed unread, and
+    # screening a read in under half its standoff - presses the surface again (up to retry_rounds more per touch) and re-presses
+    # near what may be a genuine early contact (an unmodelled object, a belt higher than drawn). Only a cell that opts in gets it
+    # (the sim cells); the real cell keeps main's single flight.
+    replan_unread: bool = False
     retry_step_m: float = 0.03          # a touch that pressed without reading is retried nearby (retry_candidates; 0: never) ...
     retry_rounds: int = 3               # ... in up to this many more flights
 
