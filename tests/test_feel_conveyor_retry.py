@@ -11,7 +11,7 @@ from robot_skills.skills.leaves import feel_conveyor
 
 DRAWING = SimpleNamespace(ref_xyz_m=(0.35, 0.04, 0.0), travel_yaw_rad=0.0, rail_inner_m=0.2, rail_top_above_belt_m=0.03,
                           rail_top_width_m=0.02, belt_length_m=0.5)
-LAYOUT = TouchLayout(belt_grid=(2, 2), rail_stations=1)
+LAYOUT = TouchLayout(belt_grid=(2, 2), rail_stations=1, replan_unread=True)   # the sim cells opt in (round 3)
 
 
 class Cell:
@@ -139,3 +139,20 @@ def test_a_contact_read_far_before_its_drawn_surface_is_screened_and_retried():
     rows = {r["name"]: r for r in cell.kept["touches"]}
     assert rows["lt0"]["q_contact_rad"] is None and rows["lt0"]["stopped_by"] == "screened_early", rows["lt0"]
     assert rows["lt0r0"]["q_contact_rad"] and cell.kept["by_surface"]["rail_left_top"] == 1
+
+
+# ---- round 3 (2026-12-10, re-review): retries and the early-read screen fail closed - off unless a cell opts in ----
+
+def test_retries_and_the_early_read_screen_are_off_by_default():
+    assert TouchLayout().replan_unread is False
+
+
+def test_a_cell_that_does_not_opt_in_gets_mains_single_flight_and_its_early_read_kept():
+    default = TouchLayout(belt_grid=(2, 2), rail_stations=1)
+    cell = EarlyCell(early={"lt0"}, stuck={"b03"})
+    cell.touch_layout = lambda: default
+    feel_conveyor.tick({}, {"robot": cell})
+    assert len(cell.flights) == 1, cell.flights
+    rows = {r["name"]: r for r in cell.kept["touches"]}
+    assert rows["lt0"]["q_contact_rad"] and rows["lt0"]["stopped_by"] == "force", rows["lt0"]
+    assert rows["b03"]["stopped_by"] == "press_timeout"
