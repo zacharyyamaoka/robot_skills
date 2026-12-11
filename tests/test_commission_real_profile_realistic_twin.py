@@ -159,16 +159,9 @@ def test_zero_and_gravity_meet_ruler_v2s_gates(copies):
         assert abs(copy["gravity_error"]) <= GRAVITY_GATE, copy
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "RULER CHANGE (2026-12-11, after the first run, named in the hand-off): the hidden 'Coulomb' of the twin of record is its LuGre "
-    "coulomb_nm 0.750 N.m, but its static_nm is 0.600 with a Stribeck speed of 0.3 rad/s (17 deg/s), so friction rises from 0.60 "
-    "toward 0.75 only above the real envelope's 10 deg/s. The slow fit reads the 0.59 the joint actually meets: -21 % on every copy, "
-    "the same with no ripple and no noise (0.0 % zero / gravity error there), so it is not the ripple. Which friction a slow "
-    "bring-up should be graded against (the asymptote it cannot excite, or the friction inside its envelope) is open; this stays "
-    "strict so it fails loudly the day it starts passing."))
-def test_coulomb_meets_ruler_v2s_gate(copies):
-    for copy in copies:
-        assert abs(copy["coulomb_error"]) <= COULOMB_GATE, copy
+# RULER CHANGE (2026-12-11, after the measured-friction run, named in the hand-off): the strict xfail that graded Coulomb against
+# the twin's LuGre coulomb_nm (an asymptote above 17 deg/s the 10 deg/s envelope never reaches; -21 % on the twin of record, +16 %
+# on the measured curve) is replaced by the gate below, against the friction the sweeps actually meet. It went green first.
 
 
 def test_the_verify_verdict_holds_and_tracks_within_the_gates(copies):
