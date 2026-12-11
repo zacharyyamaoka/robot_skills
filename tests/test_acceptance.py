@@ -406,6 +406,8 @@ def test_scope_triggers_and_cited_numbers():
     assert by_id[("cell", "C9")].budget_s >= 10 * 3600
     assert "95 %" in by_id[("line", "L5")].target and by_id[("line", "L5")].provenance == "proposed"
     assert "commissioning_agent" in by_id[("pendulum", "P2")].check and "Warm Up" in by_id[("pendulum", "P10")].check
+    # the pilot cell's C1 is measured on its whole-deployment twin (driver_moteus, 2026-12-10); a real run still needs a driver
+    assert "driver_moteus.pilot_cell_acceptance" in by_id[("cell", "C1")].check
 
 
 def test_gates_within_a_stage_run_most_likely_to_fail_per_second_first():

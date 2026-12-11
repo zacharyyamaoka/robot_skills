@@ -6,7 +6,7 @@
     <Sequence name="BalerCellAcceptance">
       <Sequence name="identity">
         <ForceSuccess name="gate C1">
-          <RunGate name="C1" gate_id="C1" budget_s="60" has_check="false"/>
+          <RunGate name="C1" gate_id="C1" budget_s="60" has_check="true"/>
         </ForceSuccess>
         <IsStageGreen name="identity green" stage="identity" gates="C1"/>
       </Sequence>

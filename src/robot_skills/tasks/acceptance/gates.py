@@ -292,7 +292,13 @@ STATION = _gates("station", "station", [
 
 # ---- cell (base; children: stations / arms) -------------------------------------------------------------------------
 CELL = _gates("cell", "cell", [
-    ("C1", "Every device of the system/wiring description present", "identity", None,
+    # WHY a check now (2026-12-10, lane "Pilot cell M1 · gate C1 on a whole-deployment twin"): driver_moteus runs the pilot
+    # cell's devices of record, each on its twin in its typed robot_components component, in ONE like_keras Deployment and
+    # matches each one's identity + readback against the record; its unplugged-belt control turns C1 red. The target is
+    # unchanged (draft); a real run still needs a real-hardware driver for every device.
+    ("C1", "Every device of the system/wiring description present", "identity",
+     "driver_moteus.pilot_cell_acceptance (bam_fb_pilot_nov_28_2026 on a whole-deployment twin: identity + readback per "
+     "device through one like_keras Deployment)",
      "cameras, belts, PCs all answer", "his", "in_place", "auto", 60, "unplug one belt drive"),
     ("C2", "Whole cell to READY from cold", "bringup", "robot_skills tree PreflightCheck per station + cell PLC",
      "READY from cold", "his", "in_place", "auto", 600, "leave one station unhomed"),
