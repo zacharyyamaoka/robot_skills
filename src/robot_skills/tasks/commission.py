@@ -71,6 +71,12 @@ class BringUp:
     slow_fit: bool = False
     slow_fit_ripple_per_rad: tuple[float, ...] = ()
     home_ripple_per_rad: tuple[float, ...] = ()
+    # WHY (2026-12-11, the realistic-twin bring-up on the real joint's measured friction): the probe's estimate can sit 2-3 deg off
+    # the bottom, so its +-8.5 deg sweep, after following lag and trim, leaves the bottom near the covered edge; the stock zero
+    # crossing's refinement window then shrinks to +-2 deg, under the 7.2 deg rotor ripple, and the line runs off (copy 5: 153 deg).
+    # `home_recentre_edge_deg`: when the sweep's own sine estimate is within this of the covered edge (or the sweep refused),
+    # move there and sweep once more (None: never).
+    home_recentre_edge_deg: float | None = None
     verify: Any = None
     friction_feedforward: bool = False
 
@@ -118,6 +124,7 @@ def _real_can11() -> BringUp:
         # WHY the homing reads the same ripple (2026-12-11, the realistic-twin bring-up test): without it the sweep's zero crossing
         # was 0.14-0.41 deg off the hidden bottom on 3 of 6 copies; the ripple is a torque at the crossing a line reads as gravity
         home_ripple_per_rad=(50.0,),
+        home_recentre_edge_deg=3.0,
         verify=VerifyPendulum(targets_deg=(-8.0, 8.0, 0.0), move_s=3.2, dwell_s=2.5, hold_window_s=1.0, approach_rad_s=5.0 * DEG,
                               stiffness_nm_rad=ENVELOPE_STIFFNESS_NM_RAD, damping_nm_s_rad=6.257, max_effort_nm=ENVELOPE_CAP_NM,
                               settle_measure="position"),
@@ -304,6 +311,15 @@ def home_unit(door: Any) -> tuple[bool, str]:
     run = door.run(skill(None, config, None))
     result = getattr(run, "result", None)
     zeros = dict(getattr(result, "zeros", None) or {})
+    recentre = sweep_off_centre(zeros.get(joint), settings.home_recentre_edge_deg) if settings.centre is not None else None
+    if recentre is not None:
+        here = float(door.read().position[0])
+        moved = door.run(_move_to(door, joint, recentre - here, settings))
+        if getattr(moved, "status", None) != "done":
+            return False, f"HomePendulum: the move to the sweep's estimate ended {getattr(moved, 'status', None)}"
+        run = door.run(skill(None, config, None))
+        result = getattr(run, "result", None)
+        zeros = dict(getattr(result, "zeros", None) or {})
     if getattr(run, "status", None) != "done" or joint not in zeros:
         return False, f"HomePendulum: the homing ended {getattr(run, 'status', None)}: {getattr(result, 'reason', '')}"
     report = zeros[joint]
@@ -341,6 +357,34 @@ def home_unit(door: Any) -> tuple[bool, str]:
     u.write(door.calibration_folder, record)
     probed = f"; the probe {probe.reason}, {math.degrees(disagreement):.2f} deg from the sweep's" if probe is not None else ""
     return True, f"HomePendulum: bottom at {math.degrees(bottom):+.3f} deg on the board, zero generation {generation}{probed}"
+
+
+def sweep_off_centre(report: Any, edge_deg: float | None) -> float | None:
+    """Where to re-run a homing sweep (board rad), or None: the sweep's own sine estimate of the bottom when it sits within
+    `edge_deg` of the covered angles' edge, or the sweep refused with that estimate still inside them (BringUp's WHY)."""
+    if edge_deg is None or report is None:
+        return None
+    sweep = dict(getattr(report, "sweep", None) or {})
+    sine, covered = sweep.get("sine_bottom_rad"), sweep.get("covered_deg")
+    if sine is None or covered is None or not math.isfinite(float(sine)):
+        return None
+    lo, hi = (float(c) * DEG for c in covered)
+    sine = float(sine)
+    if not lo < sine < hi:
+        return None
+    near_edge = min(sine - lo, hi - sine) < float(edge_deg) * DEG
+    return sine if (near_edge or bool(getattr(report, "refused", ""))) else None
+
+
+def _move_to(door: Any, joint: str, distance: float, settings: BringUp):
+    from robot_msgs.control import JointCommandSequence  # noqa: PLC0415
+    from robot_msgs.control.helpers import move_by, step  # noqa: PLC0415
+
+    centre = _capped(settings.centre, door)
+    return JointCommandSequence(name=f"home {joint}: to the sweep's estimate", steps=[step(
+        "Move to the sweep's estimated bottom", move_by(joint, distance, centre.move_speed_deg_s * DEG, centre.max_effort_nm,
+                                                        stiffness=centre.stiffness_nm_rad, damping=centre.damping_nm_s_rad,
+                                                        tolerance=centre.track_deg * DEG, name="recentre"))])
 
 
 def centre_unit(door: Any, settings: BringUp):
