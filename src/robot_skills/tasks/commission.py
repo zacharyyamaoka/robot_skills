@@ -25,8 +25,10 @@ WHY Verify runs only after a calibration: it checks the fitted values in use; a 
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -41,6 +43,94 @@ TREE = "CommissionPendulum"
 # torque-sensing offset is refused from about 0.21 N.m (a 0.3 N.m offset homes 2.82 deg off, docs/homing-proof.md), not from
 # about 0.05 N.m. The fix that keeps both is a release model that knows the friction (robot_msgs zero_crossing.release_zero).
 HOME_AGREE_DEG = 2.0
+DEG = math.pi / 180.0
+
+
+# ------------------------------------------------------------------------------------------------ which steps
+
+
+@dataclass(frozen=True)
+class BringUp:
+    """Which homing, calibration and check a bring-up runs: the tree is the same, its steps' settings are these.
+
+    - `centre`: a `CentrePendulum` probe run before homing (None: none). `home`: the `HomePendulumBottom` (None: the landed one,
+      releases cross-checked within HOME_AGREE_DEG). `probe_agree_deg`: how far the homing's zero may sit from the probe's
+      estimate (a sanity check: the estimate leans on the nominal gravity).
+    - `calibrate`: the sweep plan (`CalibratePendulum` or `SlowCalibratePendulum`). `slow_fit`: fit with
+      tasks/pendulum_slow_fit.py and record gravity + Coulomb only (WHY: the real joint's net viscous slope is negative below
+      8 deg/s, a Stribeck effect a model must not carry above it; wave 3's record decision).
+    - `verify`: the `VerifyPendulum`. `friction_feedforward`: feed the recorded Coulomb friction forward on the plan's speed.
+    - every cap is also held under the door's own `description["effort_cap_nm"]` (a door's cap is never raised)."""
+
+    name: str = "landed"
+    centre: Any = None
+    home: Any = None
+    probe_agree_deg: float = 3.0
+    calibrate: Any = None
+    slow_fit: bool = False
+    verify: Any = None
+    friction_feedforward: bool = False
+
+    def __post_init__(self) -> None:
+        from robot_skills.skills.calibrate.pendulum import CalibratePendulum  # noqa: PLC0415
+        from robot_skills.skills.calibrate.pendulum_verify import VerifyPendulum  # noqa: PLC0415
+
+        if self.calibrate is None:
+            object.__setattr__(self, "calibrate", CalibratePendulum())
+        if self.verify is None:
+            object.__setattr__(self, "verify", VerifyPendulum())
+
+
+def _real_can11() -> BringUp:
+    """The real CAN 11 joint's bring-up: every step inside its proven-quiet envelope (+-10 deg of the bottom, <= 10 deg/s,
+    <= 254.648 N.m/rad with 6.257 N.m.s/rad, a 4 N.m cap; the 2026-12-10 gain ladder and wave 3's friction run).
+
+    WHY each setting (Milestone 2 wave 4, 2026-12-11):
+    - homing: no releases (a limp release from inside the envelope never swings: the friction band is 10.9 deg) and no define
+      (the zero lives in the homed record); a +-1.5 deg probe about the rest first, so the sweep is +-8.5 deg about the
+      estimated bottom instead of +-20 deg about the rest. The board's own gains hold it (the session's 254.6 N.m/rad).
+    - calibration: SlowCalibratePendulum (+-9.6 deg, 3 / 5 / 8 deg/s), fit_slow_sweep, gravity + Coulomb recorded.
+    - verify: -8, +8, 0 deg; 16 deg in 3.2 s peaks at 9.4 deg/s (minimum jerk: 1.875 x the mean); the approach at most
+      5 deg/s mean; holds judged over their last second, at rest by position spread; gravity + Coulomb fed forward."""
+    from robot_skills.skills.calibrate.pendulum_slow import (  # noqa: PLC0415
+        ENVELOPE_CAP_NM, ENVELOPE_STIFFNESS_NM_RAD, SlowCalibratePendulum)
+    from robot_skills.skills.calibrate.pendulum_verify import VerifyPendulum  # noqa: PLC0415
+    from robot_skills.skills.home.pendulum import HomePendulumBottom  # noqa: PLC0415
+    from robot_skills.skills.home.pendulum_centre import CentrePendulum  # noqa: PLC0415
+
+    return BringUp(
+        name="real CAN 11 envelope",
+        # WHY the envelope's PD on the probe and not the board's own: the probe reads gravity from the torque the PD needs, so the
+        # joint must follow it; a soft board PD (the twin of record's) lets a joint resting in its friction band stay stuck
+        centre=CentrePendulum(probe_deg=1.5, speed_deg_s=1.0, move_speed_deg_s=3.0, max_effort_nm=ENVELOPE_CAP_NM,
+                              stiffness_nm_rad=ENVELOPE_STIFFNESS_NM_RAD, damping_nm_s_rad=6.257),
+        home=HomePendulumBottom(hang=False, sweep_deg=8.5, speed_deg_s=2.0, move_speed_deg_s=5.0, max_effort_nm=ENVELOPE_CAP_NM,
+                                agree_deg=None, bottom_reads_rad=None, track_deg=3.0, trim_deg=2.0),
+        calibrate=SlowCalibratePendulum(max_effort_nm=ENVELOPE_CAP_NM),
+        slow_fit=True,
+        verify=VerifyPendulum(targets_deg=(-8.0, 8.0, 0.0), move_s=3.2, dwell_s=2.5, hold_window_s=1.0, approach_rad_s=5.0 * DEG,
+                              stiffness_nm_rad=ENVELOPE_STIFFNESS_NM_RAD, damping_nm_s_rad=6.257, max_effort_nm=ENVELOPE_CAP_NM,
+                              settle_measure="position"),
+        friction_feedforward=True,
+    )
+
+
+TWIN = BringUp()
+REAL_CAN11 = _real_can11()
+
+
+def bring_up_of(door: Any) -> BringUp:
+    """The door's `bring_up` (a door opts in; ruler v2's door and the twin example do not), else the landed steps."""
+    chosen = getattr(door, "bring_up", None)
+    return chosen if isinstance(chosen, BringUp) else TWIN
+
+
+def _capped(plan: Any, door: Any) -> Any:
+    """`plan` with its max_effort_nm held under the door's own cap (description["effort_cap_nm"]), never raised."""
+    cap = float(getattr(door, "description", {}).get("effort_cap_nm", math.inf))
+    if hasattr(plan, "max_effort_nm") and math.isfinite(cap) and plan.max_effort_nm > cap:
+        return dataclasses.replace(plan, max_effort_nm=cap)
+    return plan
 
 
 # ------------------------------------------------------------------------------------------------ the driver
@@ -57,6 +147,7 @@ class PendulumBringUp:
         self.actions: list[str] = []
         self.last_error = ""
         self.why: list[str] = []   # every check that said no, in order: why each action ran
+        self.said: list[str] = []  # every action's own words, in order (its verdict numbers)
         self.identified: dict[str, float] | None = None   # IdentifyPendulum's values, recorded once VerifyPendulum passes
 
     def clock_s(self) -> float:
@@ -84,7 +175,7 @@ def commission(door: Any, *, repo: str | Path | None = None, tree: str = TREE, e
     because = f" ({'; '.join(driver.why)})" if driver.why else ""
     reason = ("ready: " + (", ".join(driver.actions) + " ran" + because if driver.actions else "every record fresh, nothing to do")
               if ready else f"not ready: {driver.last_error or bt.result}{because}")
-    return {"ready": ready, "reason": reason, "actions": list(driver.actions)}
+    return {"ready": ready, "reason": reason, "actions": list(driver.actions), "said": list(driver.said)}
 
 
 # ------------------------------------------------------------------------------------------------ records
@@ -191,8 +282,15 @@ def home_unit(door: Any) -> tuple[bool, str]:
 
     u = _u()
     joint = joint_of(door)
+    settings = bring_up_of(door)
     config = SimpleNamespace(name=f"{door.description.get('robot', 'pendulum')}", joints=SimpleNamespace(names=(joint,)))
-    skill = HomePendulumBottom(bottom_reads_rad=None, agree_deg=HOME_AGREE_DEG)
+    probe = None
+    if settings.centre is not None:
+        probe = centre_unit(door, settings)
+        if not probe.ok:
+            return False, f"HomePendulum: the centre probe refused: {probe.reason}"
+    skill = _capped(settings.home if settings.home is not None else HomePendulumBottom(bottom_reads_rad=None, agree_deg=HOME_AGREE_DEG),
+                    door)
     run = door.run(skill(None, config, None))
     result = getattr(run, "result", None)
     zeros = dict(getattr(result, "zeros", None) or {})
@@ -201,18 +299,52 @@ def home_unit(door: Any) -> tuple[bool, str]:
     report = zeros[joint]
     if getattr(report, "refused", "") or not math.isfinite(float(report.zero)):
         return False, f"HomePendulum: the homing refused: {report.refused}"
+    disagreement = abs(float(getattr(report, "disagreement", math.nan)))
+    if probe is not None:
+        # WHY the probe's estimate as the cross-check when there are no releases: it is an independent reading of the same
+        # bottom (a gravity torque at the rest, against the sweep's zero crossing); a large gap says one of them is wrong
+        disagreement = abs(float(report.zero) - probe.bottom_rad)
+        if math.degrees(disagreement) > settings.probe_agree_deg:
+            return False, (f"HomePendulum: the sweep's bottom {math.degrees(float(report.zero)):+.3f} deg and the probe's "
+                           f"{math.degrees(probe.bottom_rad):+.3f} deg disagree by more than {settings.probe_agree_deg:g} deg")
     last = u.load_latest(door.calibration_folder, u.HomedRecord).record
     generation = (last.zero_generation + 1) if last is not None and last.unit == door.unit else 1
     # the spread is how far the releases' bottom sat from the sweep's: how well the zero repeated, never its error
-    spread = abs(float(getattr(report, "disagreement", math.nan)))
+    spread = disagreement
     record = u.HomedRecord(
         unit=door.unit, description_hash=door.description_hash, boot_id=door.boot_id, zero_generation=generation,
         homed_utc=_stamp(door),
         joints=(u.HomedJoint(joint, -float(report.zero), spread if math.isfinite(spread) else 0.0,
-                             "HomePendulumBottom: the zero of the mean of a slow up and down sweep, cross-checked by releases", 1),),
+                             "HomePendulumBottom: the zero of the mean of a slow up and down sweep, cross-checked by "
+                             + ("a probe of the gravity torque at the rest" if probe is not None else "releases"), 1),),
         source_run=_run_id("home", door))
     u.write(door.calibration_folder, record)
-    return True, f"HomePendulum: bottom at {math.degrees(float(report.zero)):+.3f} deg on the board, zero generation {generation}"
+    probed = f"; the probe {probe.reason}, {math.degrees(disagreement):.2f} deg from the sweep's" if probe is not None else ""
+    return True, f"HomePendulum: bottom at {math.degrees(float(report.zero)):+.3f} deg on the board, zero generation {generation}{probed}"
+
+
+def centre_unit(door: Any, settings: BringUp):
+    """Run the centre probe, then move the joint to the estimated bottom (the homing sweep then runs about it). Board frame."""
+    from robot_msgs.control import JointCommandSequence  # noqa: PLC0415
+    from robot_msgs.control.helpers import move_by, step  # noqa: PLC0415
+
+    u = _u()
+    joint = joint_of(door)
+    centre = _capped(settings.centre, door)
+    gravity = float(nominal_of(door)[u.key(joint, u.GRAVITY_MOMENT)]) * standard_gravity(door)
+    found = centre.estimate(door.run(centre(joint)), joint, gravity_nm=gravity)
+    if not found.ok:
+        return found
+    here = float(door.read().position[0])
+    distance = found.bottom_rad - here
+    if abs(distance) > DEG * 0.05:
+        moved = door.run(JointCommandSequence(name=f"centre {joint}: to the estimated bottom", steps=[step(
+            "Move to the estimated bottom", move_by(joint, distance, centre.move_speed_deg_s * DEG, centre.max_effort_nm,
+                                                    stiffness=centre.stiffness_nm_rad, damping=centre.damping_nm_s_rad,
+                                                    tolerance=centre.track_deg * DEG, name="centre to bottom"))]))
+        if getattr(moved, "status", None) != "done":
+            return dataclasses.replace(found, ok=False, reason=f"the move to the estimated bottom ended {getattr(moved, 'status', None)}")
+    return found
 
 
 def fit_pendulum(legs, standard_gravity_m_s2: float) -> dict[str, float]:
@@ -247,26 +379,44 @@ def identify_values(door: Any) -> tuple[bool, str, dict[str, float] | None]:
     from robot_skills.skills.calibrate.pendulum import CalibratePendulum, sweep_legs  # noqa: PLC0415
 
     joint = joint_of(door)
+    settings = bring_up_of(door)
     try:
         zero, sign = _frame(door)
     except LookupError as error:
         return False, f"IdentifyPendulum: {error}", None
-    plan = CalibratePendulum()
-    run = door.run(plan(joint, zero_offset_rad=zero, joint_sign=sign, period_s=float(door.hardware.period_s),
-                        start_rad=_joint_angle(door, zero, sign)))
+    plan = _capped(settings.calibrate if settings.calibrate is not None else CalibratePendulum(), door)
+    try:
+        sequence = plan(joint, zero_offset_rad=zero, joint_sign=sign, period_s=float(door.hardware.period_s),
+                        start_rad=_joint_angle(door, zero, sign))
+    except ValueError as error:   # a slow plan refuses a start outside its envelope, named
+        return False, f"IdentifyPendulum: {error}", None
+    run = door.run(sequence)
     if getattr(run, "status", None) != "done":
         reason = getattr(getattr(run, "result", None), "reason", "")
         return False, f"IdentifyPendulum: the sweeps ended {getattr(run, 'status', None)}: {reason}", None
     try:
-        values = fit_pendulum(sweep_legs(plan, run, joint, zero_offset_rad=zero, joint_sign=sign), standard_gravity(door))
+        if settings.slow_fit:
+            from robot_skills.tasks.pendulum_slow_fit import fit_slow_sweep  # noqa: PLC0415
+
+            legs = sweep_legs(plan, run, joint, zero_offset_rad=zero, joint_sign=sign, band_share=plan.band_share)
+            fit = fit_slow_sweep(legs)
+            # WHY gravity and Coulomb only (BringUp.slow_fit's WHY): the net viscous slope is not a model value
+            values = {"gravity_moment": fit.gravity_nm / standard_gravity(door), "coulomb_friction": fit.coulomb_nm}
+            try:
+                door.last_fit = fit   # the full fit (intervals, offset, slope) for a caller's report; a frozen door keeps none
+            except AttributeError:
+                pass
+        else:
+            values = fit_pendulum(sweep_legs(plan, run, joint, zero_offset_rad=zero, joint_sign=sign), standard_gravity(door))
     except ValueError as error:
         return False, f"IdentifyPendulum: {error}", None
     bad = [name for name, value in values.items() if not (math.isfinite(value) and value > 0.0)]
     if bad:
         return False, f"IdentifyPendulum: the fit gave a non-physical {bad}: {values}", None
     g = values["gravity_moment"] * standard_gravity(door)
-    return True, (f"IdentifyPendulum: gravity {g:.3f} N.m at horizontal, Coulomb {values['coulomb_friction']:.3f} N.m, "
-                  f"viscous {values['viscous_friction']:.3f} N.m.s/rad"), values
+    viscous = (f", viscous {values['viscous_friction']:.3f} N.m.s/rad" if "viscous_friction" in values
+               else " (viscous not recorded: slow sweeps)")
+    return True, f"IdentifyPendulum: gravity {g:.3f} N.m at horizontal, Coulomb {values['coulomb_friction']:.3f} N.m{viscous}", values
 
 
 def write_calibration(door: Any, values: dict[str, float]) -> Path:
@@ -277,7 +427,10 @@ def write_calibration(door: Any, values: dict[str, float]) -> Path:
     record = u.CalibrationRecord(
         unit=door.unit, description_hash=door.description_hash, created_utc=_stamp(door),
         values={u.key(joint, name): u.FittedValue(value, u.UNITS[name], "identified", source, day) for name, value in values.items()},
-        source_run=source, note="constant-speed sweeps through the bottom, both ways, three speeds; sim2real.fit.feedforward")
+        source_run=source,
+        note=("constant-speed sweeps through the bottom, both ways, three speeds; sim2real.fit.feedforward" if "viscous_friction" in values
+              else "slow constant-speed sweeps inside the real joint's envelope (SlowCalibratePendulum, tasks.pendulum_slow_fit); "
+                   "gravity + Coulomb only: the net viscous slope below 8 deg/s is negative (Stribeck), never a model value"))
     return u.write(door.calibration_folder, record)
 
 
@@ -307,15 +460,19 @@ def verify_unit(door: Any, values: dict[str, float] | None = None) -> tuple[bool
     zero = float(params[u.key(joint, u.ENCODER_ZERO_OFFSET)])
     sign = float(params.get(u.key(joint, u.JOINT_SIGN), 1.0))
     moment = values["gravity_moment"] if values is not None else float(params[u.key(joint, u.GRAVITY_MOMENT)])
-    verify = VerifyPendulum()
+    settings = bring_up_of(door)
+    verify = _capped(settings.verify if settings.verify is not None else VerifyPendulum(), door)
+    coulomb = 0.0
+    if settings.friction_feedforward:
+        coulomb = values["coulomb_friction"] if values is not None else float(params[u.key(joint, u.COULOMB_FRICTION)])
     start = _joint_angle(door, zero, sign)
     run = door.run(verify(joint, zero_offset_rad=zero, gravity_nm=moment * standard_gravity(door), period_s=float(door.hardware.period_s),
-                          joint_sign=sign, start_rad=start))
+                          joint_sign=sign, start_rad=start, coulomb_nm=coulomb))
     verdict = verify.judge(run, joint, zero_offset_rad=zero, joint_sign=sign, start_rad=start)
     if verdict.passed and values is not None:
         write_calibration(door, values)
     return verdict.passed, f"VerifyPendulum: {verdict.reason}"
 
 
-__all__ = ["HOME_AGREE_DEG", "PendulumBringUp", "TREE", "TREES", "check_comms", "check_config", "commission", "fit_pendulum",
+__all__ = ["BringUp", "HOME_AGREE_DEG", "PendulumBringUp", "REAL_CAN11", "TREE", "TREES", "TWIN", "bring_up_of", "centre_unit", "check_comms", "check_config", "commission", "fit_pendulum",
            "home_unit", "identify_unit", "identify_values", "unit_state", "verify_unit", "write_calibration"]

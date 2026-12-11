@@ -22,6 +22,9 @@ def tick(blackboard, params):
         ok, reason = verify_unit(robot.door, robot.identified)
     except Exception as error:  # noqa: BLE001  (a step that raises failed, named; the tree says not ready)
         ok, reason = False, f"{ID}: raised {type(error).__name__}: {error}"
+    said = getattr(robot, "said", None)
+    if said is not None:
+        said.append(reason)
     if not ok:
         robot.last_error = reason
     return "SUCCESS" if ok else "FAILURE"

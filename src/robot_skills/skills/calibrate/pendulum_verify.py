@@ -52,7 +52,15 @@ class VerifyPendulum:
     - `dwell_s`: the rest at each target; the hold is judged over its last `hold_window_s`.
     - `hold_gate_deg`, `track_gate_deg`, `settled_rad_s`: the verdict's limits. WHY 0.1 and 0.25 deg: the ruler's gates
       (PEP 0001 section 3); a hold within 0.1 deg at rest, a move within 0.25 deg of its plan.
-    - `stiffness_nm_rad`, `damping_nm_s_rad`, `max_effort_nm`: the board's PD and the cap."""
+    - `stiffness_nm_rad`, `damping_nm_s_rad`, `max_effort_nm`: the board's PD and the cap.
+    - `settle_measure`: how "at rest" is judged over the hold window. "speed" (the default): every reading's speed at most
+      `settled_rad_s`. "position": the window's position spread over its length at most `settled_rad_s`. WHY "position" for
+      a real board (CAN 11, the homing's WHY): its per-tick speed is noise of sigma 0.33 deg/s, so a joint dead still on its
+      encoder (2 counts peak to peak) reads "moving" on its worst speed sample.
+    - `friction_band_rad_s`: the speed over which the Coulomb feed-forward (`coulomb_nm` in the call) blends in:
+      Fc tanh(plan speed / band). WHY on the PLAN's speed and zero at rest (Milestone 2 wave 3, the real CAN 11 joint): a
+      move that cancels friction arrives on its target, and friction then holds it there with no torque needed; a term on the
+      measured speed would close a loop through the bus delay."""
 
     targets_deg: tuple[float, ...] = (-10.0, 10.0, 0.0)
     move_s: float = 1.5
@@ -66,6 +74,8 @@ class VerifyPendulum:
     damping_nm_s_rad: float = 30.0
     max_effort_nm: float = 3.0
     follow_tolerance_deg: float = 1.0
+    settle_measure: str = "speed"
+    friction_band_rad_s: float = 0.002
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "targets_deg", tuple(float(v) for v in self.targets_deg))
@@ -78,6 +88,8 @@ class VerifyPendulum:
             value = float(getattr(self, name))
             if not (math.isfinite(value) and value > 0.0):
                 raise ValueError(f"VerifyPendulum.{name} must be finite and positive, got {value!r}")
+        if self.settle_measure not in ("speed", "position"):
+            raise ValueError(f"VerifyPendulum.settle_measure must be 'speed' or 'position', got {self.settle_measure!r}")
         if self.hold_window_s > self.dwell_s:
             raise ValueError("VerifyPendulum.hold_window_s must fit in dwell_s")
 
@@ -94,7 +106,8 @@ class VerifyPendulum:
         angle = a + (b - a) * (10 * s**3 - 15 * s**4 + 6 * s**5)
         speed = np.where(t <= move_s, (b - a) * (30 * s**2 - 60 * s**3 + 30 * s**4) / move_s, 0.0)
         zero, sign, gravity = frame["zero_offset_rad"], frame["joint_sign"], frame["gravity_nm"]
-        ff = np.clip(gravity * np.sin(angle), -self.max_effort_nm, self.max_effort_nm)
+        ff = gravity * np.sin(angle) + frame.get("coulomb_nm", 0.0) * np.tanh(speed / self.friction_band_rad_s)
+        ff = np.clip(ff, -self.max_effort_nm, self.max_effort_nm)
         n = len(t)
         return ServoCommandTrajectory(
             t=t, joint_names=(joint,), positions=((angle - zero) / sign).reshape(-1, 1), velocities=(speed / sign).reshape(-1, 1),
@@ -102,13 +115,15 @@ class VerifyPendulum:
             damping=np.full((n, 1), self.damping_nm_s_rad), max_effort=np.full((n, 1), self.max_effort_nm))
 
     def __call__(self, joint: str, *, zero_offset_rad: float, gravity_nm: float, period_s: float, joint_sign: float = 1.0,
-                 start_rad: float = 0.0) -> Any:
+                 start_rad: float = 0.0, coulomb_nm: float = 0.0) -> Any:
         """The check as one JointCommandSequence: approach the first target from `start_rad`, then move to each next one.
-        `gravity_nm` is the gravity torque at horizontal (gravity_moment x g) from the calibration record."""
+        `gravity_nm` is the gravity torque at horizontal (gravity_moment x g) from the calibration record; `coulomb_nm` the
+        Coulomb friction fed forward on the plan's speed (0: none, the landed check)."""
         from robot_msgs.control import JointCommandSequence  # noqa: PLC0415
         from robot_msgs.control.helpers import follow  # noqa: PLC0415
 
-        frame = {"zero_offset_rad": float(zero_offset_rad), "joint_sign": float(joint_sign), "gravity_nm": float(gravity_nm)}
+        frame = {"zero_offset_rad": float(zero_offset_rad), "joint_sign": float(joint_sign), "gravity_nm": float(gravity_nm),
+                 "coulomb_nm": float(coulomb_nm)}
         tolerance = self.follow_tolerance_deg * DEG
         steps: list = []
         here = float(start_rad)
@@ -162,7 +177,11 @@ class VerifyPendulum:
             if not window:
                 return VerifyVerdict(False, math.nan, math.nan, False, f"{name}: no reading in its hold window")
             hold_worst = max(hold_worst, max(abs(angle[i] - target) for i in window))
-            settled = settled and max(speed[i] for i in window) <= self.settled_rad_s
+            if self.settle_measure == "position":
+                spread = max(angle[i] for i in window) - min(angle[i] for i in window)
+                settled = settled and spread <= self.settled_rad_s * self.hold_window_s
+            else:
+                settled = settled and max(speed[i] for i in window) <= self.settled_rad_s
             if k:
                 for i, t in enumerate(stamps):
                     if begin <= t <= begin + move_s:
