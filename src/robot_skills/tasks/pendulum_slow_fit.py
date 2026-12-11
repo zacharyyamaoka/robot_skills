@@ -22,6 +22,13 @@ The model, at constant speed (board torque; `q` the joint angle from the zero th
 - The intervals are the estimator's (the covariance scaled by the residual's variance). Rows of one leg are not independent
   (the PD's ripple is slower than a sample), so read them as a lower bound; the spread over repeated runs is the honest one.
 
+- ROTOR RIPPLE (`ripple_per_rad`, sim2real PEP 0004): a torque periodic in the rotor angle (cogging, commutation) that the
+  sweep crosses a turn or two of reads partly as gravity, because inside +-6 deg sin q is a line and a ripple has a slope over
+  any window shorter than a few periods. On the real CAN 11 joint a ripple at 5 cycles per rotor turn (7.2 deg of output, up to
+  0.21 N.m, its phase moving from run to run) spread the landed fit's gravity 7.1 % over six runs. Each wavenumber given adds a
+  sin and a cos column (cycles per output radian x 2 pi), fitted per run: its phase is free, so the zero it is read in does not
+  matter. Gravity is still hypot of the first two columns.
+
 Layer: tasks/ (the fit is sim2real's, imported when called; a skill never imports sim2real: tests/test_layers.py).
 """
 
@@ -51,6 +58,7 @@ class SlowSweepFit:
     residual_rms_nm: float                  # RMS of every row's residual at the fit
     rows: int
     speeds_rad_s: tuple[float, ...]         # the mean measured |speed| of each leg
+    ripple_nm: tuple[tuple[float, float, float], ...] = ()   # (wavenumber per output rad, sin N.m, cos N.m) per ripple column pair
 
     def friction_at(self, speed_rad_s: float) -> float:
         """The friction torque (N.m, positive) a move at `speed_rad_s` meets, mean of the two directions."""
@@ -68,9 +76,10 @@ class SlowSweepFit:
         return asdict(self)
 
 
-def fit_slow_sweep(legs: Any) -> SlowSweepFit:
+def fit_slow_sweep(legs: Any, *, ripple_per_rad: tuple[float, ...] = ()) -> SlowSweepFit:
     """Gravity, the offset, and Coulomb + net viscous friction from sweep legs (`SweepLeg`: joint angle, board torque, the
-    leg's mean speed). Raises ValueError when the legs cannot carry the fit (one direction only, fewer than two speeds)."""
+    leg's mean speed). `ripple_per_rad`: wavenumbers (rad per output rad) of a position ripple fitted beside gravity (module
+    docstring). Raises ValueError when the legs cannot carry the fit (one direction only, fewer than two speeds)."""
     import numpy as np  # noqa: PLC0415
     from robot_msgs.trajectory import JointTrajectory  # noqa: PLC0415
     from sim2real.fit import feedforward  # noqa: PLC0415
@@ -92,13 +101,18 @@ def fit_slow_sweep(legs: Any) -> SlowSweepFit:
                                                     velocities=speed.reshape(n, 1), accelerations=np.zeros((n, 1)),
                                                     effort=effort.reshape(n, 1))
 
+    waves = tuple(float(w) for w in ripple_per_rad)
+
     def regressor(q: Any) -> Any:
         q = np.asarray(q, float)
-        return np.stack([np.sin(q), np.cos(q)], axis=-1)
+        columns = [np.sin(q), np.cos(q)]
+        for w in waves:
+            columns += [np.sin(w * q), np.cos(w * q)]
+        return np.stack(columns, axis=-1)
 
     found = feedforward.fit(measured, regressor)
     a, b = float(found.theta[0]), float(found.theta[1])       # torque = a sin q + b cos q = G sin(q - shift) + ...
-    (a_lo, a_hi), (b_lo, b_hi) = found.theta_ci95
+    (a_lo, a_hi), (b_lo, b_hi) = found.theta_ci95[0], found.theta_ci95[1]
     gravity = math.hypot(a, b)
     # WHY the interval of G is a's: b is at most a few percent of a inside the envelope, so dG = da to first order
     scale = gravity / a if a else 1.0
@@ -106,7 +120,10 @@ def fit_slow_sweep(legs: Any) -> SlowSweepFit:
     angles = np.concatenate([np.asarray(leg.angle_rad, float) for leg in legs])
     efforts = np.concatenate([np.asarray(leg.effort_nm, float) for leg in legs])
     speeds = np.concatenate([np.full(len(leg.t_s), leg.speed_rad_s) for leg in legs])
+    ripple = tuple((w, float(found.theta[2 + 2 * i]), float(found.theta[3 + 2 * i])) for i, w in enumerate(waves))
     model = a * np.sin(angles) + b * np.cos(angles) + np.sign(speeds) * coulomb + viscous * speeds
+    for w, sin_nm, cos_nm in ripple:
+        model = model + sin_nm * np.sin(w * angles) + cos_nm * np.cos(w * angles)
     return SlowSweepFit(
         gravity_nm=gravity, gravity_ci95_nm=(a_lo * scale, a_hi * scale),
         coulomb_nm=coulomb, coulomb_ci95_nm=tuple(found.coulomb_ci95[0]),
@@ -115,7 +132,7 @@ def fit_slow_sweep(legs: Any) -> SlowSweepFit:
         bottom_shift_rad=-math.atan2(b, a),
         coulomb_positive_nm=coulomb + b, coulomb_negative_nm=coulomb - b,
         residual_nm=float(found.residual_nm[0]), residual_rms_nm=float(np.sqrt(np.mean((efforts - model) ** 2))),
-        rows=int(found.rows), speeds_rad_s=tuple(abs(float(leg.speed_rad_s)) for leg in legs))
+        rows=int(found.rows), speeds_rad_s=tuple(abs(float(leg.speed_rad_s)) for leg in legs), ripple_nm=ripple)
 
 
 __all__ = ["SlowSweepFit", "fit_slow_sweep"]

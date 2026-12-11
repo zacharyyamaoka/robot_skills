@@ -58,7 +58,8 @@ class BringUp:
       estimate (a sanity check: the estimate leans on the nominal gravity).
     - `calibrate`: the sweep plan (`CalibratePendulum` or `SlowCalibratePendulum`). `slow_fit`: fit with
       tasks/pendulum_slow_fit.py and record gravity + Coulomb only (WHY: the real joint's net viscous slope is negative below
-      8 deg/s, a Stribeck effect a model must not carry above it; wave 3's record decision).
+      8 deg/s, a Stribeck effect a model must not carry above it; wave 3's record decision). `slow_fit_ripple_per_rad`: a
+      rotor ripple's wavenumbers the slow fit reads beside gravity (fit_slow_sweep's `ripple_per_rad`; none by default).
     - `verify`: the `VerifyPendulum`. `friction_feedforward`: feed the recorded Coulomb friction forward on the plan's speed.
     - every cap is also held under the door's own `description["effort_cap_nm"]` (a door's cap is never raised)."""
 
@@ -68,6 +69,7 @@ class BringUp:
     probe_agree_deg: float = 3.0
     calibrate: Any = None
     slow_fit: bool = False
+    slow_fit_ripple_per_rad: tuple[float, ...] = ()
     verify: Any = None
     friction_feedforward: bool = False
 
@@ -89,7 +91,9 @@ def _real_can11() -> BringUp:
     - homing: no releases (a limp release from inside the envelope never swings: the friction band is 10.9 deg) and no define
       (the zero lives in the homed record); a +-1.5 deg probe about the rest first, so the sweep is +-8.5 deg about the
       estimated bottom instead of +-20 deg about the rest. The board's own gains hold it (the session's 254.6 N.m/rad).
-    - calibration: SlowCalibratePendulum (+-9.6 deg, 3 / 5 / 8 deg/s), fit_slow_sweep, gravity + Coulomb recorded.
+    - calibration: SlowCalibratePendulum (+-9.6 deg, 3 / 5 / 8 deg/s), fit_slow_sweep, gravity + Coulomb recorded. The fit
+      reads the joint's rotor ripple at 5 cycles per rotor turn beside gravity (2026-12-11, sim2real PEP 0004): without it six
+      real calibrations spread 7.1 %; with it 1.2 %, and on the twin that reproduces the real spread it finds gravity within 2 %.
     - verify: -8, +8, 0 deg; 16 deg in 3.2 s peaks at 9.4 deg/s (minimum jerk: 1.875 x the mean); the approach at most
       5 deg/s mean; holds judged over their last second, at rest by position spread; gravity + Coulomb fed forward."""
     from robot_skills.skills.calibrate.pendulum_slow import (  # noqa: PLC0415
@@ -108,6 +112,8 @@ def _real_can11() -> BringUp:
                                 agree_deg=None, bottom_reads_rad=None, track_deg=3.0, trim_deg=2.0),
         calibrate=SlowCalibratePendulum(max_effort_nm=ENVELOPE_CAP_NM),
         slow_fit=True,
+        # WHY 50: 5 cycles per rotor turn on the 10:1 joint is 50 per output turn, i.e. 50 rad per output rad (PEP 0004's period scan)
+        slow_fit_ripple_per_rad=(50.0,),
         verify=VerifyPendulum(targets_deg=(-8.0, 8.0, 0.0), move_s=3.2, dwell_s=2.5, hold_window_s=1.0, approach_rad_s=5.0 * DEG,
                               stiffness_nm_rad=ENVELOPE_STIFFNESS_NM_RAD, damping_nm_s_rad=6.257, max_effort_nm=ENVELOPE_CAP_NM,
                               settle_measure="position"),
@@ -399,7 +405,7 @@ def identify_values(door: Any) -> tuple[bool, str, dict[str, float] | None]:
             from robot_skills.tasks.pendulum_slow_fit import fit_slow_sweep  # noqa: PLC0415
 
             legs = sweep_legs(plan, run, joint, zero_offset_rad=zero, joint_sign=sign, band_share=plan.band_share)
-            fit = fit_slow_sweep(legs)
+            fit = fit_slow_sweep(legs, ripple_per_rad=settings.slow_fit_ripple_per_rad)
             # WHY gravity and Coulomb only (BringUp.slow_fit's WHY): the net viscous slope is not a model value
             values = {"gravity_moment": fit.gravity_nm / standard_gravity(door), "coulomb_friction": fit.coulomb_nm}
             try:
