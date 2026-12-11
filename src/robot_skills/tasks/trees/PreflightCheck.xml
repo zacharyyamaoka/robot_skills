@@ -36,6 +36,14 @@
         </Sequence>
       </Fallback>
       <SubTree ID="EnsureCalibrated" _autoremap="true"/>
+      <!-- The known reboot has invalidated homing, scene and electrical state. Acknowledge before homing,
+           so a second reboot during homing, scanning or the ramp stays visible to the live detector. -->
+      <Fallback name="AcknowledgeInvalidatedReferences">
+        <Inverter name="FlagNotSet">
+          <IsPowerCycleFlagSet/>
+        </Inverter>
+        <ClearPowerCycleFlag/>
+      </Fallback>
       <SubTree ID="EnsureHomed" _autoremap="true"/>
       <Fallback name="EnsureCameraCalibrated">
         <Inverter name="ScriptSkipsCamera">
@@ -75,12 +83,6 @@
           <SubTree ID="WarmUpSpeedRamp" _autoremap="true"/>
           <SetElectricalChecked/>
         </Sequence>
-      </Fallback>
-      <Fallback name="LowerFlagOnceCaughtUp">
-        <Inverter name="FlagNotSet">
-          <IsPowerCycleFlagSet/>
-        </Inverter>
-        <ClearPowerCycleFlag/>
       </Fallback>
     </Sequence>
   </BehaviorTree>

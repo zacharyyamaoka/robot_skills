@@ -52,7 +52,14 @@ def tick(blackboard, params):
     robot = params.get("robot")
     if robot is None:
         return "SUCCESS"
+    from robot_skills.skills.leaves.verify_collision_scene import scene_reference_current
+
+    verified = blackboard.get("verified_collision_scene")
+    if verified and not scene_reference_current(blackboard, robot):
+        return "FAILURE"
     result = robot.execute_joint_trajectory(name, factor)
+    if verified and not scene_reference_current(blackboard, robot):
+        return "FAILURE"
     for key in MEASURED:
         blackboard.pop(key, None)
         if result.get(key) is not None:

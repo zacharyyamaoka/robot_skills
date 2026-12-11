@@ -102,7 +102,7 @@ def test_power_cycle_rehomes_reramps_and_skips_recovery():
         raise RuntimeError("tripped")
     arm = Arm(power_cycled=True)
     with preflight(arm, "arm") as run:
-        assert run.ran == ("ClearElectricalChecked", "ClearHomed", "ClearFaulted", "Home", *RAMP, "ClearPowerCycleFlag")
+        assert run.ran == ("ClearElectricalChecked", "ClearHomed", "ClearFaulted", "ClearPowerCycleFlag", "Home", *RAMP)
     assert ("recover",) not in arm.calls
 
 
@@ -206,3 +206,36 @@ def test_mark_leaves_a_note_for_the_next_launch():
         run.mark(electrical_checked=False)
         assert run.speed == 0.1
     assert bb()["electrical_checked"] is False
+
+
+
+def test_cold_scene_is_verified_after_rehoming_before_each_warmup():
+    arm = Arm(power_cycled=True)
+    with preflight(arm, "arm", scene_id="cell:7") as run:
+        assert run.blackboard["verified_collision_scene"] == "cell:7"
+    assert kinds(arm).index("acknowledge") < kinds(arm).index("home") < kinds(arm).index("verify") < kinds(arm).index("execute")
+
+
+def test_missing_cold_boot_observation_cannot_clear_scene():
+    arm = Arm(power_cycled=True)
+    def unknown_after_ack():
+        arm.detect_power_cycle = lambda: None
+    arm.acknowledge_power_cycle = unknown_after_ack
+    with pytest.raises(NotReady), preflight(arm, "arm", scene_id="cell:7"):
+        pytest.fail("missing power observation")
+    assert "verified_collision_scene" not in bb()
+    assert "execute" not in kinds(arm)
+
+
+def test_reboot_between_verification_and_motion_invalidates_scene():
+    arm = Arm(power_cycled=True)
+    def verify(scene):
+        replies = iter([False, True])
+        arm.detect_power_cycle = lambda: next(replies, True)
+        return True
+    arm.verify_collision_scene = verify
+    with pytest.raises(NotReady), preflight(arm, "arm", scene_id="cell:7"):
+        pytest.fail("stale scene at entry to the warmup")
+    assert "verified_collision_scene" not in bb()
+    assert bb()["homed"] is False and bb()["electrical_checked"] is False
+    assert "execute" not in kinds(arm)
