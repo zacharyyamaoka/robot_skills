@@ -15,7 +15,11 @@ runs (centre probe, homing sweep, slow calibration, verify, warm restart) must p
 
 The realistic plant per copy (each copy = one of the six real runs): the twin of record + that run's measured k = 5 ripple
 (amplitude and phase, PEP 0004 `ripple_of`) + the measured torque-reading noise (white, per read); hidden gravity spread
-0.92-1.08 of record; hidden zero, friction and viscous from the example's per-seed draw; a start inside the friction band.
+0.92-1.08 of record; hidden zero and viscous from the example's per-seed draw; a start inside the friction band.
+PLANT CHANGE (2026-12-11, after wave 6's run, named in the hand-off): the friction is now the real joint's MEASURED curve (sim2real
+PEP 0004 `ripple_noise_friction`, `with_measured_friction`: 0.7565 / 0.7417 / 0.7195 N.m at 3 / 5 / 8 deg/s, weakening with speed),
+hidden per copy at FRICTION_SCALES (about +-10 %), in place of the twin of record's LuGre (0.60 rising to 0.75 above 17 deg/s),
+which the real joint does not have. Gates unchanged; one Coulomb gate added (below).
 
 The gates, stated before the run (frozen; this file is the ruler):
 - every copy reaches READY cold with HomePendulum, IdentifyPendulum, VerifyPendulum, every command inside the real envelope
@@ -42,6 +46,7 @@ from test_commission_real_profile import CAP_NM, COLD, GAIN_NM_RAD, JOINT_LIMIT_
 DEG = math.pi / 180.0
 GRAVITY_SCALES = (0.92, 1.06, 0.97, 1.03, 0.95, 1.08)       # sim2real PEP 0004's realistic copies' spread (test_calibrate_pendulum_ripple)
 STARTS_DEG = (7.5, -9.0, 2.0, -4.0, 5.0, -6.5)               # inside the real friction band (+-10.9 deg)
+FRICTION_SCALES = (0.92, 1.07, 0.95, 1.10, 0.90, 1.04)       # hidden friction around the measured curve, about +-10 %
 SEED0 = 40
 ZERO_GATE_DEG, GRAVITY_GATE, COULOMB_GATE, HOLD_GATE_DEG, TRACK_GATE_DEG = 0.1, 0.02, 0.10, 0.1, 0.25
 
@@ -79,9 +84,10 @@ def copy_run(copy: int) -> dict:
     ex = example()
     record_twin, original = ex.twin_of_record, ex.hidden_values
     ripple = spread.ripple_of(data["measured"], data["real_runs"][copy])
-    ex.twin_of_record = lambda: dataclasses.replace(record_twin(), torque_ripple=ripple)
+    ex.twin_of_record = lambda: spread.with_measured_friction(dataclasses.replace(record_twin(), torque_ripple=ripple))
     ex.hidden_values = lambda s: dataclasses.replace(original(s), start_rad=STARTS_DEG[copy] * DEG,
-                                                      reboot_start_rad=STARTS_DEG[copy] * DEG, gravity_scale=GRAVITY_SCALES[copy])
+                                                      reboot_start_rad=STARTS_DEG[copy] * DEG, gravity_scale=GRAVITY_SCALES[copy],
+                                                      friction_scale=FRICTION_SCALES[copy])
     twin = ex.TwinPendulum(SEED0 + copy)
     twin.bring_up = REAL_CAN11
     watching = Watching(NoisyReading(twin.hardware, data["measured"]["reading_noise_nm"], seed=2000 + copy), twin)
@@ -98,6 +104,11 @@ def copy_run(copy: int) -> dict:
             out["zero_error_deg"] = math.degrees(ex.wrap(zero - hidden[u.key(ex.JOINT, u.ENCODER_ZERO_OFFSET)]))
         if state.calibrated:
             values = state.calibration_record.values
+            speeds = tuple(REAL_CAN11.calibrate.speeds_deg_s)
+            sweep_coulomb = spread.coulomb_at_sweep_speeds(twin.twin, speeds)
+            got_coulomb = values[u.key(ex.JOINT, u.COULOMB_FRICTION)].value
+            out["coulomb_at_sweep_error"] = (got_coulomb - sweep_coulomb) / sweep_coulomb
+            out["coulomb_found_nm"], out["coulomb_hidden_at_sweep_nm"] = got_coulomb, sweep_coulomb
             for name, key in (("gravity", u.GRAVITY_MOMENT), ("coulomb", u.COULOMB_FRICTION)):
                 got, true = values[u.key(ex.JOINT, key)].value, hidden[u.key(ex.JOINT, key)]
                 out[f"{name}_error"] = (got - true) / true
@@ -170,3 +181,11 @@ def test_the_verify_verdict_holds_and_tracks_within_the_gates(copies):
 def test_a_warm_restart_sends_no_command(copies):
     for copy in copies:
         assert copy["warm_ready"] and copy["warm_actions"] == [] and copy["warm_writes"] == 0, copy
+
+
+def test_coulomb_meets_ruler_v2s_gate_against_the_friction_the_sweeps_meet(copies):
+    """ADDED 2026-12-11, before any code change: the record's Coulomb within 10 % of the HIDDEN twin's friction line at the
+    bring-up's own sweep speeds (sim2real `coulomb_at_sweep_speeds`: what the record and the feed-forward use, inside the
+    envelope), not the LuGre asymptote the envelope cannot excite (the strict xfail above). Same 10 % as ruler v2."""
+    for copy in copies:
+        assert abs(copy["coulomb_at_sweep_error"]) <= COULOMB_GATE, copy
