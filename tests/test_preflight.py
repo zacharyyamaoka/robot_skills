@@ -239,3 +239,13 @@ def test_reboot_between_verification_and_motion_invalidates_scene():
     assert "verified_collision_scene" not in bb()
     assert bb()["homed"] is False and bb()["electrical_checked"] is False
     assert "execute" not in kinds(arm)
+
+
+
+def test_new_scene_revision_before_motion_expires_previous_voltage_and_clearance():
+    from robot_skills.skills.leaves.execute_joint_trajectory import tick
+
+    arm = Arm()
+    board = dict(verified_collision_scene="old", collision_scene_id="new", peak_bus_voltage_v=24.0)
+    assert tick(board, {"robot": arm, "trajectory": "warmup_pick_place"}) == "FAILURE"
+    assert not arm.calls and "verified_collision_scene" not in board and "peak_bus_voltage_v" not in board
