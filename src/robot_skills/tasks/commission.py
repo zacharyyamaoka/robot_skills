@@ -70,6 +70,7 @@ class BringUp:
     calibrate: Any = None
     slow_fit: bool = False
     slow_fit_ripple_per_rad: tuple[float, ...] = ()
+    home_ripple_per_rad: tuple[float, ...] = ()
     verify: Any = None
     friction_feedforward: bool = False
 
@@ -114,6 +115,9 @@ def _real_can11() -> BringUp:
         slow_fit=True,
         # WHY 50: 5 cycles per rotor turn on the 10:1 joint is 50 per output turn, i.e. 50 rad per output rad (PEP 0004's period scan)
         slow_fit_ripple_per_rad=(50.0,),
+        # WHY the homing reads the same ripple (2026-12-11, the realistic-twin bring-up test): without it the sweep's zero crossing
+        # was 0.14-0.41 deg off the hidden bottom on 3 of 6 copies; the ripple is a torque at the crossing a line reads as gravity
+        home_ripple_per_rad=(50.0,),
         verify=VerifyPendulum(targets_deg=(-8.0, 8.0, 0.0), move_s=3.2, dwell_s=2.5, hold_window_s=1.0, approach_rad_s=5.0 * DEG,
                               stiffness_nm_rad=ENVELOPE_STIFFNESS_NM_RAD, damping_nm_s_rad=6.257, max_effort_nm=ENVELOPE_CAP_NM,
                               settle_measure="position"),
@@ -305,13 +309,23 @@ def home_unit(door: Any) -> tuple[bool, str]:
     report = zeros[joint]
     if getattr(report, "refused", "") or not math.isfinite(float(report.zero)):
         return False, f"HomePendulum: the homing refused: {report.refused}"
+    bottom = float(report.zero)
+    if settings.home_ripple_per_rad:
+        from robot_skills.skills.home.pendulum import ripple_aware_bottom  # noqa: PLC0415
+
+        refined = ripple_aware_bottom(run, joint, settings.home_ripple_per_rad, near_rad=bottom,
+                                      trim_rad=float(getattr(skill, "trim_deg", 2.0)) * DEG)
+        if not math.isfinite(refined) or abs(refined - bottom) > float(getattr(skill, "zero_window_deg", 8.0)) * DEG:
+            return False, (f"HomePendulum: the ripple-aware bottom fit failed ({math.degrees(refined):+.3f} deg against the zero "
+                           f"crossing's {math.degrees(bottom):+.3f} deg)")
+        bottom = refined
     disagreement = abs(float(getattr(report, "disagreement", math.nan)))
     if probe is not None:
         # WHY the probe's estimate as the cross-check when there are no releases: it is an independent reading of the same
         # bottom (a gravity torque at the rest, against the sweep's zero crossing); a large gap says one of them is wrong
-        disagreement = abs(float(report.zero) - probe.bottom_rad)
+        disagreement = abs(bottom - probe.bottom_rad)
         if math.degrees(disagreement) > settings.probe_agree_deg:
-            return False, (f"HomePendulum: the sweep's bottom {math.degrees(float(report.zero)):+.3f} deg and the probe's "
+            return False, (f"HomePendulum: the sweep's bottom {math.degrees(bottom):+.3f} deg and the probe's "
                            f"{math.degrees(probe.bottom_rad):+.3f} deg disagree by more than {settings.probe_agree_deg:g} deg")
     last = u.load_latest(door.calibration_folder, u.HomedRecord).record
     generation = (last.zero_generation + 1) if last is not None and last.unit == door.unit else 1
@@ -320,13 +334,13 @@ def home_unit(door: Any) -> tuple[bool, str]:
     record = u.HomedRecord(
         unit=door.unit, description_hash=door.description_hash, boot_id=door.boot_id, zero_generation=generation,
         homed_utc=_stamp(door),
-        joints=(u.HomedJoint(joint, -float(report.zero), spread if math.isfinite(spread) else 0.0,
+        joints=(u.HomedJoint(joint, -bottom, spread if math.isfinite(spread) else 0.0,
                              "HomePendulumBottom: the zero of the mean of a slow up and down sweep, cross-checked by "
                              + ("a probe of the gravity torque at the rest" if probe is not None else "releases"), 1),),
         source_run=_run_id("home", door))
     u.write(door.calibration_folder, record)
     probed = f"; the probe {probe.reason}, {math.degrees(disagreement):.2f} deg from the sweep's" if probe is not None else ""
-    return True, f"HomePendulum: bottom at {math.degrees(float(report.zero)):+.3f} deg on the board, zero generation {generation}{probed}"
+    return True, f"HomePendulum: bottom at {math.degrees(bottom):+.3f} deg on the board, zero generation {generation}{probed}"
 
 
 def centre_unit(door: Any, settings: BringUp):

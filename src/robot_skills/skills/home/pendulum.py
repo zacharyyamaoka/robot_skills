@@ -223,4 +223,50 @@ def servo_values(description: Any, parameters: Any = None) -> dict[str, float]:
     return out
 
 
-__all__ = ["HomePendulumBottom", "release_steps", "servo_values"]
+def ripple_aware_bottom(run: Any, joint: str, ripple_per_rad: tuple[float, ...], *, near_rad: float, trim_rad: float) -> float:
+    """The bottom from the homing sweep's two slow legs, reading a rotor ripple beside gravity (board frame; nan if it cannot).
+
+    torque = c1 sin(q - near) + c2 cos(q - near) + f sign(v) + sum_k (a_k sin(k q) + b_k cos(k q)), every row of both legs with
+    `trim_rad` of travel dropped at each end; the bottom is near + atan2(-c2, c1). WHY (Milestone 2, 2026-12-11): on the twin that
+    reproduces the real CAN 11 joint's rotor ripple (sim2real PEP 0004: 5 cycles per rotor turn, up to 0.21 N.m) the sweep's
+    ZeroCrossing, a line through the mean curve's zero, read the bottom up to 0.41 deg off (gate 0.1 deg): the ripple is a torque
+    at the crossing that a line cannot tell from gravity. Fitted per run, its phase is free. Symmetric friction is the sign(v)
+    column; an asymmetry would still read as a bottom shift, exactly as it does for ZeroCrossing (a small sweep cannot split them)."""
+    import numpy as np  # noqa: PLC0415
+
+    states = list(getattr(run, "states", None) or [])
+    if not states or not ripple_per_rad:
+        return math.nan
+    j = tuple(states[0].name).index(joint)
+    stamps = [float(s.header.stamp) for s in states]
+    begins: dict[str, float] = {}
+    for start, name in getattr(run, "steps", ()):
+        begins.setdefault(str(name), float(start))
+    later = sorted(begins.values()) + [stamps[-1] + 1.0]
+    q, tau, sign = [], [], []
+    for name, direction in ((SWEEP_UP, 1.0), (SWEEP_DOWN, -1.0)):
+        if name not in begins:
+            return math.nan
+        begin = begins[name]
+        end = min(t for t in later if t > begin)
+        leg = [s for s, t in zip(states, stamps) if begin <= t < end]
+        if len(leg) < 20:
+            return math.nan
+        positions = [float(s.position[j]) for s in leg]
+        lo, hi = min(positions) + trim_rad, max(positions) - trim_rad
+        for s, p in zip(leg, positions):
+            if lo <= p <= hi:
+                q.append(p)
+                tau.append(float(s.effort[j]))
+                sign.append(direction)
+    if len(q) < 20:
+        return math.nan
+    q_arr, tau_arr = np.asarray(q), np.asarray(tau)
+    columns = [np.sin(q_arr - near_rad), np.cos(q_arr - near_rad), np.asarray(sign)]
+    for k in ripple_per_rad:
+        columns += [np.sin(k * q_arr), np.cos(k * q_arr)]
+    theta, *_ = np.linalg.lstsq(np.column_stack(columns), tau_arr, rcond=None)
+    return float(near_rad + math.atan2(-theta[1], theta[0]))
+
+
+__all__ = ["HomePendulumBottom", "release_steps", "ripple_aware_bottom", "servo_values"]
