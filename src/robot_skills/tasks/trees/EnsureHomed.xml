@@ -10,6 +10,7 @@
       <IsHomed/>
       <Sequence name="HomeThenCompare">
         <Home/>
+        <IsHomed name="VerifyNewReference"/>
         <Fallback name="HandEyeStillValid">
           <HomingRepeated/>
           <ClearCameraCalibration/>

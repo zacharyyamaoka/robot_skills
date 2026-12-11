@@ -1,6 +1,6 @@
 """Is the robot homed?
 
-Succeeds when the blackboard says `homed` is true, i.e. the joint positions are known against their reference.
+A cached home remains usable while the driver’s optional independent reference check agrees.
 """
 
 ID = "IsHomed"
@@ -10,4 +10,10 @@ MOCK_DURATION_S = 0.0
 
 
 def tick(blackboard, params):
-    return "SUCCESS" if blackboard.get("homed") is True else "FAILURE"
+    if blackboard.get("homed") is not True:
+        return "FAILURE"
+    verify = getattr(params.get("robot"), "homing_reference_valid", None)
+    if verify is not None and verify() is not True:
+        blackboard["homed"] = False
+        return "FAILURE"
+    return "SUCCESS"

@@ -16,10 +16,12 @@
         </Inverter>
         <ClearPowerCycleFlag/>
       </Fallback>
+      <IsHomed name="VerifyHomeBeforeReady"/>
     </Sequence>
   </BehaviorTree>
   <TreeNodesModel>
     <Action ID="ClearPowerCycleFlag" _mock_duration_ms="0"/>
+    <Condition ID="IsHomed" _mock_duration_ms="0"/>
     <Condition ID="IsPowerCycleFlagSet" _mock_duration_ms="0"/>
     <SubTree ID="EnsureCalibrated"/>
     <SubTree ID="EnsureHomed"/>

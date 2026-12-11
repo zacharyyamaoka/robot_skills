@@ -84,6 +84,7 @@
           <SetElectricalChecked/>
         </Sequence>
       </Fallback>
+      <IsHomed name="VerifyHomeBeforeReady"/>
     </Sequence>
   </BehaviorTree>
   <TreeNodesModel>
@@ -98,6 +99,7 @@
     <Condition ID="IsCollisionSceneVerified" _mock_duration_ms="0"/>
     <Condition ID="IsElectricalChecked" _mock_duration_ms="0"/>
     <Condition ID="IsFaulted" _mock_duration_ms="0"/>
+    <Condition ID="IsHomed" _mock_duration_ms="0"/>
     <Condition ID="IsPowerCycleFlagSet" _mock_duration_ms="0"/>
     <Action ID="RecoverToReady" _mock_duration_ms="20000"/>
     <Action ID="ScanScene" _mock_duration_ms="0"/>

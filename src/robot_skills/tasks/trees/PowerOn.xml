@@ -29,10 +29,12 @@
         </Inverter>
         <ClearPowerCycleFlag/>
       </Fallback>
+      <IsHomed name="VerifyHomeBeforeReady"/>
     </Sequence>
   </BehaviorTree>
   <TreeNodesModel>
     <Action ID="ClearPowerCycleFlag" _mock_duration_ms="0"/>
+    <Condition ID="IsHomed" _mock_duration_ms="0"/>
     <Condition ID="IsPowerCycleFlagSet" _mock_duration_ms="0"/>
     <SubTree ID="CalibrateConveyor">
       <input_port name="use_charuco" type="bool" default="false">sweep a ChArUco board too (off: the default)</input_port>

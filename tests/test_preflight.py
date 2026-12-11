@@ -249,3 +249,16 @@ def test_new_scene_revision_before_motion_expires_previous_voltage_and_clearance
     board = dict(verified_collision_scene="old", collision_scene_id="new", peak_bus_voltage_v=24.0)
     assert tick(board, {"robot": arm, "trajectory": "warmup_pick_place"}) == "FAILURE"
     assert not arm.calls and "verified_collision_scene" not in board and "peak_bus_voltage_v" not in board
+
+
+def test_warm_home_uses_optional_independent_observation_and_rechecks_after_recovery():
+    arm = Arm()
+    arm.homing_reference_valid = lambda: True
+    with preflight(arm, "arm"):
+        pass
+    arm.calls.clear()
+    observations = iter([False, False])
+    arm.homing_reference_valid = lambda: next(observations)
+    with pytest.raises(NotReady), preflight(arm, "arm"):
+        pytest.fail("a home that still disagrees with the driver cannot start the script")
+    assert arm.calls == [("home",)]
