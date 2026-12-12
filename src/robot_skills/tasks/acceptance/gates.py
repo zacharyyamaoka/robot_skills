@@ -146,9 +146,14 @@ SERVO = _gates("servo", "servo", [
     ("S3", "Encoder reads and the direction sign matches the description", "bringup",
      "robot_skills.skills.home.sign_check.identify_sign", "sign == description", "his", "in_place", "auto", 30,
      "flip the motor direction in the board config"),
+    # WHY the free-joint clause (proposed, awaiting Zach; docs/peps "free-joint empty home"): Zach 2026-11-29, "the homing for
+    # a free joint with no load should just be empty/void". A free joint has no home to repeat; what is proved is that
+    # homing it does nothing (acceptance.empty_home). A joint not declared free keeps the sigma rule, unchanged.
     ("S4", "Homes repeatably: spread of 5 homes within its stop allocation", "bringup",
-     "robot_skills.skills.home.base.Home + sim2real.cards.servo_gates.STOP_ALLOCATION_MRAD",
-     "sigma of 5 homes <= STOP_ALLOCATION_MRAD[can id] (3.6 / 6.7 / 10 mrad)", "his code", "in_place", "auto", 150,
+     "robot_skills.skills.home.base.Home + sim2real.cards.servo_gates.STOP_ALLOCATION_MRAD; a declared-free joint: "
+     "robot_skills.tasks.acceptance.empty_home.empty_home_verdict",
+     "sigma of 5 homes <= STOP_ALLOCATION_MRAD[can id] (3.6 / 6.7 / 10 mrad); a joint its deployment declares free: "
+     "5 empty-home calls, each with no command, no define and the reference unchanged", "his code", "in_place", "auto", 150,
      "add noise to the homing zero (a loose encoder magnet)"),
     ("S5", "Diagnostics stay clean over the run", "health",
      "robot_diagnostics.catalog servo.* entries + robot_diagnostics.stock.health.fault_codes", "no FAIL",
@@ -228,8 +233,11 @@ PENDULUM_RACK = _gates("pendulum", "pendulum_rack", [
     ("R1", "Every slot's board answers on the shared bus with its uuid of record", "identity",
      "robot_diagnostics.stock.boot.BootStamp per slot (adapter 272813EF)", "every installed unit answers, uuid == install",
      "his", "in_place", "auto", 30, "put a board with another uuid in a slot"),
-    ("R2", "Every station to READY from cold, one at a time", "bringup", COMMISSIONING,
-     "every installed station READY", "his", "in_place", "auto", 600, "leave one station unhomed"),
+    # WHY the free-station clause: S4's (above); proposed, awaiting Zach.
+    ("R2", "Every station to READY from cold, one at a time", "bringup",
+     COMMISSIONING + "; a declared-free station: robot_skills.tasks.acceptance.empty_home.station_ready",
+     "every installed station READY (a station declared free: READY = its empty home verified, as S4)", "his",
+     "in_place", "auto", 600, "leave one station unhomed"),
     ("R3", "Shared bus voltage stays under max with all stations moving", "performance",
      "robot_skills leaf CheckBusHealth", "peak bus V <= max_bus_voltage_v", "his code", "in_place", "auto", 300,
      "lower max_bus_voltage_v below the regen spike"),

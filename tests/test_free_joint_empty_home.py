@@ -40,11 +40,13 @@ def test_verified_empty_home_passes_s4_and_counts_ready():
     assert station_ready(declared_free=True, homed=False, empty_home=verdict) is True
 
 
-def test_an_empty_joint_command_sequence_is_an_empty_plan():
+def test_none_is_the_only_empty_plan():
+    """config/homing.py's free joint maps to None; robot_msgs refuses a JointCommandSequence with no steps, so any
+    sequence at all is a plan (and fails, below)."""
     from robot_msgs.control import JointCommandSequence
 
-    plan = JointCommandSequence(name="free joint: nothing to home", steps=[])
-    assert empty_home_verdict(declared_free=True, plan=plan, calls=five())["status"] == "pass"
+    with pytest.raises(ValueError):
+        JointCommandSequence(name="nothing", steps=[])
 
 
 @pytest.mark.parametrize("fault", [{"commands_sent": 1}, {"defines": 1}, {"reference_after": 0.2500001},
