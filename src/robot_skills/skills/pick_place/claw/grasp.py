@@ -200,7 +200,7 @@ def _bounded_move(joint, position, speed, cap, limits):
 
 
 def identify_grasp(rd: Any, run: SequenceRun) -> GraspResult:
-    """Identify obstruction, empty closure or slip from measured jaw records; held / empty is bam_grasp_success.grasp_ok's."""
+    """Identify obstruction, empty closure or slip from measured jaw records; held / empty is robot_grasp_success.grasp_ok's."""
     from robot_models.results import GraspResult
 
     result = run.result
@@ -240,13 +240,13 @@ def identify_grasp(rd: Any, run: SequenceRun) -> GraspResult:
         return GraspResult(detail=result.reason or "no completed lift with measured holding effort", evidence=evidence)
     _, gap, hold = lift
     evidence["holding_effort_nm"] = hold
-    # WHY bam_grasp_success decides (2026-12-01, one grasp judge): this skill only turns its jaw records into the component's units -
+    # WHY robot_grasp_success decides (2026-12-01 as bam_grasp_success, one grasp judge): this skill only turns its jaw records into the component's units -
     # gaps as fractions of the calibrated span, driven to the closed stop (the seek closes at velocity: its command is 0) - and acts
     # on the Verdicts at the close and after the lift; held only when both say so.
     try:
         gs = _grasp_success()
     except ImportError as error:
-        return GraspResult(detail=f"bam_grasp_success not importable ({error}): no grasp judge", evidence=evidence)
+        return GraspResult(detail=f"robot_grasp_success not importable ({error}): no grasp judge", evidence=evidence)
     span_mm = 1000.0 * (reach * math.sin(opened - closed) - pads)
     verdicts = {phase: gs.grasp_ok(gs.GraspState(phase, claw=gs.ClawReading(fraction=at_mm / span_mm, commanded_fraction=0.0)))
                 for phase, at_mm in (("closed", closed_gap), ("lifted", gap))}
@@ -258,17 +258,23 @@ def identify_grasp(rd: Any, run: SequenceRun) -> GraspResult:
 
 
 def _grasp_success():
-    """bam_grasp_success - the one grasp judge - installed, else from bam_ws's src/dev (numpy only). WHY not a dependency: this core
-    keeps one runtime dependency (robot-msgs); the judge is loaded where it lives - beside this repo's home (bam_ws/src/core/robot_skills
-    -> ../../dev), else ~/bam_ws for a worktree or a cached copy elsewhere."""
+    """robot_grasp_success - the one grasp judge and THE successful-pick definition (its own repo since 2026-12-12) -
+    installed, else beside this repo (bam_ws/src/core/robot_grasp_success, or ~/robot_grasp_success), else the old
+    bam_grasp_success name from bam_ws's src/dev (a pinned copy of it). WHY not a dependency: this core keeps its
+    runtime dependencies to what every skill needs; the judge is numpy + robot_msgs and loaded where it lives."""
     import importlib
     import sys
     from pathlib import Path
 
     try:
-        return importlib.import_module("bam_grasp_success")
+        return importlib.import_module("robot_grasp_success")
     except ImportError:
         root = Path(__file__).resolve().parents[5]
+        for source in (root.parent / "robot_grasp_success" / "src", Path.home() / "robot_grasp_success" / "src"):
+            if (source / "robot_grasp_success" / "__init__.py").exists():
+                if str(source) not in sys.path:
+                    sys.path.insert(0, str(source))
+                return importlib.import_module("robot_grasp_success")
         for source in (root.parent.parent / "dev" / "bam_grasp_success", Path.home() / "bam_ws" / "src" / "dev" / "bam_grasp_success"):
             if (source / "bam_grasp_success" / "__init__.py").exists():
                 if str(source) not in sys.path:
