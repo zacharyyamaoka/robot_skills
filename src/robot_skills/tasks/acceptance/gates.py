@@ -276,8 +276,13 @@ ARM = _gates("arm", "arm", [
 
 # ---- station (children: arm + its sensors): one pick point on a belt ------------------------------------------------
 STATION = _gates("station", "station", [
-    ("ST1", "Arm + camera + belt segment of record present", "identity", None, "every device of record answers",
-     "his", "in_place", "auto", 30, "unplug the camera"),
+    # WHY a check now (2026-12-11, lane "North Shore M1 (Connected) in sim"): driver_moteus tools/north_shore_acceptance.py
+    # places the station's arm boards, camera and belt drive, each on its twin in its typed robot_components component, in
+    # ONE like_keras Deployment and matches identity + readback against the record (the pilot C1's judge); its
+    # unplugged-camera control turns ST1 red. The target is unchanged (draft).
+    ("ST1", "Arm + camera + belt segment of record present", "identity",
+     "driver_moteus tools/north_shore_acceptance.py (station devices on one like_keras Deployment: identity + readback)",
+     "every device of record answers", "his", "in_place", "auto", 30, "unplug the camera"),
     ("ST2", "Comes up from cold incl. scene", "bringup", "robot_skills tree PreflightCheck (ScanScene, VerifyCollisionScene)",
      "PreflightCheck SUCCESS, scene verified", "his", "in_place", "auto", 300, "move a bracket into the scene"),
     ("ST3", "Hand-eye residual within target", "performance", "robot_skills.skills.calibrate.hand_eye.identify_hand_eye",
@@ -369,7 +374,12 @@ BALER_CELL = _gates("cell", "baler_cell", [
 
 # ---- line (base; children: cells AND/OR lines) ----------------------------------------------------------------------
 LINE = _gates("line", "line", [
-    ("L1", "Every cell/line of record present and handshaking", "identity", None,
+    # WHY a check now (2026-12-11, same lane): it judges each cell of record present on the facility's one network; the
+    # handshake half has no ready-signal port yet, so it reads not_run there and L1 can be partial, never pass. Target
+    # unchanged (draft).
+    ("L1", "Every cell/line of record present and handshaking", "identity",
+     "driver_moteus tools/north_shore_acceptance.py (each cell's devices present on one like_keras Deployment; "
+     "handshake not yet judged)",
      "upstream/downstream ready signals answer", "his", "in_place", "auto", 120, "drop one cell's ready signal"),
     ("L2", "Whole line up from cold, downstream first", "bringup", None, "READY from cold in order", "his",
      "in_place", "auto", 1200, "start upstream first"),

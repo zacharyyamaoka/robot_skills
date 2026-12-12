@@ -15,13 +15,13 @@
           <RunGate name="cell.station.arm.A1" gate_id="cell.station.arm.A1" budget_s="30" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate cell.station.ST1">
-          <RunGate name="cell.station.ST1" gate_id="cell.station.ST1" budget_s="30" has_check="false"/>
+          <RunGate name="cell.station.ST1" gate_id="cell.station.ST1" budget_s="30" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate cell.C1">
           <RunGate name="cell.C1" gate_id="cell.C1" budget_s="60" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate L1">
-          <RunGate name="L1" gate_id="L1" budget_s="120" has_check="false"/>
+          <RunGate name="L1" gate_id="L1" budget_s="120" has_check="true"/>
         </ForceSuccess>
         <IsStageGreen name="identity green" stage="identity" gates="cell.station.arm.servo.S1,cell.station.arm.servo.S2,cell.station.arm.A1,cell.station.ST1,cell.C1,L1"/>
       </Sequence>

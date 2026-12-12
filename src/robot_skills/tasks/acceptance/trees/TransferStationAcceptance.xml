@@ -15,7 +15,7 @@
           <RunGate name="sorting_line.sorting_row.station.arm.A1" gate_id="sorting_line.sorting_row.station.arm.A1" budget_s="30" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate sorting_line.sorting_row.station.ST1">
-          <RunGate name="sorting_line.sorting_row.station.ST1" gate_id="sorting_line.sorting_row.station.ST1" budget_s="30" has_check="false"/>
+          <RunGate name="sorting_line.sorting_row.station.ST1" gate_id="sorting_line.sorting_row.station.ST1" budget_s="30" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate sorting_line.staircase_up.C1">
           <RunGate name="sorting_line.staircase_up.C1" gate_id="sorting_line.staircase_up.C1" budget_s="60" has_check="true"/>
@@ -30,7 +30,7 @@
           <RunGate name="sorting_line.sorting_row.SR1" gate_id="sorting_line.sorting_row.SR1" budget_s="120" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate sorting_line.L1">
-          <RunGate name="sorting_line.L1" gate_id="sorting_line.L1" budget_s="120" has_check="false"/>
+          <RunGate name="sorting_line.L1" gate_id="sorting_line.L1" budget_s="120" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate sorting_line.staircase_up.SC1">
           <RunGate name="sorting_line.staircase_up.SC1" gate_id="sorting_line.staircase_up.SC1" budget_s="600" has_check="true"/>
