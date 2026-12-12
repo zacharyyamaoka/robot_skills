@@ -142,14 +142,45 @@ def slotted_node(deployment_id: str, model_name: str, label: str = "", slot: str
 
 
 NS = "north_shore_transfer_station"
+
+# WHAT IS ASSUMED for North Shore, each pick one edit (roadmap coordinator, 2026-12-11, North Shore M1 in sim): nothing
+# here is bought or provisioned. Each entry is a default pick of a real catalog part (its robotparts id, sourced from the
+# maker's page), so the facility twin has a device of record to answer C1 / L1 in SIM; its receipts say "candidate
+# model, assumed, not bought" on every row. Change the part (and the identity fields) here and the twin follows
+# (driver_moteus tools/north_shore_acceptance.py reads this dict from this file at robot_skills' committed HEAD).
+# A dict literal on purpose: it is read with ast.literal_eval, never imported, by drivers outside this package.
+NORTH_SHORE_ASSUMED = {
+    "sorting_line/sorting_row": {
+        "device": "row_computer", "kind": "computer", "part": "beelink-mini-pc-unidentified",
+        "hostname": "north-shore-sorting-row",
+        "assumption": "assumed: same mini PC class as the pilot cell (cell-3lf70284, robotparts boms/pilot-cell.toml "
+                      "beelink-mini-pc-unidentified); not provisioned, so its hostname is a placeholder; change here",
+    },
+    "sorting_line/staircase_up": {
+        "device": "lift", "kind": "lift", "part": "pflow-m-series", "manufacturer": "PFlow", "model": "M Series",
+        "assumption": "candidate model, assumed, not bought: PFlow M Series 2-post mechanical VRC (10,000 lb, carriage "
+                      "to 12 x 10 ft, 25 ft/min standard, 400 ft/min option; pflow.com m-series page, read 2026-12-11) "
+                      "carries s16's 3 m3 deck at 100 ft/min, 20 t/h in 17-33 trips an hour; change here",
+    },
+    "sorting_line/baler": {
+        "device": "baler", "kind": "baler", "part": "harmony-hm-2r185", "manufacturer": "Harmony", "model": "HM-2R185",
+        "assumption": "candidate model, assumed, not bought: Harmony HM-2R185 two-ram horizontal baler, automatic wire "
+                      "tie (PET 2.5, HDPE 3.4, Al cans 2.9, tin cans 5.5 US t/h; harmony1.com page, read 2026-12-11): "
+                      "covers the rigid plastics + metals stream, NOT film too (about 120-140 % with film); change here",
+    },
+}
+
 NORTH_SHORE = Node(NS, "transfer_station", "", (
     Node(f"{NS}/sorting_line", "sorting_line", "sorting_line", (
         Node(f"{NS}/sorting_line/staircase_up", "staircase_cell", "staircase_up",
-             note="staircase_cell_agent's best on paper: s16, one VRC lift with a conveyor deck at 100 ft/min; not bought"),
+             note="staircase_cell_agent's best on paper: s16, one VRC lift with a conveyor deck at 100 ft/min; not bought. "
+                  + NORTH_SHORE_ASSUMED["sorting_line/staircase_up"]["assumption"]),
         Node(f"{NS}/sorting_line/sorting_row", "sorting_row_cell", "sorting_row",
              (_row_station(f"{NS}/sorting_line/sorting_row"),),
-             note="sorting_row_cell_agent's best on paper: s17 (7 BAM five-bars + a hand line), 121.9 CAD/t of feed"),
-        Node(f"{NS}/sorting_line/baler", "baler_cell", "baler", note="no track yet; baler not chosen"),
+             note="sorting_row_cell_agent's best on paper: s17 (7 BAM five-bars + a hand line), 121.9 CAD/t of feed. Row "
+                  "computer " + NORTH_SHORE_ASSUMED["sorting_line/sorting_row"]["assumption"]),
+        Node(f"{NS}/sorting_line/baler", "baler_cell", "baler",
+             note="no track yet; baler not chosen. " + NORTH_SHORE_ASSUMED["sorting_line/baler"]["assumption"]),
     ), note="planned: presort -> staircase -> sorting row -> baler; layout from the Machine Cell Agent, not fixed"),
 ), note="Metro Vancouver North Shore Recycling and Waste Centre (planned deployment, mock only)")
 
@@ -219,5 +250,5 @@ def walk(node: Node):
         yield from walk(child)
 
 
-__all__ = ["BASE_MODEL", "COMPOSITIONS", "Child", "DEPLOYMENT_MODELS", "MODELS", "ModelType", "NORTH_SHORE", "Node",
+__all__ = ["BASE_MODEL", "COMPOSITIONS", "Child", "DEPLOYMENT_MODELS", "MODELS", "ModelType", "NORTH_SHORE", "NORTH_SHORE_ASSUMED", "Node",
            "PILOT_NODE", "Planned", "default_node", "slotted_node", "gates_of", "model", "ordered", "plan", "walk"]

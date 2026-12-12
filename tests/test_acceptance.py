@@ -520,3 +520,23 @@ def test_installed_after_the_bench_only_install_proof_gates_carry(tmp_path):
     assert rack.gate("shoulder_pendulum.servo.S7").status == "pass" and not rack.gate("shoulder_pendulum.servo.S7").stale
     p6 = rack.gate("shoulder_pendulum.P6")  # twin fidelity on the station: does not survive an install
     assert p6.status == "pass" and p6.stale and "before this install" in p6.evidence["carried"]
+
+
+def test_north_shore_assumptions_are_one_literal_edit_and_said_in_the_notes():
+    """Each North Shore pick (row computer, lift, baler) is a literal dict entry drivers read with ast.literal_eval, and
+    the composition's note for that cell says it is assumed, so no reader mistakes it for a chosen machine."""
+    import ast
+    from pathlib import Path
+
+    from robot_skills.tasks.acceptance import models
+
+    tree = ast.parse(Path(models.__file__).read_text())
+    literal = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+                   and any(getattr(t, "id", "") == "NORTH_SHORE_ASSUMED" for t in node.targets))
+    assert literal == models.NORTH_SHORE_ASSUMED
+    notes = {n.id.removeprefix("north_shore_transfer_station/"): n.note for n in walk(NORTH_SHORE)}
+    for cell, pick in models.NORTH_SHORE_ASSUMED.items():
+        assert pick["part"] and pick["device"] and "assumed" in pick["assumption"]
+        assert pick["assumption"] in notes[cell]
+    for cell in ("sorting_line/staircase_up", "sorting_line/baler"):
+        assert "candidate model, assumed, not bought" in models.NORTH_SHORE_ASSUMED[cell]["assumption"]
