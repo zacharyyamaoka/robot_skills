@@ -544,7 +544,7 @@ def traced(path: Path):
     skills/leaves/_tune_gains_tree.py with no trace argument, so the engine class is wrapped here, in this process only. The skill is
     untouched."""
 
-    import robot_bt.run as engine
+    import robot_behaviour_tree.run as engine
 
     original = engine.BehaviorTree
 

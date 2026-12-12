@@ -226,7 +226,7 @@ def test_a_preflight_the_driver_refused_to_move_for_is_not_run_never_a_fail(tmp_
     """A read-only driver (the rack's acceptance driver never moves a motor) cannot home, so PreflightCheck fails; that is
     "not measured", not a failed bring-up. WHY (2026-12-02, the dispatcher: a rack `--ladder` run recorded S3 as FAIL when
     nothing had measured it): the driver says why it refused (`motion_refused`), and the first bringup gate reads not_run."""
-    import robot_bt.session as session
+    import robot_behaviour_tree.session as session
 
     monkeypatch.setattr(session, "STATE_ROOT", tmp_path / "bt")
 
@@ -309,7 +309,7 @@ class Measured(Driver):
 
 
 def test_real_mode_never_passes_what_nothing_checks(tmp_path, monkeypatch):
-    import robot_bt.session as session
+    import robot_behaviour_tree.session as session
 
     monkeypatch.setattr(session, "STATE_ROOT", tmp_path / "bt")
     assert next(g for g in G.ARM if g.id == "A9").check is None  # the example: nothing proves an arm's update + rollback yet
@@ -326,7 +326,7 @@ def test_real_mode_never_passes_what_nothing_checks(tmp_path, monkeypatch):
 def test_a_real_run_never_counts_a_mock_childs_isolated_pass(tmp_path, monkeypatch):
     """The first real run on the rack (2026-12-02) read the servo's mock S6-S9 as passes. A mock proves the tree, never
     the unit: a real run reads only real stored results (here: not_run, saying why); a mock run still reads mocks."""
-    import robot_bt.session as session
+    import robot_behaviour_tree.session as session
 
     monkeypatch.setattr(session, "STATE_ROOT", tmp_path / "bt")
     run_acceptance_test(("p/servo", "servo"))  # the child's stored result is mock
@@ -339,7 +339,7 @@ def test_a_real_run_never_counts_a_mock_childs_isolated_pass(tmp_path, monkeypat
 def test_a_partial_run_ticks_only_its_selection_and_is_never_green(tmp_path, monkeypatch):
     """only=: the read-only pass on the real rack. Unselected tree gates read not_run; a stage with no selected gate is
     not in the tree, so selecting identity + health never ticks PreflightCheck (which homes: motion)."""
-    import robot_bt.session as session
+    import robot_behaviour_tree.session as session
 
     from robot_skills.tasks.acceptance.tree import generate
 
@@ -439,7 +439,7 @@ def test_first_install_needs_a_sign_off():
 
 
 def test_real_mode_carries_measurements_and_the_unit(tmp_path, monkeypatch):
-    import robot_bt.session as session
+    import robot_behaviour_tree.session as session
 
     monkeypatch.setattr(session, "STATE_ROOT", tmp_path / "bt")
 
