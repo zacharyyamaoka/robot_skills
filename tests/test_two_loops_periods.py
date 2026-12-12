@@ -594,7 +594,7 @@ def test_p10_a_turn_back_planned_on_one_segment_and_submitted_after_another_acti
     """TWO_LOOPS.md 3.3 (critique 8): the bottom reaction activates between the hand-down and the submit of a
     turn-back planned on the pick's primary; through the real ControlTree, the submit is refused `owner_changed`."""
     pytest.importorskip("robot_bt")
-    from robot_bt.cpp_controller import tree_controller
+    from robot_behaviour_tree.cpp_controller import tree_controller
     from robot_skills.pick_loop import bt_functions as rules
     from test_pick_bt_functions import rest_to_rest
     from test_two_loops_split import control_folder

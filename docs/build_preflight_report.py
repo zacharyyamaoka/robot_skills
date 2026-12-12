@@ -18,9 +18,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TREES = ROOT / "src" / "robot_skills"  # skills/ tasks/ missions/
-BT_SRC = Path("/home/bam/robot_bt/src")
+BT_SRC = Path("/home/bam/robot_behaviour_tree/src")
 sys.path[:0] = [str(ROOT / "src"), str(BT_SRC)]
-from robot_bt.tree_svg import render_svg  # noqa: E402
+from robot_behaviour_tree.tree_svg import render_svg  # noqa: E402
 
 OUT = Path("/home/bam/robot_skills/reports/preflight-2026-11-30.html")  # the main checkout's reports/, even from a worktree
 ENV = {**os.environ, "ROBOT_BT_STATE": tempfile.mkdtemp(prefix="preflight-demo-"),
@@ -133,7 +133,7 @@ skills"): the tree is <code>src/robot_skills/tasks/trees/PreflightCheck.xml</cod
 <code>robot_skills.tasks.preflight</code>, its state checks in <code>tasks/leaves/</code>, the skills it calls (Home,
 Calibrate, RecoverToReady, CalibrateCamera, ScanScene, VerifyCollisionScene, the speed-ramp subtree) in
 <code>skills/leaves/</code> and <code>skills/trees/</code>. robot_bt is the tool that loads, ticks and draws it
-(<code>robot_bt.session</code> does load-tick-run-save). <code>from robot_bt.preflight import preflight</code> still
+(<code>robot_bt.session</code> does load-tick-run-save). <code>from robot_behaviour_tree.preflight import preflight</code> still
 works, with a DeprecationWarning.</p>
 
 <h2>Source: tasks/trees/PreflightCheck.xml</h2>

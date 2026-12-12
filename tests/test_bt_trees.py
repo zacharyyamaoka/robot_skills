@@ -13,10 +13,10 @@ from pathlib import Path
 import pytest
 
 robot_bt = pytest.importorskip("robot_bt", reason="robot_bt loads and ticks the trees (robot_skills[bt])")
-from robot_bt.engine import TreeBuilder  # noqa: E402
-from robot_bt.models import stale_files  # noqa: E402
-from robot_bt.repo import Repo, leaf_files, tree_files  # noqa: E402
-from robot_bt.run import BehaviorTree  # noqa: E402
+from robot_behaviour_tree.engine import TreeBuilder  # noqa: E402
+from robot_behaviour_tree.models import stale_files  # noqa: E402
+from robot_behaviour_tree.repo import Repo, leaf_files, tree_files  # noqa: E402
+from robot_behaviour_tree.run import BehaviorTree  # noqa: E402
 from robot_msgs.behavior import BTState  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,7 +79,7 @@ def test_every_tree_builds_and_ids_are_unique():
 
 
 def test_tree_nodes_model_in_sync():
-    assert stale_files(Repo.load(TREES)) == [], "run: python3 -m robot_bt models --repo src/robot_skills --write"
+    assert stale_files(Repo.load(TREES)) == [], "run: python3 -m robot_behaviour_tree models --repo src/robot_skills --write"
 
 
 def _dry_run(repo, uses=(), **board):
@@ -94,7 +94,7 @@ def _dry_run(repo, uses=(), **board):
                                                        "camera_calibration": "cal-7", "faulted": True})])
 def test_function_leaf_twins_run_preflight_like_the_file_leaves(uses, board):
     """examples/function_leaves.py: each moved leaf as a function; swapped in, PreflightCheck's dry run is unchanged."""
-    from robot_bt.function_leaf import collect, register
+    from robot_behaviour_tree.function_leaf import collect, register
 
     spec = importlib.util.spec_from_file_location("robot_skills_function_leaves", ROOT / "examples" / "function_leaves.py")
     twins = importlib.util.module_from_spec(spec)

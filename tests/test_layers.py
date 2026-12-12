@@ -105,8 +105,8 @@ def test_the_checker_sees_an_upward_import(tmp_path):
         "skills/home/lazy.py": "def f():\n    import robot_bt.run\n",
         "skills/home/outer.py": "def f():\n    from sim2real.twin import Twin\n",
         "tasks/bad.py": "from ..missions import shift\n",
-        "tasks/ok.py": "from robot_bt.run import BehaviorTree\nfrom ..skills.home import base\n",
-        "skills/leaves/ok.py": "def tick(b, p):\n    from robot_bt.skill_leaf import skill_leaf\n",
+        "tasks/ok.py": "from robot_behaviour_tree.run import BehaviorTree\nfrom ..skills.home import base\n",
+        "skills/leaves/ok.py": "def tick(b, p):\n    from robot_behaviour_tree.skill_leaf import skill_leaf\n",
         "missions/ok.py": "from robot_skills.tasks import preflight\n",
         "pick_loop/bad.py": "from robot_skills import tasks\n",
     }

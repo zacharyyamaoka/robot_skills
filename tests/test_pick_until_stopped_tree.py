@@ -10,8 +10,8 @@ import pytest
 
 pytest.importorskip("robot_bt")
 
-from robot_bt.engine import Simulator  # noqa: E402
-from robot_bt.repo import Repo  # noqa: E402
+from robot_behaviour_tree.engine import Simulator  # noqa: E402
+from robot_behaviour_tree.repo import Repo  # noqa: E402
 
 TREES = Path(__file__).resolve().parents[1] / "src" / "robot_skills"
 

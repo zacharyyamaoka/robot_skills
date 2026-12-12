@@ -32,7 +32,7 @@ NaN, and Python 3.13+ dataclass `==` never matches those; amended 2026-12-02 aft
 The as-found gains are always READ FROM THE BOARD, never from the file. `model_digest(path)` = first 16 hex of sha256 of the file's
 canonical JSON; it is the `model_version` of every ledger record and the `model_digest` in memory.
 
-## 3. Trees and leaves (robot_skills repo, BT.CPP v4, `python3 -m robot_bt list --repo src/robot_skills` lists them)
+## 3. Trees and leaves (robot_skills repo, BT.CPP v4, `python3 -m robot_behaviour_tree list --repo src/robot_skills` lists them)
 
 | Tree (file) | What it does |
 |---|---|

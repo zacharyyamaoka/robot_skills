@@ -893,8 +893,8 @@ class RealCell:
 
     def __init__(self, folder: Path, move: JointTrajectory, *, tree_id: str = "MoveOnce", hold_first: bool = True,
                  board: dict | None = None) -> None:
-        from robot_bt.engine import Simulator
-        from robot_bt.repo import Repo
+        from robot_behaviour_tree.engine import Simulator
+        from robot_behaviour_tree.repo import Repo
 
         loop = bt_loop()
         self.clock = Clock()

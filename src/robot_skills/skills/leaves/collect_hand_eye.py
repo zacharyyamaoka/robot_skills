@@ -26,7 +26,7 @@ MOCK_DURATION_S = 150.0
 
 
 def tick(blackboard, params):
-    from robot_bt.skill_leaf import skill_leaf
+    from robot_behaviour_tree.skill_leaf import skill_leaf
     from robot_skills.skills.calibrate.hand_eye_fit import observations_from_recording
     from robot_skills.skills.calibrate.hand_eye_stops import HandEyeStopPlan, hand_eye_stop_sequence
 

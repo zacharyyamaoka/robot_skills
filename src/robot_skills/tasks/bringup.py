@@ -11,8 +11,8 @@ from pathlib import Path
 from robot_msgs.behavior import BTState
 from robot_msgs.robot import RobotState
 
-from robot_bt.repo import Repo
-from robot_bt.run import BT_COMPONENT, BehaviorTree, bt_state_of, power_cycled
+from robot_behaviour_tree.repo import Repo
+from robot_behaviour_tree.run import BT_COMPONENT, BehaviorTree, bt_state_of, power_cycled
 
 TREES = Path(__file__).resolve().parents[1]  # skills/ tasks/ missions/: BringupForTesting is in tasks/trees/
 

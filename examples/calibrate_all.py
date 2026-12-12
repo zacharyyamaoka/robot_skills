@@ -1,7 +1,7 @@
 """Run the calibration wizard (CalibrateAll: CalibrateKt, CalibrateFriction, IdentifyMasses) on the bam_fb_v2 twin with a sealed actuator
 truth, and print each step's outcome, the recovered values against that truth, and where the run folders are.
 
-    /usr/bin/python3 -I /home/bam/arm_motion_bench/scripts/no_device_run.py -- env -u VIRTUAL_ENV MUJOCO_GL=egl PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_skills/tests:/home/bam/robot_msgs/src:/home/bam/robot_bt/src:/home/bam/robot_models/src:/home/bam/sim2real/src:/home/bam/robot_controllers/src:/home/bam/bam_ws/src/dev/bam_cad_descriptions:/home/bam/bam_ws/src/core/bam_robot_descriptions/src /home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python /home/bam/robot_skills/examples/calibrate_all.py --scenario answered
+    /usr/bin/python3 -I /home/bam/arm_motion_bench/scripts/no_device_run.py -- env -u VIRTUAL_ENV MUJOCO_GL=egl PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_skills/tests:/home/bam/robot_msgs/src:/home/bam/robot_behaviour_tree/src:/home/bam/robot_models/src:/home/bam/sim2real/src:/home/bam/robot_controllers/src:/home/bam/bam_ws/src/dev/bam_cad_descriptions:/home/bam/bam_ws/src/core/bam_robot_descriptions/src /home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python /home/bam/robot_skills/examples/calibrate_all.py --scenario answered
 
 `--scenario`: answered (the person clamps 500 g after 40 s and removes it after 25 s), never_answered (nobody comes: CalibrateKt is
 skipped after 5 simulated minutes, the rest runs), remove_unanswered (the weight stays in: payload_unknown, IdentifyMasses skipped).
@@ -71,7 +71,7 @@ def run_on_rig(spec: str) -> int:
     """CalibrateAll on a cell a deployment binds: ticked on the cell's own clock, every 10 ms while a leaf waits (a person, a run)."""
     import importlib
 
-    from robot_bt.cpp_controller import tree_controller
+    from robot_behaviour_tree.cpp_controller import tree_controller
 
     module, _, name = spec.partition(":")
     rig, blackboard = getattr(importlib.import_module(module), name)()

@@ -26,7 +26,7 @@ RESULTS = ROOT / "docs" / "calibrate_kt_friction_results.json"
 TESTS = ROOT / "docs" / "calibrate_kt_friction_tests.json"  # the acceptance runs' outcomes, written from their logs
 OUT = Path("/home/bam/robot_skills/reports/calibrate-kt-friction-2026-12-02.html")  # the main checkout's reports/, even from a worktree
 SIM2REAL = Path(os.environ.get("SIM2REAL_SRC", "/home/bam/sim2real/src"))
-PATHS = [ROOT / "src", ROOT / "tests", Path("/home/bam/robot_msgs/src"), Path("/home/bam/robot_bt/src"), Path("/home/bam/robot_models/src"),
+PATHS = [ROOT / "src", ROOT / "tests", Path("/home/bam/robot_msgs/src"), Path("/home/bam/robot_behaviour_tree/src"), Path("/home/bam/robot_models/src"),
          SIM2REAL, Path("/home/bam/robot_controllers/src"), Path("/home/bam/bam_ws/src/dev/bam_cad_descriptions"),
          Path("/home/bam/bam_ws/src/core/bam_robot_descriptions/src")]
 TWIN_PYTHON = "/home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python"
@@ -112,7 +112,7 @@ def run_all() -> None:
 
 def svg(tree: str, collapse=()) -> str:
     sys.path[:0] = [str(path) for path in PATHS[:5]]
-    from robot_bt.tree_svg import render_svg
+    from robot_behaviour_tree.tree_svg import render_svg
 
     return render_svg(TREES, tree, collapse=tuple(collapse))
 

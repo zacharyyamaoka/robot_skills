@@ -64,7 +64,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent  # the real path (/home/bam/robot_skills is a symlink to it)
 RUNNER_TREE = Path("/archive/datasets/bam_rig/rack_2026-11-30/runner_tree_bcfa5afe0")  # deployment config.hardware.Runner.tree
 RUNNER_PY = RUNNER_TREE / "src/dev/bam_rack_twin/.venv/bin/python"
-SOURCES = (Path("/home/bam/bam_ws/src/core/pidtuna/src"), Path("/home/bam/bam_ws/src/core/robot_bt/src"), REPO / "src")
+SOURCES = (Path("/home/bam/bam_ws/src/core/pidtuna/src"), Path("/home/bam/bam_ws/src/core/robot_behaviour_tree/src"), REPO / "src")
 
 
 def _reexec_if_needed() -> None:
@@ -380,7 +380,7 @@ def make_robot(parameters: Any, pid: Any, *, kp_stored: float, kd_stored: float,
                clock: str = "steps", initial_rad: float | None = None, watchdog_s: float = 0.25, record_integral: bool = False):
     """(robot, interface): a robot_bt SequenceRobot over a robot_msgs HardwareInterface on Can11TwinBoard (the ruler's wiring pattern)."""
 
-    from robot_bt.robot import SequenceRobot
+    from robot_behaviour_tree.robot import SequenceRobot
     from robot_msgs.control import HardwareInterface, JointTable
     from robot_msgs.control import Servo as TableServo
     from robot_msgs.robot import RobotConfig, RobotCopy

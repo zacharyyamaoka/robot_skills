@@ -71,8 +71,8 @@ def search_belt(cell, *, step_mm: float | None = None, cap_mm: float | None = No
     """One search on `cell` (parts belt, look, events; clock_s and wait_s; open/close if it has them). Unset settings
     take the tree's defaults (100 mm, 500 mm, 20 mm/s, watching on, back to the start). `engine`: "cpp" or "python",
     default robot_bt's (`engine_of(None)`)."""
-    from robot_bt.repo import Repo
-    from robot_bt.run import TraceWriter, engine_of
+    from robot_behaviour_tree.repo import Repo
+    from robot_behaviour_tree.run import TraceWriter, engine_of
 
     chosen = engine_of(engine)  # WHY first: a wrong engine is refused before the belt is opened
 
@@ -104,11 +104,11 @@ def _tick_to_done(repo, board: dict, cell, on_row, engine: str) -> tuple[str, di
     (ItemsInView, BeltSearch); BehaviorTree hands back a BTState whose blackboard is JSON. The clock starts at the
     cell's own (`robot_now`), as robot_bt's engine reads the robot's clock on every tick."""
     if engine == "cpp":
-        from robot_bt.run_cpp import robot_now, run_to_completion
+        from robot_behaviour_tree.run_cpp import robot_now, run_to_completion
 
         done = run_to_completion(repo, TREE, board, robot=cell, start_s=robot_now(cell), on_row=on_row)
         return done.result, done.blackboard, done.rows
-    from robot_bt.engine import Simulator  # the hand-written engine: the one-run way back (`engine="python"`)
+    from robot_behaviour_tree.engine import Simulator  # the hand-written engine: the one-run way back (`engine="python"`)
 
     sim = Simulator(repo, TREE, board, robot=cell, on_row=on_row, snapshots=False)
     result = sim.run()

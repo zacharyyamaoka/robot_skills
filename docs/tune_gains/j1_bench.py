@@ -40,7 +40,7 @@ from pidtuna.analytic import LoopModel, analytic_controller, deadband_margin, ga
 from pidtuna.gains import bandwidth_of  # noqa: E402
 from pidtuna.plants.servo_sim import Truth, pll_gains, simulate  # noqa: E402
 from pidtuna.types import Controller, Envelope, Gains, PlantModel, Servo  # noqa: E402
-from robot_bt.robot import SequenceRobot  # noqa: E402
+from robot_behaviour_tree.robot import SequenceRobot  # noqa: E402
 from robot_msgs.control import HardwareInterface, JointTable, ServoState  # noqa: E402
 from robot_msgs.control import Servo as TableServo  # noqa: E402
 from robot_msgs.robot import RobotConfig, RobotCopy  # noqa: E402

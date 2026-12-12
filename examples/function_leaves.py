@@ -16,7 +16,7 @@ from pathlib import Path
 TREES = Path(__file__).resolve().parents[1] / "src" / "robot_skills"  # the tree folder: skills/ tasks/ missions/
 sys.path[:0] = [str(TREES.parent)]
 
-from robot_bt.function_leaf import action, condition  # noqa: E402
+from robot_behaviour_tree.function_leaf import action, condition  # noqa: E402
 
 
 def _file_leaf(stem: str):
@@ -238,7 +238,7 @@ def is_stage_green(gates, stage="", gates_csv=""):
 
 
 if __name__ == "__main__":
-    from robot_bt.function_leaf import collect
+    from robot_behaviour_tree.function_leaf import collect
 
     for item in collect(sys.modules[__name__]):
         ports = ", ".join(f"{name}={spec['default']}" for name, spec in item.PORTS.items())

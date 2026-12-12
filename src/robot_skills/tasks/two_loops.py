@@ -34,10 +34,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
-from robot_bt.blackboard import Blackboard, key_of
-from robot_bt.engine import TreeBuilder
-from robot_bt.models import synced_text
-from robot_bt.repo import Repo, Subtree, subtree_ports
+from robot_behaviour_tree.blackboard import Blackboard, key_of
+from robot_behaviour_tree.engine import TreeBuilder
+from robot_behaviour_tree.models import synced_text
+from robot_behaviour_tree.repo import Repo, Subtree, subtree_ports
 
 from robot_skills.pick_loop import bt_types
 from robot_skills.pick_loop.bt_handoff import ADDRESSED, CONTROL_PORTS, down_key
@@ -96,7 +96,7 @@ def handdown_subtree(repo: Repo, name: str, handdown: str | Path = HANDDOWN_DIR)
 def threads(repo: Repo, root_id: str, address: dict | None = None) -> tuple[str, dict[str, str | None]]:
     """(the thread that ticks the root, {SubTree ID: the thread an address gives it, or None: ticked with its
     caller}), read through robot_bt.lk.address with the root on thread `planning` unless `address` says otherwise."""
-    from robot_bt.lk.address import resolve
+    from robot_behaviour_tree.lk.address import resolve
 
     resolved = resolve(repo, root_id, {root_id: {"thread": PLANNING}, **(address or {})})
     return resolved.root.thread, {name: None if where is None else where.thread

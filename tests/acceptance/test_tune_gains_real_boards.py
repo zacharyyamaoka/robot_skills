@@ -35,7 +35,7 @@ import numpy as np
 import pytest
 import test_tune_gains_skill as base  # the v1 ruler (frozen), read-only: pendulum, truth, given servo, referee, yardsticks
 from dataclass_values import Value, plain
-from robot_bt.robot import SequenceRobot
+from robot_behaviour_tree.robot import SequenceRobot
 from robot_msgs.control import HardwareInterface, JointTable
 from robot_msgs.control import Servo as TableServo
 from robot_msgs.robot import RobotConfig, RobotCopy

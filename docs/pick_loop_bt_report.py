@@ -7,7 +7,7 @@ Standard library only; runs from any folder. What it writes (every path is an ar
 
 - the system diagram as SVG and as a JSON Canvas file, both from ONE data structure (`system_diagram`), so the picture
   in the report and the canvas in Obsidian cannot drift;
-- each tree as SVG, drawn by robot_bt's stock renderer (`python3 -m robot_bt svg`), never by hand;
+- each tree as SVG, drawn by robot_bt's stock renderer (`python3 -m robot_behaviour_tree svg`), never by hand;
 - the page, with the diagram and the trees inline.
 
 WHY the diagram is data first (Zach, 2026-12-02: "make a system diagram that shows the new design ... make sure to
@@ -44,7 +44,7 @@ from urllib.parse import quote
 REPORT_DATE = "2026-12-04"  # the page's date; 2026-12-02's page is kept as it was
 DIAGRAM_DATE = "2026-12-02"  # the design date: "commits since" counts from it, and the vault canvas and SVG copy keep their first names, so a rebuild updates them rather than adding new ones
 ROBOT_SKILLS = Path("/home/bam/robot_skills")
-ROBOT_BT = Path("/home/bam/robot_bt")
+ROBOT_BT = Path("/home/bam/robot_behaviour_tree")
 ROBOT_CONTROLLERS = Path("/home/bam/robot_controllers")
 PICK_LOOP_AGENT = Path("/home/bam/pick_loop_agent")
 DEFAULT_TREES = ROBOT_SKILLS / "src" / "robot_skills"
@@ -692,7 +692,7 @@ def robot_bt(*args: str) -> subprocess.CompletedProcess:
 
 
 def draw_tree(repo: Path, tree_id: str, collapse: tuple[str, ...]) -> str:
-    """The tree as SVG from the stock renderer (`python3 -m robot_bt svg`)."""
+    """The tree as SVG from the stock renderer (`python3 -m robot_behaviour_tree svg`)."""
     command = ["robot_bt", "svg", "--repo", str(repo), "--tree", tree_id, "--out", "-"]
     if collapse:
         command += ["--collapse", *collapse]
@@ -1843,7 +1843,7 @@ def wiring_section(names: dict, uses: dict[str, tuple[str, ...]], uses_source: s
         problems = "".join(f"<li><code>{E(problem)}</code></li>" for problem in wires["problems"])
         derived = (f'<details><summary><b>The wires the tree implies</b> <span class="m">{len(wires["direct"])} direct wires between '
                    f'parts that nobody drew, derived by robot_bt.wiring</span></summary>'
-                   f'<p>These are not drawn by this report. <code>python3 -m robot_bt.wiring</code> (the peer session\'s derivation, used as it is) '
+                   f'<p>These are not drawn by this report. <code>python3 -m robot_behaviour_tree.wiring</code> (the peer session\'s derivation, used as it is) '
                    f'reads <code>{E(wires["tree"])}</code> and writes down which part\'s output reaches which part\'s input because two leaves '
                    f'share a port value. Its own line: <code>{E(wires["summary"])}</code>.</p>'
                    f'<table>{wire_rows}</table>'
@@ -2900,7 +2900,7 @@ baseline, PickLoopSequential, does not have; in the baseline's own column, one t
 not opened here.</p>
 {outlines_side_by_side(trees)}
 <h3>Each root, drawn by robot_bt</h3>
-<p class="m">Drawn by <code>python3 -m robot_bt svg</code>, with every port on the picture. → Sequence, ? Fallback, ⇉ and ⁇ their
+<p class="m">Drawn by <code>python3 -m robot_behaviour_tree svg</code>, with every port on the picture. → Sequence, ? Fallback, ⇉ and ⁇ their
 reactive forms, ∥ Parallel, ! Inverter, ✓ ForceSuccess, ∞ KeepRunningUntilFailure, ↻ Retry; green = a check, blue = an action, dashed
 purple = a subtree. The drawings are several screens wide because a subtree box prints every port: open one and scroll sideways.</p>
 {roots_html}

@@ -27,10 +27,10 @@ import numpy as np
 import pytest
 
 robot_bt = pytest.importorskip("robot_bt", reason="robot_bt loads and ticks the leaves (robot_skills[bt])")
-from robot_bt.call import InlineCall  # noqa: E402
-from robot_bt.engine import TreeBuilder  # noqa: E402
-from robot_bt.repo import Repo, leaf_files  # noqa: E402
-from robot_bt.swap import TreeRefused  # noqa: E402
+from robot_behaviour_tree.call import InlineCall  # noqa: E402
+from robot_behaviour_tree.engine import TreeBuilder  # noqa: E402
+from robot_behaviour_tree.repo import Repo, leaf_files  # noqa: E402
+from robot_behaviour_tree.swap import TreeRefused  # noqa: E402
 from robot_msgs.manipulation import PlanFailure, PlanResult  # noqa: E402
 from robot_msgs.sensor import JointState  # noqa: E402
 from robot_skills.pick_loop import bt_functions as rules  # noqa: E402

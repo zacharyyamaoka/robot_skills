@@ -20,7 +20,7 @@ import pytest
 pytest.importorskip("robot_bt", reason="robot_bt builds the trees")
 
 import robot_bt.engine  # noqa: E402
-from robot_bt.repo import Repo  # noqa: E402
+from robot_behaviour_tree.repo import Repo  # noqa: E402
 
 import robot_skills  # noqa: E402
 from robot_skills.tasks import two_loops  # noqa: E402

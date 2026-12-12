@@ -19,7 +19,7 @@ dependencies = ["robot-msgs", "robot-probe", "robot-grasp-selector"]
 # WHY an extra (Zach, 2026-12-01, reports/skills-tasks-missions-layout-2026-11-30.html): tasks/ and missions/ tick
 # behaviour trees with robot_bt, the tool; a skill-only user (a homing agent) never installs it. robot_bt no longer
 # imports robot_skills, so there is no cycle. `pip install robot-skills[bt]`.
-bt = ["robot-bt"]
+bt = ["robot-behaviour-tree"]
 # WHY an extra: only skills/contact (follow_surface) drives a controller; it imports robot_controllers lazily, so the
 # rest of the package never needs it. `pip install robot-skills[contact]`.
 # WHY mujoco pinned <4: follow_surface's acceptance (tests/test_follow_surface_acceptance.py) runs robot_controllers'
@@ -35,7 +35,7 @@ pid = ["pidtuna"]
 # builder on a synthetic moving belt; the skill itself imports nothing from it (a duck-typed request client). The path is
 # relative to this repo's real home, bam_ws/src/core/robot_skills (/home/bam/robot_skills is a symlink to it).
 # WHY pidtuna here too: the TuneGains rulers (tests/acceptance/test_tune_gains_*.py) grade with pidtuna's oracle.
-dev = ["pytest", "robot-bt", "bam-belt-background", "pidtuna"]
+dev = ["pytest", "robot-behaviour-tree", "bam-belt-background", "pidtuna"]
 
 [tool.uv.sources]
 # WHY path sources: local repos, not on PyPI (robot_bt's pyproject does the same)
@@ -44,7 +44,7 @@ robot-probe = { path = "../robot_probe", editable = true }
 # WHY absolute: robot_grasp_selector lives at /home/bam, not beside this repo in bam_ws/src/core (its own pyproject sources robot-msgs
 # the same way).
 robot-grasp-selector = { path = "/home/bam/robot_grasp_selector", editable = true }
-robot-bt = { path = "../robot_bt", editable = true }
+robot-behaviour-tree = { path = "../robot_behaviour_tree", editable = true }
 robot-controllers = { path = "../robot_controllers", editable = true }
 pidtuna = { path = "../pidtuna", editable = true }
 bam-belt-background = { path = "../mdp/agent/world_model/bam_belt_background", editable = true }

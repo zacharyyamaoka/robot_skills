@@ -3,7 +3,7 @@
 import pytest
 
 from robot_skills.tasks.bringup import collision_scene_is_verified, run_bringup
-from robot_bt.run import power_cycled
+from robot_behaviour_tree.run import power_cycled
 from robot_msgs.behavior import BTState
 from robot_msgs.robot import RobotState
 

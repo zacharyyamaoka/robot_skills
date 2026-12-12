@@ -34,9 +34,9 @@ from pathlib import Path
 import pytest
 
 robot_bt = pytest.importorskip("robot_bt", reason="robot_bt loads the trees (robot_skills[bt])")
-from robot_bt.engine import TreeBuilder  # noqa: E402
-from robot_bt.repo import Repo  # noqa: E402
-from robot_bt.swap import TreeRefused  # noqa: E402
+from robot_behaviour_tree.engine import TreeBuilder  # noqa: E402
+from robot_behaviour_tree.repo import Repo  # noqa: E402
+from robot_behaviour_tree.swap import TreeRefused  # noqa: E402
 from robot_skills.pick_loop.bt_handoff import ADDRESSED, CONTROL_PORTS, down_key  # noqa: E402
 from robot_skills.tasks import two_loops  # noqa: E402
 
@@ -380,7 +380,7 @@ def unbound_wiring():
 def test_s4_control_tree_loads_in_the_python_tree_controller_and_never_answers(tmp_path):
     """With the real leaves (tree_controller's own scripted stand-ins drop REACTIVE, so robot_bt's engine refuses any
     profiled tree with them: the strict xfail in test_bt_trees_two_engines.py names it)."""
-    from robot_bt.cpp_controller import tree_controller
+    from robot_behaviour_tree.cpp_controller import tree_controller
 
     folder = control_folder(tmp_path)
     controller = tree_controller(folder, "ControlTree", engine="python", robot=unbound_wiring())
@@ -391,9 +391,9 @@ def test_s4_control_tree_loads_in_the_python_tree_controller_and_never_answers(t
 
 def test_s4_control_tree_loads_in_stock_behaviortree_cpp(tmp_path):
     if not CPP_BUILD.is_dir():
-        print("BehaviorTree.CPP is not built here: run /home/bam/robot_bt/cpp/build.sh")
-        pytest.skip("BehaviorTree.CPP is not built here: run /home/bam/robot_bt/cpp/build.sh")
-    from robot_bt.cpp_controller import Scripted, tree_controller
+        print("BehaviorTree.CPP is not built here: run /home/bam/robot_behaviour_tree/cpp/build.sh")
+        pytest.skip("BehaviorTree.CPP is not built here: run /home/bam/robot_behaviour_tree/cpp/build.sh")
+    from robot_behaviour_tree.cpp_controller import Scripted, tree_controller
 
     folder = control_folder(tmp_path)
     python = tree_controller(folder, "ControlTree", engine="python", robot=unbound_wiring())
@@ -444,8 +444,8 @@ def test_s4_control_tree_holds_only_stock_nodes_leaves_and_the_five_subtrees_and
     BehaviorTree.CPP node, a leaf of the repo or a call of one of the five addressed subtrees, scoped (no
     `_autoremap`) and with no address of its own; the only underscore attribute is the Commands row's profile; its
     TreeNodesModel is what robot_bt's model writer would write."""
-    from robot_bt.engine import ACTIONS, CONTROLS, DECORATORS
-    from robot_bt.models import stale_files
+    from robot_behaviour_tree.engine import ACTIONS, CONTROLS, DECORATORS
+    from robot_behaviour_tree.models import stale_files
 
     control = two_loops.control_repo(repo())
     body = control.subtrees["ControlTree"].element
@@ -487,8 +487,8 @@ def view_clears_at_leads(root_id: str, lead_s: float) -> dict[str, object]:
     """{node path: the `within_s` it reads} for every ViewClearsAt the planning tree of `root_id` reaches, built over
     a root blackboard that holds `planning_lead_s = lead_s` (the key the planning period writes, TWO_LOOPS 2.3), with
     the port values the engine itself gives the leaf on a tick."""
-    from robot_bt.blackboard import Blackboard
-    from robot_bt.engine import resolve_params
+    from robot_behaviour_tree.blackboard import Blackboard
+    from robot_behaviour_tree.engine import resolve_params
 
     board = Blackboard({"planning_lead_s": lead_s})
     found: dict[str, object] = {}
@@ -518,8 +518,8 @@ def test_every_view_clears_at_a_root_reaches_reads_the_lead_the_planning_period_
 def view_clears_at_reads(root_id: str, **root_keys) -> dict[str, dict]:
     """{node path: the ports the engine gives it on a tick} for every ViewClearsAt the planning tree of `root_id`
     reaches, over a root blackboard holding `root_keys`."""
-    from robot_bt.blackboard import Blackboard
-    from robot_bt.engine import resolve_params
+    from robot_behaviour_tree.blackboard import Blackboard
+    from robot_behaviour_tree.engine import resolve_params
 
     board = Blackboard(root_keys)
     found: dict[str, dict] = {}
@@ -594,9 +594,9 @@ def test_the_planning_folder_holds_the_hand_down_bodies_where_the_swapped_subtre
 
 def test_the_planning_folder_loads_in_stock_behaviortree_cpp_as_the_planning_repo_does_in_python(tmp_path):
     if not CPP_BUILD.is_dir():
-        print("BehaviorTree.CPP is not built here: run /home/bam/robot_bt/cpp/build.sh")
-        pytest.skip("BehaviorTree.CPP is not built here: run /home/bam/robot_bt/cpp/build.sh")
-    from robot_bt.cpp_controller import Scripted, tree_controller
+        print("BehaviorTree.CPP is not built here: run /home/bam/robot_behaviour_tree/cpp/build.sh")
+        pytest.skip("BehaviorTree.CPP is not built here: run /home/bam/robot_behaviour_tree/cpp/build.sh")
+    from robot_behaviour_tree.cpp_controller import Scripted, tree_controller
 
     for root_id in ROOTS:
         out = two_loops.planning_folder(PACKAGE, root_id, tmp_path / root_id)
@@ -614,7 +614,7 @@ def test_the_planning_folder_loads_in_stock_behaviortree_cpp_as_the_planning_rep
 
 @pytest.mark.parametrize("root_id", ROOTS)
 def test_s5_the_placement_reads_back_control_for_the_five_and_planning_for_the_root(root_id):
-    from robot_bt.lk import subtree_placement
+    from robot_behaviour_tree.lk import subtree_placement
 
     where = subtree_placement(PACKAGE, root_id, address={root_id: {"thread": "planning"}})
     assert where[root_id] == {"computer": "this", "process": "main", "thread": "planning"}
@@ -666,7 +666,7 @@ def control_tick(tmp_path: Path, periods: int = 1, **board):
     from types import SimpleNamespace
 
     import numpy as np
-    from robot_bt.cpp_controller import tree_controller
+    from robot_behaviour_tree.cpp_controller import tree_controller
     from robot_msgs.sensor import JointState
     from robot_skills.pick_loop import bt_parts
     from robot_skills.pick_loop.bt_types import Executing

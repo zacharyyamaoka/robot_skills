@@ -22,7 +22,7 @@ These facts shape the waves. Each was read from the repos on 2026-11-28.
 | `robot_msgs.shape.plane`, `robot_msgs.manipulation.grasp_pose`, `robot_msgs.sensor.camera_settings`, `robot_msgs.sensor.image` and `robot_msgs.fiducial.*` already exist. | robot_msgs `src/` | Reuse; do not add duplicates in W0.9. |
 | 23 inventory donor paths are abbreviated and do not resolve as written. All resolve on origin/main c9014aeb5 (§5). | `git cat-file -e origin/main:<path>` | Briefs below use the resolved paths. |
 | Not verified: `sim2real sysid/arm.py`, `pendulum_can11/pipeline.py` and `ur_wrist_test_rig` were not seen in the partial `src/sim2real` listing I read. The `robot_diagnostics` stock paths were not checked. | - | Lanes C1, C6, C10, C11, T2, D2 locate them with `git ls-files | grep` and report the path found. |
-| robot_bt exists (1561de7). Its leaves are mocks that call `params["robot"].<verb>()`. | `/home/bam/robot_bt/leaves/` | W0.11. |
+| robot_bt exists (1561de7). Its leaves are mocks that call `params["robot"].<verb>()`. | `/home/bam/robot_behaviour_tree/leaves/` | W0.11. |
 | Base heads: robot_skills a2c9acf, robot_msgs 2351efa (0.8.0), robot_models 2d65d4a (0.3.0), sim2real b478f69, robot_bt 1561de7, bam_ws origin/main c9014aeb5 (local main f4810e4, behind). | - | The twin interpreter imports bam_rack_twin from the local bam_ws checkout (§8). |
 
 ## 2. Waves

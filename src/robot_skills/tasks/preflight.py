@@ -26,9 +26,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from robot_bt import session as _session
-from robot_bt.run import bt_state_of
-from robot_bt.session import NotReady, Run, history, load_state, save_state, state_dir, with_blackboard
+from robot_behaviour_tree import session as _session
+from robot_behaviour_tree.run import bt_state_of
+from robot_behaviour_tree.session import NotReady, Run, history, load_state, save_state, state_dir, with_blackboard
 
 # The tree folder robot_bt loads: skills/ tasks/ missions/ of this package (PreflightCheck is in tasks/trees/).
 TREES = Path(__file__).resolve().parents[1]

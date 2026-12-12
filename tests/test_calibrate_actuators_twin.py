@@ -17,7 +17,7 @@ The ruler (written before the leaves and trees; never edited to make them pass).
    still run), "remove the weight" unanswered (payload_unknown set, masses skipped with that reason, friction runs with the weight on).
 6. Every routine writes its report and run folder; a PROPOSED result only on a pass; every path it names is under the calibration folder.
 
-    env -u VIRTUAL_ENV MUJOCO_GL=egl PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_msgs/src:/home/bam/robot_bt/src:/home/bam/robot_models/src:/home/bam/sim2real/src:/home/bam/robot_controllers/src:/home/bam/bam_ws/src/dev/bam_cad_descriptions:/home/bam/bam_ws/src/core/bam_robot_descriptions/src /home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python -m pytest -q -s -p no:cacheprovider /home/bam/robot_skills/tests/test_calibrate_actuators_twin.py
+    env -u VIRTUAL_ENV MUJOCO_GL=egl PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_msgs/src:/home/bam/robot_behaviour_tree/src:/home/bam/robot_models/src:/home/bam/sim2real/src:/home/bam/robot_controllers/src:/home/bam/bam_ws/src/dev/bam_cad_descriptions:/home/bam/bam_ws/src/core/bam_robot_descriptions/src /home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python -m pytest -q -s -p no:cacheprovider /home/bam/robot_skills/tests/test_calibrate_actuators_twin.py
 """
 
 from __future__ import annotations

@@ -75,7 +75,7 @@ def test_a_sorted_look_carries_each_items_class_and_leaves_residue_out():
 
 def test_a_look_with_only_residue_is_an_empty_look_through_the_detect_leaf():
     pytest.importorskip("robot_bt", reason="robot_bt ticks the leaf (robot_skills[bt])")
-    from robot_bt.call import InlineCall
+    from robot_behaviour_tree.call import InlineCall
     from test_pick_bt_leaves import Events, Frame, tick, wiring
 
     def residue_only(photo):

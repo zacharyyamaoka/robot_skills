@@ -31,7 +31,7 @@ from typing import Any
 
 import numpy as np
 from dataclass_values import Value, plain
-from robot_bt.robot import SequenceRobot
+from robot_behaviour_tree.robot import SequenceRobot
 from robot_msgs.control import HardwareInterface, JointTable, ServoState
 from robot_msgs.control import Servo as TableServo
 from robot_msgs.robot import RobotConfig, RobotCopy

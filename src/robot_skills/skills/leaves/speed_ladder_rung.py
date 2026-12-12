@@ -8,7 +8,7 @@ OUTPUTS = ("last_good_speed", "speed_ladder_report")
 
 
 def tick(blackboard, params):
-    from robot_bt.skill_leaf import skill_leaf
+    from robot_behaviour_tree.skill_leaf import skill_leaf
     from robot_models.results import TrackingReport
     from robot_skills.skills.verify.speed_ladder import identify_rung, speed_ladder_sequences, speed_scales
 

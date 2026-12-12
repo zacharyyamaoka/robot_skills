@@ -34,9 +34,9 @@ from typing import Any
 import numpy as np
 import pytest
 from dataclass_values import Value, plain
-from robot_bt.repo import Repo
-from robot_bt.robot import SequenceRobot
-from robot_bt.run import BehaviorTree
+from robot_behaviour_tree.repo import Repo
+from robot_behaviour_tree.robot import SequenceRobot
+from robot_behaviour_tree.run import BehaviorTree
 from robot_msgs.behavior import BTState
 from robot_msgs.control import HardwareInterface, JointTable, ServoState
 from robot_msgs.control import Servo as TableServo

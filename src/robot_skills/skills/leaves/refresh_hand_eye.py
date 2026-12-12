@@ -17,7 +17,7 @@ def _fresh(pose, now_s):
 
 
 def tick(blackboard, params):
-    from robot_bt.skill_leaf import skill_leaf
+    from robot_behaviour_tree.skill_leaf import skill_leaf
     from robot_models.results import CameraPose
     from robot_msgs.geometry import PoseStamped
     from robot_skills.skills.calibrate import hand_eye

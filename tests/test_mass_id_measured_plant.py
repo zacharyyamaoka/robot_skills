@@ -26,7 +26,7 @@ and the test description with the first-moment seam: tests/fivebar_gravity_regre
 CAD five-bar's nominal geometry and priors (test_mass_id._fivebar_copy's seam plus whatever the first moments need). Its seam is the
 builder's to design; this file only calls identify_masses, predict_gravity and the description.
 
-    env -u VIRTUAL_ENV MUJOCO_GL=egl PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_skills/tests:/home/bam/robot_msgs/src:/home/bam/robot_bt/src:/home/bam/robot_models/src:/home/bam/sim2real/src:/home/bam/robot_controllers/src:/home/bam/bam_ws/src/dev/bam_cad_descriptions:/home/bam/bam_ws/src/core/bam_robot_descriptions/src /home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python -m pytest -q -s -p no:cacheprovider /home/bam/robot_skills/tests/test_mass_id_measured_plant.py
+    env -u VIRTUAL_ENV MUJOCO_GL=egl PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_skills/tests:/home/bam/robot_msgs/src:/home/bam/robot_behaviour_tree/src:/home/bam/robot_models/src:/home/bam/sim2real/src:/home/bam/robot_controllers/src:/home/bam/bam_ws/src/dev/bam_cad_descriptions:/home/bam/bam_ws/src/core/bam_robot_descriptions/src /home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python -m pytest -q -s -p no:cacheprovider /home/bam/robot_skills/tests/test_mass_id_measured_plant.py
 """
 
 from __future__ import annotations

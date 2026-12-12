@@ -338,7 +338,7 @@ def run_wizard(name: str, tmp_root: Path, *, poll_s: float = 1.0, max_ticks: int
 
 
 def _run_wizard(name, monkeypatch, tmp_root, poll_s, max_ticks) -> WizardRun:
-    from robot_bt.cpp_controller import tree_controller
+    from robot_behaviour_tree.cpp_controller import tree_controller
     from robot_msgs.robot import RobotCopy
     from robot_skills.skills.calibrate.rig import CalibrationRig
     from robot_skills.skills.operator import ScriptedOperator

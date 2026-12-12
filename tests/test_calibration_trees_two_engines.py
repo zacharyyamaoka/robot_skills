@@ -10,7 +10,7 @@ answer, every halt, and the root blackboard. The Python replay is also compared 
 
 The ruler (written before the leaves and trees; never edited to make them pass).
 
-    env -u VIRTUAL_ENV MUJOCO_GL=egl PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_msgs/src:/home/bam/robot_bt/src:/home/bam/robot_models/src:/home/bam/sim2real/src:/home/bam/robot_controllers/src:/home/bam/bam_ws/src/dev/bam_cad_descriptions:/home/bam/bam_ws/src/core/bam_robot_descriptions/src /home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python -m pytest -q -s -p no:cacheprovider /home/bam/robot_skills/tests/test_calibration_trees_two_engines.py
+    env -u VIRTUAL_ENV MUJOCO_GL=egl PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_msgs/src:/home/bam/robot_behaviour_tree/src:/home/bam/robot_models/src:/home/bam/sim2real/src:/home/bam/robot_controllers/src:/home/bam/bam_ws/src/dev/bam_cad_descriptions:/home/bam/bam_ws/src/core/bam_robot_descriptions/src /home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python -m pytest -q -s -p no:cacheprovider /home/bam/robot_skills/tests/test_calibration_trees_two_engines.py
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ NAMES = sorted(SCENARIOS)
 
 
 def _cpp_missing() -> str:
-    from robot_bt.cpp_controller import CppStale, CppUnavailable, load_library
+    from robot_behaviour_tree.cpp_controller import CppStale, CppUnavailable, load_library
 
     try:
         load_library()
@@ -79,7 +79,7 @@ _RECORDINGS: dict[str, Recording] = {}
 def recording(name: str, tmp_root) -> Recording:
     if name in _RECORDINGS:
         return _RECORDINGS[name]
-    from robot_bt.repo import Repo
+    from robot_behaviour_tree.repo import Repo
 
     run = run_wizard(name, tmp_root)
     tokens = Tokens()
@@ -106,7 +106,7 @@ def recording(name: str, tmp_root) -> Recording:
 
 
 def replay(record: Recording, engine: str):
-    from robot_bt.cpp_controller import Scripted, tree_controller
+    from robot_behaviour_tree.cpp_controller import Scripted, tree_controller
 
     scripted = Scripted.for_repo(REPO, record.scripts)
     controller = tree_controller(REPO, "CalibrateAll", engine=engine, scripted=scripted, blackboard=dict(record.initial))

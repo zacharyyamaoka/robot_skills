@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from bt_fakes import FakeArm
 
-from robot_bt import session as pf
-from robot_bt.session import load_state, save_state, with_blackboard
+from robot_behaviour_tree import session as pf
+from robot_behaviour_tree.session import load_state, save_state, with_blackboard
 from robot_skills.tasks.preflight import preflight
 
 LEAF = Path(__file__).resolve().parents[1] / "src" / "robot_skills" / "tasks" / "leaves" / "homing_repeated.py"

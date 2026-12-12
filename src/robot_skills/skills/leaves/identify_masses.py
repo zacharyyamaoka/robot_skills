@@ -51,7 +51,7 @@ def _kt_scales(result):
 
 
 def tick(blackboard, params):
-    from robot_bt.skill_leaf import skill_leaf
+    from robot_behaviour_tree.skill_leaf import skill_leaf
     from robot_models.results import MassParameters
     from robot_skills.skills.system_id import mass_id
 

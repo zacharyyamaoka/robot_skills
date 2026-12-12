@@ -25,8 +25,8 @@ import numpy as np
 import pytest
 
 robot_bt = pytest.importorskip("robot_bt", reason="robot_bt loads and ticks the trees (robot_skills[bt])")
-from robot_bt.call import InlineCall
-from robot_bt.engine import Simulator
+from robot_behaviour_tree.call import InlineCall
+from robot_behaviour_tree.engine import Simulator
 from robot_msgs.manipulation import PlanResult
 from robot_msgs.sensor import JointState
 from test_bt_subtree_scenarios import (
@@ -887,7 +887,7 @@ def run_digest(run: SplitRun) -> str:
     the late answers and the leaf log."""
     import hashlib
 
-    from robot_bt.blackboard import json_value
+    from robot_behaviour_tree.blackboard import json_value
 
     record = {"submits": submitted(run), "picks": run.world.ledger.picks, "decisions": run.world.ledger.decisions,
               "photos": run.camera.triggers, "placed": run.world.placed, "late": run.late_answers,

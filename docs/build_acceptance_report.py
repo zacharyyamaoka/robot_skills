@@ -4,7 +4,7 @@
 
 Reads the gate data, regenerates nothing it does not show, re-runs the fault injection in a temporary results folder
 (so the saved results under ~/.local/share/robot_acceptance are only read), inlines the tree SVGs from
-reports/media/acceptance/ (render them with `python3 -m robot_bt svg`), and writes one self-contained page.
+reports/media/acceptance/ (render them with `python3 -m robot_behaviour_tree svg`), and writes one self-contained page.
 """
 
 from __future__ import annotations
@@ -302,7 +302,7 @@ details{{margin:.4em 0}} summary{{cursor:pointer}}
 .p.proposed{{color:var(--amberb)}} .p.standard{{color:var(--typedb)}}
 </style></head><body>
 <h1>Deployment Acceptance Tests</h1>
-<p class=m>2026-11-30 · robot_skills <code>tasks/acceptance/</code> @ {sha(REPO)} · robot_bt @ {sha(Path("/home/bam/robot_bt"))} ·
+<p class=m>2026-11-30 · robot_skills <code>tasks/acceptance/</code> @ {sha(REPO)} · robot_bt @ {sha(Path("/home/bam/robot_behaviour_tree"))} ·
 result contract <code>robot_acceptance/1</code> (+ optional model, unit, accepted_by, verdict_reason, measurements, stale)</p>
 
 <p class=v><b>Every rung of the ladder, servo to facility, now has gates, a generated behaviour tree and

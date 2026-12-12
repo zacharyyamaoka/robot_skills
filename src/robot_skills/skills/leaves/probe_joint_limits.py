@@ -12,7 +12,7 @@ OUTPUTS = ("joint_limits_report", "joint_limit_rung_report", "joint_limit_last_c
 
 
 def tick(blackboard, params):
-    from robot_bt.skill_leaf import skill_leaf
+    from robot_behaviour_tree.skill_leaf import skill_leaf
     from robot_models.results import JointLimitsReport
     from robot_skills.skills.system_id import limit_probe
 

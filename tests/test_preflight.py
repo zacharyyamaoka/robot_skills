@@ -5,7 +5,7 @@ import json
 import pytest
 from bt_fakes import FakeArm
 
-from robot_bt import session as pf  # STATE_ROOT lives in the session
+from robot_behaviour_tree import session as pf  # STATE_ROOT lives in the session
 from robot_skills.tasks import preflight as tasks_preflight
 from robot_skills.tasks.preflight import (
     NotReady,

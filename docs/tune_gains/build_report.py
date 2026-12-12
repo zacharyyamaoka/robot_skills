@@ -46,7 +46,7 @@ REAL = MEDIA / "tune-gains-real-2026-12-02"
 HERO = {ext: MEDIA / f"tune-gains-2026-12-02-hero.{ext}" for ext in ("webm", "mp4", "gif")}
 SHOT = str(MEDIA / "tune-gains-2026-12-02-shot-{}.png")
 VIEWER = POST / "viewer.html"  # robot_bt view --record post_fix_33ac846/bench/trace.jsonl (the deployment-envelope bench)
-BT_SRC = Path("/home/bam/robot_bt/src")
+BT_SRC = Path("/home/bam/robot_behaviour_tree/src")
 SCRATCH = Path("/tmp/claude-1000/-home-bam-bam-ws/0db3a55d-4e20-4d63-b4f6-f6f1a69e3208/scratchpad")
 TEST_LOGS = [SCRATCH / "final_run2.log", SCRATCH / "final_run.log"]
 PAGE_BUDGET = 1_900_000  # bytes: the desktop preview's ceiling for a media page
@@ -133,7 +133,7 @@ def figure(png: Path, caption: str, alt: str, width: int = 1400) -> str:
 
 def tree_svg(tree: str, collapse: tuple[str, ...] = ()) -> str:
     sys.path[:0] = [str(ROOT / "src"), str(BT_SRC)]
-    from robot_bt.tree_svg import render_svg  # robot_bt draws the tree; this page only places it
+    from robot_behaviour_tree.tree_svg import render_svg  # robot_bt draws the tree; this page only places it
 
     return render_svg(ROOT / "src" / "robot_skills", tree, collapse=collapse)
 
@@ -451,7 +451,7 @@ force are safe (it never writes a worse controller).</p>
 
 <h2 id="hero-sec">The skill running, replayed from its recorded trace</h2>
 {hero}
-<p class="cap"><b>What you are seeing:</b> robot_bt's own viewer (<code>python3 -m robot_bt view</code>) replaying the recorded trace of one
+<p class="cap"><b>What you are seeing:</b> robot_bt's own viewer (<code>python3 -m robot_behaviour_tree view</code>) replaying the recorded trace of one
 real TuneGains run: stage <code>bench</code> on CAN 11's twin (can11-r18a) under the deployment's envelope (origin
 {math.degrees(dep_env["origin_rad"]):.1f}°, travel {math.degrees(dep_env["travel_rad"]):.1f}°,
 {math.degrees(dep_env["max_speed_rad_s"]):.0f}°/s), fixed skill {sha("33ac846")}. Each frame is one event of the trace. The clock jumps from 0

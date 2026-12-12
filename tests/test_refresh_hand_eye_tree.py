@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from robot_bt.repo import Repo
-from robot_bt.run import BehaviorTree
+from robot_behaviour_tree.repo import Repo
+from robot_behaviour_tree.run import BehaviorTree
 from robot_models.results import CameraPose
 from robot_msgs import from_dict
 from robot_msgs.behavior import BTState

@@ -1,7 +1,7 @@
 """A stdlib fake robot for robot_skills' BT tests (copied from robot_bt tests/test_robot_driver.py with the trees,
 2026-12-01): records every call and advances its own clock by how long each call takes."""
 
-from robot_bt.run import BehaviorTree
+from robot_behaviour_tree.run import BehaviorTree
 from robot_msgs.behavior import BTState
 
 

@@ -8,7 +8,7 @@ moves onto the next thing)."
 The ruler (written before the leaf; never edited to make it pass). The operator is a part of the cell, injected like the camera
 (`robot.operator`): ScriptedOperator for tests, FileOperator and ConsoleOperator for a rig.
 
-    env -u VIRTUAL_ENV PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_msgs/src:/home/bam/robot_bt/src /home/bam/sim2real/.venv/bin/python -m pytest -q -p no:cacheprovider /home/bam/robot_skills/tests/test_ask_operator.py
+    env -u VIRTUAL_ENV PYTHONPATH=/home/bam/robot_skills/src:/home/bam/robot_msgs/src:/home/bam/robot_behaviour_tree/src /home/bam/sim2real/.venv/bin/python -m pytest -q -p no:cacheprovider /home/bam/robot_skills/tests/test_ask_operator.py
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("robot_bt", reason="robot_bt loads the leaf files (robot_skills[bt])")
-from robot_bt.repo import Repo  # noqa: E402
+from robot_behaviour_tree.repo import Repo  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1] / "src" / "robot_skills"
 

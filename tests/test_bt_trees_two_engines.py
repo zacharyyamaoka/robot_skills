@@ -32,7 +32,7 @@ from pathlib import Path
 import pytest
 
 robot_bt = pytest.importorskip("robot_bt", reason="robot_bt loads and ticks the trees (robot_skills[bt])")
-from robot_bt.cpp_controller import (  # noqa: E402
+from robot_behaviour_tree.cpp_controller import (  # noqa: E402
     CPP_DIR,
     CppStale,
     CppTreeError,
@@ -42,7 +42,7 @@ from robot_bt.cpp_controller import (  # noqa: E402
     load_library,
     tree_controller,
 )
-from robot_bt.repo import Leaf, Repo, RepoError  # noqa: E402
+from robot_behaviour_tree.repo import Leaf, Repo, RepoError  # noqa: E402
 from test_bt_subtree_scenarios import (  # noqa: E402, F401 - tree_folder is the shared fixture
     HARNESSES,
     PICK_LOOPS,

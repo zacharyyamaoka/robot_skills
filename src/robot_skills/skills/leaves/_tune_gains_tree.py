@@ -14,8 +14,8 @@ REPO = Path(__file__).resolve().parents[2]  # src/robot_skills: the folder robot
 
 def run(robot, blackboard, tree_id, previous=None):
     """(the new BTState, "SUCCESS" | "FAILURE"): `tree_id` ticked to done from `blackboard`, on `robot`'s clock."""
-    from robot_bt.repo import Repo
-    from robot_bt.run import BehaviorTree
+    from robot_behaviour_tree.repo import Repo
+    from robot_behaviour_tree.run import BehaviorTree
     from robot_msgs.behavior import BTState
 
     tree = BehaviorTree(Repo.load(REPO), tree_id, robot=robot)

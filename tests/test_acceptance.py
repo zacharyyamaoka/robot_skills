@@ -203,7 +203,7 @@ def test_preflight_failure_fails_the_first_bringup_gate():
     repo = run_module._robot_bt_repo()
     # a robot_bt repo view whose PreflightCheck fails (not homed, and no Home to fix it)
     import xml.etree.ElementTree as ET
-    from robot_bt.repo import Repo as BtRepo, Subtree
+    from robot_behaviour_tree.repo import Repo as BtRepo, Subtree
 
     failing = ET.fromstring('<Sequence name="PreflightCheck"><Inverter><IsFaulted/></Inverter><IsHomed/></Sequence>')
     view = BtRepo(root=repo.root, leaves=repo.leaves,
