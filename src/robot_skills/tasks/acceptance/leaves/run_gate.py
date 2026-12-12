@@ -10,7 +10,8 @@ Real (a robot): calls `robot.run_gate(gate_id)` -> {"status", "evidence", option
 `clock_s()` delta). A driver without `run_gate`, or a gate with
 `has_check="false"` (nothing proves it yet), records not_run: never a pass.
 `fail_reason` set: records the gate as failed at once (the bringup stage's PreflightCheck failed before it), or not_run when
-the driver says it refused to move (`robot.motion_refused`, a read-only driver: nothing was measured).
+the driver says it refused to move (`robot.motion_refused`, a read-only driver: nothing was measured). A cell's own
+CellPreflightCheck is read-only, so its failure is always a fail (docs/peps/0001).
 """
 
 ID = "RunGate"
@@ -48,7 +49,10 @@ def tick(blackboard, params):
         # WHY not_run when the driver refused (2026-12-02, a rack `--ladder` run read S3 FAIL with nothing measured): a read-only
         # driver (one that never moves the robot) cannot home, so PreflightCheck fails without the robot being tried; the driver
         # says so in `motion_refused`, and "not measured" is not_run. A driver that tried and failed is still a fail.
-        refused = str(getattr(robot, "motion_refused", "") or "") if robot is not None else ""
+        # WHY only the arm's PreflightCheck (docs/peps/0001): motion_refused says the driver will not MOVE; a cell's own
+        # preflight is read-only (supply, identity, interlock), so its failure is a measured fail, never excused
+        motion = params["fail_reason"].startswith("PreflightCheck")
+        refused = str(getattr(robot, "motion_refused", "") or "") if robot is not None and motion else ""
         if refused:
             return _record(blackboard, gate_id, "not_run", {"reason": f"{params['fail_reason']}: {refused}"}, 0.0)
         return _record(blackboard, gate_id, "fail",

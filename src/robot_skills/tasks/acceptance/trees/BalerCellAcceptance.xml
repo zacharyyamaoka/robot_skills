@@ -11,9 +11,13 @@
         <IsStageGreen name="identity green" stage="identity" gates="C1"/>
       </Sequence>
       <Sequence name="bringup">
-        <Fallback name="PreflightOrFail">
-          <SubTree ID="PreflightCheck" _autoremap="true"/>
-          <RunGate name="PreflightCheck failed" gate_id="C2" budget_s="600" fail_reason="PreflightCheck failed"/>
+        <Fallback name="CellPreflightOrFail">
+          <Sequence name="CellPreflightCheck">
+            <CheckCellSupply cell=""/>
+            <CheckCellIdentity cell=""/>
+            <CheckCellInterlock cell=""/>
+          </Sequence>
+          <RunGate name="CellPreflightCheck failed" gate_id="C2" budget_s="600" fail_reason="CellPreflightCheck failed"/>
         </Fallback>
         <ForceSuccess name="gate C2">
           <RunGate name="C2" gate_id="C2" budget_s="600" has_check="true"/>
@@ -68,6 +72,15 @@
     </Sequence>
   </BehaviorTree>
   <TreeNodesModel>
+    <Condition ID="CheckCellIdentity" _mock_duration_ms="0">
+      <input_port name="cell" type="string">The cell's place in the deployment (labels joined by dots)</input_port>
+    </Condition>
+    <Condition ID="CheckCellInterlock" _mock_duration_ms="0">
+      <input_port name="cell" type="string">The cell's place in the deployment (labels joined by dots)</input_port>
+    </Condition>
+    <Condition ID="CheckCellSupply" _mock_duration_ms="0">
+      <input_port name="cell" type="string">The cell's place in the deployment (labels joined by dots)</input_port>
+    </Condition>
     <Condition ID="IsStageGreen" _mock_duration_ms="0">
       <input_port name="stage" type="string">The stage name (for the trace)</input_port>
       <input_port name="gates" type="string">Comma list of gate ids that must all pass</input_port>
@@ -78,6 +91,5 @@
       <input_port name="has_check" type="bool" default="true">false: nothing proves this gate yet; a robot run records not_run</input_port>
       <input_port name="fail_reason" type="string">Set: record the gate as failed with this reason, without running it</input_port>
     </Action>
-    <SubTree ID="PreflightCheck"/>
   </TreeNodesModel>
 </root>

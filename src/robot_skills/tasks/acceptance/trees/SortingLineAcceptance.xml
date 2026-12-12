@@ -38,33 +38,65 @@
         <IsStageGreen name="identity green" stage="identity" gates="sorting_row.station.arm.servo.S1,sorting_row.station.arm.servo.S2,sorting_row.station.arm.A1,sorting_row.station.ST1,staircase_up.C1,sorting_row.C1,baler.C1,sorting_row.SR1,L1,staircase_up.SC1"/>
       </Sequence>
       <Sequence name="bringup">
-        <Fallback name="PreflightOrFail">
-          <SubTree ID="PreflightCheck" _autoremap="true"/>
-          <RunGate name="PreflightCheck failed" gate_id="sorting_row.station.arm.servo.S3" budget_s="30" fail_reason="PreflightCheck failed"/>
-        </Fallback>
-        <ForceSuccess name="gate sorting_row.station.arm.servo.S3">
-          <RunGate name="sorting_row.station.arm.servo.S3" gate_id="sorting_row.station.arm.servo.S3" budget_s="30" has_check="true"/>
+        <ForceSuccess name="arm bringup">
+          <Sequence name="arm bringup">
+            <Fallback name="PreflightOrFail">
+              <SubTree ID="PreflightCheck" _autoremap="true"/>
+              <RunGate name="PreflightCheck failed" gate_id="sorting_row.station.arm.servo.S3" budget_s="30" fail_reason="PreflightCheck failed"/>
+            </Fallback>
+            <ForceSuccess name="gate sorting_row.station.arm.servo.S3">
+              <RunGate name="sorting_row.station.arm.servo.S3" gate_id="sorting_row.station.arm.servo.S3" budget_s="30" has_check="true"/>
+            </ForceSuccess>
+            <ForceSuccess name="gate sorting_row.station.arm.servo.S4">
+              <RunGate name="sorting_row.station.arm.servo.S4" gate_id="sorting_row.station.arm.servo.S4" budget_s="150" has_check="true"/>
+            </ForceSuccess>
+            <ForceSuccess name="gate sorting_row.station.arm.A2">
+              <RunGate name="sorting_row.station.arm.A2" gate_id="sorting_row.station.arm.A2" budget_s="300" has_check="true"/>
+            </ForceSuccess>
+            <ForceSuccess name="gate sorting_row.station.ST2">
+              <RunGate name="sorting_row.station.ST2" gate_id="sorting_row.station.ST2" budget_s="300" has_check="true"/>
+            </ForceSuccess>
+            <ForceSuccess name="gate sorting_row.C2">
+              <RunGate name="sorting_row.C2" gate_id="sorting_row.C2" budget_s="600" has_check="true"/>
+            </ForceSuccess>
+          </Sequence>
         </ForceSuccess>
-        <ForceSuccess name="gate sorting_row.station.arm.servo.S4">
-          <RunGate name="sorting_row.station.arm.servo.S4" gate_id="sorting_row.station.arm.servo.S4" budget_s="150" has_check="true"/>
+        <ForceSuccess name="cell bringup staircase_up">
+          <Sequence name="cell bringup staircase_up">
+            <Fallback name="CellPreflightOrFail staircase_up">
+              <Sequence name="CellPreflightCheck staircase_up">
+                <CheckCellSupply cell="staircase_up"/>
+                <CheckCellIdentity cell="staircase_up"/>
+                <CheckCellInterlock cell="staircase_up"/>
+              </Sequence>
+              <RunGate name="CellPreflightCheck failed" gate_id="staircase_up.C2" budget_s="600" fail_reason="CellPreflightCheck failed"/>
+            </Fallback>
+            <ForceSuccess name="gate staircase_up.C2">
+              <RunGate name="staircase_up.C2" gate_id="staircase_up.C2" budget_s="600" has_check="true"/>
+            </ForceSuccess>
+          </Sequence>
         </ForceSuccess>
-        <ForceSuccess name="gate sorting_row.station.arm.A2">
-          <RunGate name="sorting_row.station.arm.A2" gate_id="sorting_row.station.arm.A2" budget_s="300" has_check="true"/>
+        <ForceSuccess name="cell bringup baler">
+          <Sequence name="cell bringup baler">
+            <Fallback name="CellPreflightOrFail baler">
+              <Sequence name="CellPreflightCheck baler">
+                <CheckCellSupply cell="baler"/>
+                <CheckCellIdentity cell="baler"/>
+                <CheckCellInterlock cell="baler"/>
+              </Sequence>
+              <RunGate name="CellPreflightCheck failed" gate_id="baler.C2" budget_s="600" fail_reason="CellPreflightCheck failed"/>
+            </Fallback>
+            <ForceSuccess name="gate baler.C2">
+              <RunGate name="baler.C2" gate_id="baler.C2" budget_s="600" has_check="true"/>
+            </ForceSuccess>
+          </Sequence>
         </ForceSuccess>
-        <ForceSuccess name="gate sorting_row.station.ST2">
-          <RunGate name="sorting_row.station.ST2" gate_id="sorting_row.station.ST2" budget_s="300" has_check="true"/>
-        </ForceSuccess>
-        <ForceSuccess name="gate staircase_up.C2">
-          <RunGate name="staircase_up.C2" gate_id="staircase_up.C2" budget_s="600" has_check="true"/>
-        </ForceSuccess>
-        <ForceSuccess name="gate sorting_row.C2">
-          <RunGate name="sorting_row.C2" gate_id="sorting_row.C2" budget_s="600" has_check="true"/>
-        </ForceSuccess>
-        <ForceSuccess name="gate baler.C2">
-          <RunGate name="baler.C2" gate_id="baler.C2" budget_s="600" has_check="true"/>
-        </ForceSuccess>
-        <ForceSuccess name="gate L2">
-          <RunGate name="L2" gate_id="L2" budget_s="1200" has_check="true"/>
+        <ForceSuccess name="line composition">
+          <Sequence name="line composition">
+            <ForceSuccess name="gate L2">
+              <RunGate name="L2" gate_id="L2" budget_s="1200" has_check="true"/>
+            </ForceSuccess>
+          </Sequence>
         </ForceSuccess>
         <IsStageGreen name="bringup green" stage="bringup" gates="sorting_row.station.arm.servo.S3,sorting_row.station.arm.servo.S4,sorting_row.station.arm.A2,sorting_row.station.ST2,staircase_up.C2,sorting_row.C2,baler.C2,L2"/>
       </Sequence>
@@ -140,6 +172,15 @@
     </Sequence>
   </BehaviorTree>
   <TreeNodesModel>
+    <Condition ID="CheckCellIdentity" _mock_duration_ms="0">
+      <input_port name="cell" type="string">The cell's place in the deployment (labels joined by dots)</input_port>
+    </Condition>
+    <Condition ID="CheckCellInterlock" _mock_duration_ms="0">
+      <input_port name="cell" type="string">The cell's place in the deployment (labels joined by dots)</input_port>
+    </Condition>
+    <Condition ID="CheckCellSupply" _mock_duration_ms="0">
+      <input_port name="cell" type="string">The cell's place in the deployment (labels joined by dots)</input_port>
+    </Condition>
     <Condition ID="IsStageGreen" _mock_duration_ms="0">
       <input_port name="stage" type="string">The stage name (for the trace)</input_port>
       <input_port name="gates" type="string">Comma list of gate ids that must all pass</input_port>

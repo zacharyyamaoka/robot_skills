@@ -36,6 +36,11 @@ class ModelType:
     children: tuple[Child, ...] = ()
     base: str | None = None  # the rung's base model a typed model extends
     description: str = ""
+    # What brings this model's own bringup gates up (tree.py). WHY (docs/peps/0001, 2026-12-11): "PreflightCheck" (the
+    # arm's: homing, warm-up ramp, bus check) for every model that contains an arm or a servo, unchanged; a cell with no
+    # arm gets "CellPreflightCheck" (its own controller: supply, identity, interlock); "" for a line, whose L2 is a
+    # composition of its children's stored C2 and ticks no preflight of its own.
+    preflight: str = "PreflightCheck"
 
 
 MODELS: dict[str, ModelType] = {m.name: m for m in (
@@ -51,17 +56,19 @@ MODELS: dict[str, ModelType] = {m.name: m for m in (
     ModelType("cell", "cell", G.CELL, (Child("station", "station"),), description="the base cell gate set"),
     ModelType("pick_cell", "cell", G.PICK_CELL, (Child("station", "station"),), base="cell",
               description="the generic pick cell (bam_fb_pilot, ur5e-belt-cell)"),
-    ModelType("staircase_cell", "cell", G.STAIRCASE_CELL, (), base="cell",
+    ModelType("staircase_cell", "cell", G.STAIRCASE_CELL, (), base="cell", preflight="CellPreflightCheck",
               description="moves waste between the levels of sorting cells (staircase_cell_agent; best today: a VRC lift)"),
     ModelType("sorting_row_cell", "cell", G.SORTING_ROW_CELL, (Child("station", "station", "one per arm on the row"),),
               base="cell", description="one sorting row: pick stations along a belt (sorting_row_cell_agent)"),
-    ModelType("baler_cell", "cell", G.BALER_CELL, (), base="cell", description="bales one output stream (no track yet)"),
-    ModelType("line", "line", G.LINE, (Child("cell", "cell"),), description="material in, material out; cells and/or lines"),
+    ModelType("baler_cell", "cell", G.BALER_CELL, (), base="cell", preflight="CellPreflightCheck",
+              description="bales one output stream (no track yet)"),
+    ModelType("line", "line", G.LINE, (Child("cell", "cell"),), preflight="",
+              description="material in, material out; cells and/or lines"),
     ModelType("sorting_line", "line", G.SORTING_LINE,
               (Child("staircase_up", "staircase_cell", "lifts the presorted feed to the row level"),
                Child("sorting_row", "sorting_row_cell"),
                Child("baler", "baler_cell", "bales the recovered commodities")),
-              base="line", description="a line that sorts commodities out of a stream"),
+              base="line", preflight="", description="a line that sorts commodities out of a stream"),
     ModelType("facility", "facility", G.FACILITY, (Child("line", "line"),), description="the base facility gate set"),
     ModelType("transfer_station", "facility", G.TRANSFER_STATION, (Child("sorting_line", "sorting_line"),),
               base="facility", description="a municipal transfer / recycling station with a sorting line"),

@@ -65,7 +65,7 @@ def test_a_cell_without_an_arm_never_ticks_the_arm_preflight():
         for leaf in ("CheckCellSupply", "CheckCellIdentity", "CheckCellInterlock"):
             assert f"<{leaf} " in xml[name], (name, leaf)
     north_shore = generate(NORTH_SHORE)
-    assert north_shore.count('SubTree ID="PreflightCheck"') == 1  # the arm's, once, at the head of bringup
+    assert north_shore.count('<SubTree ID="PreflightCheck" _autoremap') == 1  # the arm's, once, at the head of bringup
 
 
 class Facility:
