@@ -46,7 +46,7 @@
           <RunGate name="cell.C2" gate_id="cell.C2" budget_s="600" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate L2">
-          <RunGate name="L2" gate_id="L2" budget_s="1200" has_check="false"/>
+          <RunGate name="L2" gate_id="L2" budget_s="1200" has_check="true"/>
         </ForceSuccess>
         <IsStageGreen name="bringup green" stage="bringup" gates="cell.station.arm.servo.S3,cell.station.arm.servo.S4,cell.station.arm.A2,cell.station.ST2,cell.C2,L2"/>
       </Sequence>

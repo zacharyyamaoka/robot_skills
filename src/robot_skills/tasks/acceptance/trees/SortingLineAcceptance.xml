@@ -64,7 +64,7 @@
           <RunGate name="baler.C2" gate_id="baler.C2" budget_s="600" has_check="true"/>
         </ForceSuccess>
         <ForceSuccess name="gate L2">
-          <RunGate name="L2" gate_id="L2" budget_s="1200" has_check="false"/>
+          <RunGate name="L2" gate_id="L2" budget_s="1200" has_check="true"/>
         </ForceSuccess>
         <IsStageGreen name="bringup green" stage="bringup" gates="sorting_row.station.arm.servo.S3,sorting_row.station.arm.servo.S4,sorting_row.station.arm.A2,sorting_row.station.ST2,staircase_up.C2,sorting_row.C2,baler.C2,L2"/>
       </Sequence>

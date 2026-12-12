@@ -381,7 +381,14 @@ LINE = _gates("line", "line", [
      "driver_moteus tools/north_shore_acceptance.py (each cell's devices present on one like_keras Deployment; "
      "handshake not yet judged)",
      "upstream/downstream ready signals answer", "his", "in_place", "auto", 120, "drop one cell's ready signal"),
-    ("L2", "Whole line up from cold, downstream first", "bringup", None, "READY from cold in order", "his",
+    # WHY a check now (2026-12-11, lane "North Shore M2 (Calibrated) in sim"): driver_moteus
+    # tools/north_shore_m2_acceptance.py composes each machine's cold bring-up downstream first through robot_components'
+    # ReadySignal in one like_keras Deployment; a machine still not_run makes L2 partial, never pass; its upstream-first
+    # control turns L2 red. Target unchanged (draft). The bringup stage's PreflightCheck (an arm preflight) still runs
+    # first, so a line whose arm cannot cold-home records L2 not_run.
+    ("L2", "Whole line up from cold, downstream first", "bringup",
+     "driver_moteus tools/north_shore_m2_acceptance.py (each machine's cold bring-up composed downstream first through "
+     "robot_components ReadySignal)", "READY from cold in order", "his",
      "in_place", "auto", 1200, "start upstream first"),
     ("L3", "Material balance: mass in = sum of mass out per stream", "performance", None,
      "within 2 % over a weighed run", "proposed", "isolated", "auto", 2 * H, "divert one stream off the scales"),
