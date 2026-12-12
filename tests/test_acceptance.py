@@ -540,3 +540,15 @@ def test_north_shore_assumptions_are_one_literal_edit_and_said_in_the_notes():
         assert pick["assumption"] in notes[cell]
     for cell in ("sorting_line/staircase_up", "sorting_line/baler"):
         assert "candidate model, assumed, not bought" in models.NORTH_SHORE_ASSUMED[cell]["assumption"]
+
+
+def test_line_l2_names_its_check_with_target_and_fault_unchanged():
+    # WHY (2026-12-11, lane "North Shore M2 (Calibrated) in sim"): L2 is measured by driver_moteus
+    # tools/north_shore_m2_acceptance.py (each machine's cold bring-up composed downstream first through ReadySignal);
+    # naming it lets the stock RunGate ask the driver instead of recording "no check proves this gate yet".
+    from robot_skills.tasks.acceptance import gates
+
+    l2 = next(g for g in gates.LINE if g.id == "L2")
+    assert l2.check and "tools/north_shore_m2_acceptance.py" in l2.check
+    assert (l2.title, l2.stage, l2.target, l2.injected_fault, l2.budget_s) == (
+        "Whole line up from cold, downstream first", "bringup", "READY from cold in order", "start upstream first", 1200)
