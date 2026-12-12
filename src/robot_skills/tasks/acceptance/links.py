@@ -49,6 +49,13 @@ def slots_of(parent: str) -> tuple:
     return links.slots_of(parent) if links else ()
 
 
+def drives_of(parent: str, slot: str) -> dict:
+    """The slot's own drives {joint: CAN id} (Deployment DB `Slot.drives`); {} when unknown or not said."""
+    links = module()
+    found = links.slot(parent, slot) if links else None
+    return dict(getattr(found, "drives", ()) or ()) if found else {}
+
+
 def unit_in(parent: str, slot: str):
     links = module()
     return links.unit_in(parent, slot) if links else None
@@ -77,4 +84,4 @@ def latest_for_unit(serial: str, mode: str | None = None) -> AcceptanceResult | 
     return AcceptanceResult.from_json(best) if best else None
 
 
-__all__ = ["latest_for_unit", "links_path", "module", "slots_of", "unit_in", "unit_of"]
+__all__ = ["drives_of", "latest_for_unit", "links_path", "module", "slots_of", "unit_in", "unit_of"]

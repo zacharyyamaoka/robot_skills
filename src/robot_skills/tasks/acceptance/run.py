@@ -26,6 +26,7 @@ from . import links
 from .gates import RUNGS
 from .models import (BASE_MODEL, COMPOSITIONS, DEPLOYMENT_MODELS, MODELS, Node, default_node, model, ordered, plan,
                      slotted_node, walk)
+from .slot_credit import credit
 from .result import STAMP_FORMAT, AcceptanceResult, ChildResult, GateResult, load_latest, now_stamp, verdict_of
 from .tree import generate, selected, tree_id
 
@@ -188,6 +189,14 @@ def _through_slot(item, mode: str = "mock"):
     return match.status, evidence, match.duration_s, match.measurements, stale
 
 
+def _slot_of(node, item) -> tuple[str, str] | None:
+    """(parent, slot) a planned gate belongs to: the slot it is read through, or the slot its child fills; else None."""
+    if item.slot:
+        return item.slot_parent, item.slot
+    child = next((c for c in node.children if c.slot and item.id.startswith(c.label + ".")), None)
+    return (node.id, child.slot) if child else None
+
+
 def _unit_of(node, robot) -> dict | None:
     """The unit under test: the driver's own words (real), else the serial Deployment DB's installs give it."""
     known = _unit(robot) if robot is not None else None
@@ -279,6 +288,9 @@ def run_acceptance_test(deployment, *, robot=None, inject: Iterable[str] = (), s
                 age = _age_s(stored.stamp)
                 stale = match.stale or (status == "pass" and gate.valid_for_s is not None and age is not None
                                         and age > gate.valid_for_s)
+        where = _slot_of(node, item)
+        if where:
+            status, evidence = credit(status, evidence, links.drives_of(*where))
         results.append(GateResult(item.id, item.subject, gate.title, gate.stage, status, evidence, round(took, 6),
                                   gate.budget_s, measurements, stale))
     children = tuple(
