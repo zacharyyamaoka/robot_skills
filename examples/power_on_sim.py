@@ -264,7 +264,7 @@ def hand_eye_box():
         subprocess.run(["tar", "-x", "-C", str(root)], input=archive, check=True)
     # WHY the override: the box pins robot_skills at its own sha; PowerOn must run the leaves of the tree it ticks
     os.environ["ROBOT_SKILLS_SRC"] = str(REPO / "src")
-    os.environ.setdefault("ROBOT_BT_SRC", str(Path.home() / "robot_bt" / "src"))
+    os.environ.setdefault("ROBOT_BT_SRC", str(Path.home() / "robot_behaviour_tree" / "src"))
     if str(root / "tools") not in sys.path:
         sys.path.insert(0, str(root / "tools"))
     import hand_eye_subtree_run as run_tools
@@ -604,8 +604,8 @@ def _utc(stamp_s) -> str:
 
 def plug_in(cell: PowerOnSimCell, folder: DeploymentFolder, scenario: Scenario, out: Path) -> dict:
     """Read the folder, tick PowerOn to completion, write the folder back; the scenario's tick log, plan and events."""
-    from robot_bt.engine import Simulator
-    from robot_bt.repo import Repo
+    from robot_behaviour_tree.engine import Simulator
+    from robot_behaviour_tree.repo import Repo
     from robot_skills.skills.calibrate.conveyor_calibration import ConveyorCalibration
     from robot_skills.tasks.power_on import ACTION_OF, ROUTINES, blackboard_from, power_on_plan, records_from
 
@@ -819,7 +819,7 @@ def _code() -> dict:
         return subprocess.run(["git", "-C", str(path), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
 
     dirty = subprocess.run(["git", "-C", str(REPO), "status", "--porcelain"], capture_output=True, text=True).stdout
-    return {"robot_skills": sha(REPO) + ("+uncommitted" if dirty.strip() else ""), "robot_bt": sha(Path.home() / "robot_bt"),
+    return {"robot_skills": sha(REPO) + ("+uncommitted" if dirty.strip() else ""), "robot_bt": sha(Path.home() / "robot_behaviour_tree"),
             "sim2real": sha(Path.home() / "sim2real"), "hand_eye_box": HAND_EYE_PIN}
 
 

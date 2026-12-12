@@ -158,8 +158,8 @@ def swap(repo, leaf_id, module):
 
 def tick_power_on(records: PriorRecords, verdict: str | None, *, repo_hook=None) -> tuple[tuple[str, ...], dict]:
     pytest.importorskip("robot_bt")
-    from robot_bt.engine import Simulator
-    from robot_bt.repo import Repo
+    from robot_behaviour_tree.engine import Simulator
+    from robot_behaviour_tree.repo import Repo
 
     repo = Repo.load(SRC)
     for leaf_id, outputs in FAKE_ACTIONS.items():

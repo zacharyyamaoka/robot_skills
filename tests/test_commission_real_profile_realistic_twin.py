@@ -4,7 +4,7 @@ Run (device-free; hardware off is fine):
 
     env -u VIRTUAL_ENV MUJOCO_GL=egl OPENBLAS_NUM_THREADS=1 BAM_LANE_NO_DEVICES=1 \
       PYTHONPATH=<bam_rack_twin at bam_dev_pkgs origin/main>:<its moteus_servo/src>:/home/bam/robot_skills/src:/home/bam/sim2real/src:\
-/home/bam/robot_bt/src:/home/bam/robot_msgs/src:/home/bam/robot_diagnostics/src:/home/bam/dataclass_values/src:/home/bam/robot_trajectories/src \
+/home/bam/robot_behaviour_tree/src:/home/bam/robot_msgs/src:/home/bam/robot_diagnostics/src:/home/bam/dataclass_values/src:/home/bam/robot_trajectories/src \
       /usr/bin/python3 -I /home/bam/arm_motion_bench/scripts/no_device_run.py -- \
       /home/bam/bam_ws/src/dev/bam_rack_twin/.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_commission_real_profile_realistic_twin.py
 

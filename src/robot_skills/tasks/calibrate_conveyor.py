@@ -63,9 +63,9 @@ def calibrate_conveyor(cell, previous: Mapping[str, Any] | None = None, *, use_c
                        repo: str | Path | None = None, trace: str | Path | None = None) -> ConveyorRun:
     """One run of the subtree on `cell`, starting from `previous` captures (a state dict or ConveyorRun.to_dict()).
     `trace`: also write the engine's transition trace as JSON lines (robot_bt `view --record` replays it)."""
-    from robot_bt.engine import Simulator
-    from robot_bt.repo import Repo
-    from robot_bt.run import TraceWriter
+    from robot_behaviour_tree.engine import Simulator
+    from robot_behaviour_tree.repo import Repo
+    from robot_behaviour_tree.run import TraceWriter
 
     prior = dict((previous or {}).get("captures", previous or {}))
     board = {k: _plain(prior.get(k)) for k in CAPTURES}

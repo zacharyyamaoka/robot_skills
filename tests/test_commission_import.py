@@ -64,7 +64,7 @@ def child(body: str) -> dict:
 def test_the_commission_subtree_loads_and_ticks_without_the_pick_stack(tmp_path):
     found = child(f"""
 import importlib.util
-from robot_bt.repo import Repo
+from robot_behaviour_tree.repo import Repo
 from robot_skills.tasks.commission import TREE, TREES, commission
 
 repo = Repo.load(TREES)

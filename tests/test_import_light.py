@@ -134,7 +134,7 @@ def test_the_bring_up_tasks_and_their_trees_load_without_the_pick_stack():
     found = child("""
 import robot_skills.tasks
 from robot_skills.tasks import bringup, preflight
-from robot_bt.repo import Repo
+from robot_behaviour_tree.repo import Repo
 
 repo = Repo.load(preflight.TREES)
 trees = sorted(tree for tree in ("Bringup", "BringupForTesting", "EnsureHomed", "EnsureCalibrated", "PreflightCheck")

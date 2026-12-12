@@ -68,7 +68,7 @@ def test_warm_restart_with_fresh_records_takes_no_action_and_sends_no_command(tm
 
 
 def test_the_tree_shipped_is_the_one_that_runs():
-    from robot_bt.repo import Repo
+    from robot_behaviour_tree.repo import Repo
 
     from robot_skills.tasks.commission import TREE, TREES
 

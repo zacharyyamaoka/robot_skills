@@ -130,7 +130,7 @@ block the state is saved stamped in `~/.local/share/robot_bt/<name>/` (`ROBOT_BT
 Draw, list, view any tree with robot_bt, pointed at this package:
 
 ```bash
-PYTHONPATH=/home/bam/robot_bt/src:/home/bam/robot_msgs/src python3 -m robot_bt svg --repo /home/bam/robot_skills/src/robot_skills --tree PreflightCheck --out /tmp/PreflightCheck.svg
+PYTHONPATH=/home/bam/robot_behaviour_tree/src:/home/bam/robot_msgs/src python3 -m robot_behaviour_tree svg --repo /home/bam/robot_skills/src/robot_skills --tree PreflightCheck --out /tmp/PreflightCheck.svg
 ```
 
 Bring-up for hardware testing: `run_bringup(None, state, robot=arm, scene_id=...)` (`robot_skills.tasks.bringup`)
@@ -141,7 +141,7 @@ live scene that ID names; include the reference or session epoch in it, and call
 
 Add a leaf: one `.py` per leaf (docstring, `ID`, `KIND`, `PORTS`, `MOCK_DURATION_S`, `tick(blackboard, params)`,
 imports only inside `tick`) in the layer's `leaves/`; a tree: one `<root BTCPP_format="4">` XML named after its ID in
-the layer's `trees/`. Then `python3 -m robot_bt models --repo src/robot_skills --write`; `tests/test_bt_trees.py` checks
+the layer's `trees/`. Then `python3 -m robot_behaviour_tree models --repo src/robot_skills --write`; `tests/test_bt_trees.py` checks
 the shape, that every tree builds, the models and the function-leaf twins (`examples/function_leaves.py`).
 
 ## Hand-eye calibration: the subtree
@@ -272,7 +272,7 @@ Both commands print a JSON receipt. Exit `0` means the executor verified the ski
 [Manual skill acceptance evidence](reports/manual-bringup-2026-11-27.html) · [BAM FB bring-up, waypoint export and live status](reports/bringup-2026-11-27.html)
 
 For BAM FB after a power loss, bind **Home Joints** to the arm operator’s full-arm cold procedure. The
-[`robot_bt` bring-up API](/home/bam/robot_bt/src/robot_bt/bringup.py) selects Home directly on a power-cycle
+[`robot_bt` bring-up API](/home/bam/robot_behaviour_tree/src/robot_behaviour_tree/bringup.py) selects Home directly on a power-cycle
 flag or `cold_start=True`. The motion operator verifies supported entry and the first sweep through STOP.
 
 To test the stock seven-axis cold procedure device-free after gravity settling and an encoder re-latch,

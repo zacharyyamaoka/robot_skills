@@ -183,7 +183,7 @@ class PendulumBringUp:
 def commission(door: Any, *, repo: str | Path | None = None, tree: str = TREE, engine: str | None = None,
                trace: str | Path | None = None) -> dict:
     """Tick the bring-up tree on `door` to the end. Ready only when the tree succeeds."""
-    from robot_bt.run import BehaviorTree  # noqa: PLC0415
+    from robot_behaviour_tree.run import BehaviorTree  # noqa: PLC0415
 
     driver = PendulumBringUp(door)
     bt = BehaviorTree(TREES if repo is None else repo, tree, robot=driver, trace=trace, engine=engine)
