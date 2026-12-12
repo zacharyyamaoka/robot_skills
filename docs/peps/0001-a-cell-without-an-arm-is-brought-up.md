@@ -56,5 +56,8 @@ its check, driver_moteus `tools/north_shore_m2_acceptance.py`.
   identity_ok, interlock}` (interlock None only when the machine's description has none).
 - L2 ticks no preflight: it is as good as its children's stored C2 (partial while any is not_run, never pass).
 - Changed committed trees: StaircaseCell, BalerCell, Line, SortingLine, Facility, TransferStation.
-- Undo: `git -C /home/bam/robot_skills revert <this change's commits>` (the shas are in the commit that adds this
-  record's "Landed" line), then regenerate nothing: the reverted trees are the committed ones.
+- Landed: robot_skills a5ed309 (tests first) + ab2d7a5 (generator, leaves, trees); driver_moteus 903aa05 + 36629be
+  (North Shore's cell_preflight, L2 from stored C2). North Shore M2 re-recorded 2026-12-12T06-00Z: baler C2 pass, L2
+  partial, lift C2 not_run (its page prints no homing), arm bringup gates refused as before.
+- Undo: `git -C /home/bam/robot_skills revert --no-edit ab2d7a5 a5ed309` (the committed trees revert with it; nothing to
+  regenerate), and on the driver side `git -C /home/bam/driver_moteus revert --no-edit 36629be 903aa05`.
